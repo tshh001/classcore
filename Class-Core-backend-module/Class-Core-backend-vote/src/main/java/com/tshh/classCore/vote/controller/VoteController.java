@@ -1,0 +1,67 @@
+package com.tshh.classCore.vote.controller;
+
+import com.tshh.classCore.vote.entity.dto.VoteDtos.*;
+import com.tshh.classCore.vote.service.VoteService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.RestController;
+
+
+import com.tshh.classCore.common.entity.PageEntity;
+import cn.dev33.satoken.util.SaResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 投票接口契约；实现时需校验课程成员、活动状态及重复提交。
+ */
+@RestController
+@RequiredArgsConstructor
+public class VoteController {
+    private final VoteService voteService;
+
+
+    @GetMapping("/courses/{courseId}/votes")
+    public SaResult votes(@PathVariable("courseId") String courseId,
+                                    @RequestParam("pageNum") Long pageNum,
+                                    @RequestParam("pageSize") Long pageSize,
+                                    @RequestParam(value = "status", required = false) String status) {
+        return voteService.votes(courseId, pageNum, pageSize, status);
+    }
+
+    @PostMapping("/courses/{courseId}/votes")
+    public SaResult create(@PathVariable("courseId") String courseId, @RequestBody VoteInput request) {
+        return voteService.create(courseId, request);
+    }
+
+    @PostMapping("/votes/{voteId}/publish")
+    public SaResult publish(@PathVariable("voteId") String voteId) {
+        return voteService.publish(voteId);
+    }
+
+    @PostMapping("/votes/{voteId}/close")
+    public SaResult close(@PathVariable("voteId") String voteId) {
+        return voteService.close(voteId);
+    }
+
+    @GetMapping("/votes/{voteId}")
+    public SaResult detail(@PathVariable("voteId") String voteId) {
+        return voteService.detail(voteId);
+    }
+
+    @PostMapping("/votes/{voteId}/ballots")
+    public SaResult vote(@PathVariable("voteId") String voteId, @RequestBody Ballot request) {
+        return voteService.vote(voteId, request);
+    }
+
+    @GetMapping("/votes/{voteId}/results")
+    public SaResult results(@PathVariable("voteId") String voteId) {
+        return voteService.results(voteId);
+    }
+}

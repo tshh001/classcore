@@ -1,0 +1,38 @@
+package com.tshh.classCore.course.entity.dto;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public final class CourseDtos {
+    private CourseDtos() {}
+
+    public record Id(String id) {}
+    public record CourseInput(String name,
+                              String semester,
+                              String departmentId,
+                              String categoryId,
+                              String assessmentMethod) {}
+    public record Course(String id,
+                         String name,
+                         String semester,
+                         String departmentId,
+                         String categoryId,
+                         String assessmentMethod,
+                         String teacherId,
+                         String status,
+                         LocalDateTime createdAt) {}
+    public record JoinCode(String joinCode) {}
+    public record JoinApplication(String id,
+                                  String courseId,
+                                  String userId,
+                                  String applicantName,
+                                  String status,
+                                  String reason,
+                                  LocalDateTime createdAt,
+                                  LocalDateTime reviewedAt) {}
+    public record Review(String decision, String reason) {}
+    public record Member(String userId, String name, LocalDateTime joinedAt, String status) {}
+    public record ImportError(int row, String account, String reason) {}
+    public record ImportResult(int successCount, List<ImportError> failed) {}
+
+}

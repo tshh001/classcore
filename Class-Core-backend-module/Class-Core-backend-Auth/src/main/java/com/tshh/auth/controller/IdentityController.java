@@ -1,0 +1,55 @@
+package com.tshh.auth.controller;
+
+import com.tshh.auth.entity.dto.IdentityDtos.*;
+import com.tshh.auth.service.IdentityService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.RestController;
+
+
+import cn.dev33.satoken.util.SaResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+import java.util.List;
+
+/**
+ * 登录及个人资料契约；接口未注册，需由实现类接入 Sa-Token。
+ */
+@RestController
+@RequiredArgsConstructor
+public class IdentityController {
+    private final IdentityService identityService;
+
+
+    @PostMapping("/auth/login")
+    public SaResult login(@RequestBody LoginRequest request) {
+        return identityService.login(request);
+    }
+
+    @PostMapping("/auth/logout")
+    public SaResult logout() {
+        return identityService.logout();
+    }
+
+    @GetMapping("/auth/me")
+    public SaResult currentUser() {
+        return identityService.currentUser();
+    }
+
+    @GetMapping("/users/me")
+    public SaResult profile() {
+        return identityService.profile();
+    }
+
+    @PutMapping("/users/me")
+    public SaResult updateProfile(@RequestBody ProfileUpdate request) {
+        return identityService.updateProfile(request);
+    }
+
+    @PutMapping("/users/me/password")
+    public SaResult updatePassword(@RequestBody PasswordUpdate request) {
+        return identityService.updatePassword(request);
+    }
+}

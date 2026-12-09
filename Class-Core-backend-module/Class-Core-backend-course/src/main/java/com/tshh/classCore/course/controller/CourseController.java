@@ -1,0 +1,111 @@
+package com.tshh.classCore.course.controller;
+
+import com.tshh.classCore.course.entity.dto.CourseDtos.*;
+import com.tshh.classCore.course.service.CourseService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.RestController;
+
+
+import com.tshh.classCore.common.entity.PageEntity;
+import cn.dev33.satoken.util.SaResult;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 课程接口契约；实现时必须校验课程负责人或已审核的成员身份。
+ */
+@RestController
+@RequiredArgsConstructor
+public class CourseController {
+    private final CourseService courseService;
+
+
+    @GetMapping("/courses")
+    public SaResult courses(@RequestParam("pageNum") Long pageNum,
+                                     @RequestParam("pageSize") Long pageSize,
+                                     @RequestParam(value = "keyword", required = false) String keyword,
+                                     @RequestParam(value = "semester", required = false) String semester,
+                                     @RequestParam(value = "categoryId", required = false) String categoryId) {
+        return courseService.courses(pageNum, pageSize, keyword, semester, categoryId);
+    }
+
+    @PostMapping("/courses")
+    public SaResult create(@RequestBody CourseInput request) {
+        return courseService.create(request);
+    }
+
+    @GetMapping("/courses/{courseId}")
+    public SaResult detail(@PathVariable("courseId") String courseId) {
+        return courseService.detail(courseId);
+    }
+
+    @PutMapping("/courses/{courseId}")
+    public SaResult update(@PathVariable("courseId") String courseId, @RequestBody CourseInput request) {
+        return courseService.update(courseId, request);
+    }
+
+    @PostMapping("/courses/{courseId}/submit-review")
+    public SaResult submitReview(@PathVariable("courseId") String courseId) {
+        return courseService.submitReview(courseId);
+    }
+
+    @PutMapping("/courses/{courseId}/join-code")
+    public SaResult updateJoinCode(@PathVariable("courseId") String courseId, @RequestBody JoinCode request) {
+        return courseService.updateJoinCode(courseId, request);
+    }
+
+    @PostMapping("/course-join-applications")
+    public SaResult apply(@RequestBody JoinCode request) {
+        return courseService.apply(request);
+    }
+
+    @GetMapping("/course-join-applications/mine")
+    public SaResult myApplications(@RequestParam("pageNum") Long pageNum,
+                                                       @RequestParam("pageSize") Long pageSize) {
+        return courseService.myApplications(pageNum, pageSize);
+    }
+
+    @GetMapping("/courses/{courseId}/join-applications")
+    public SaResult applications(@PathVariable("courseId") String courseId,
+                                                      @RequestParam("pageNum") Long pageNum,
+                                                      @RequestParam("pageSize") Long pageSize,
+                                                      @RequestParam(value = "status", required = false) String status) {
+        return courseService.applications(courseId, pageNum, pageSize, status);
+    }
+
+    @PostMapping("/courses/{courseId}/join-applications/{applicationId}/review")
+    public SaResult reviewApplication(@PathVariable("courseId") String courseId,
+                                   @PathVariable("applicationId") String applicationId,
+                                   @RequestBody Review request) {
+        return courseService.reviewApplication(courseId, applicationId, request);
+    }
+
+    @GetMapping("/courses/{courseId}/members")
+    public SaResult members(@PathVariable("courseId") String courseId,
+                                       @RequestParam("pageNum") Long pageNum,
+                                       @RequestParam("pageSize") Long pageSize,
+                                       @RequestParam(value = "keyword", required = false) String keyword) {
+        return courseService.members(courseId, pageNum, pageSize, keyword);
+    }
+
+    @PostMapping(value = "/courses/{courseId}/members/import", consumes = "multipart/form-data")
+    public SaResult importMembers(@PathVariable("courseId") String courseId,
+                                       @RequestPart("file") MultipartFile file) {
+        return courseService.importMembers(courseId, file);
+    }
+
+    @DeleteMapping("/courses/{courseId}/members/{userId}")
+    public SaResult removeMember(@PathVariable("courseId") String courseId, @PathVariable("userId") String userId) {
+        return courseService.removeMember(courseId, userId);
+    }
+}

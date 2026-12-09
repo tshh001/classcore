@@ -1,9 +1,12 @@
 package com.tshh.classCore;
 
+import org.apache.ibatis.annotations.Mapper;
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = {"com.tshh.classCore", "com.tshh.classcore", "com.tshh.auth"})
+@MapperScan(basePackages = {"com.tshh.classCore", "com.tshh.auth"}, annotationClass = Mapper.class)
 public class ClassCoreApplication {
     public static void main(String[] args) {
         SpringApplication.run(ClassCoreApplication.class, args);

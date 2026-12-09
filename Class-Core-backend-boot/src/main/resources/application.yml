@@ -4,12 +4,17 @@ server:
   # 项目上下文路径
   servlet:
     context-path: /core
+    encoding:
+      # 请求编码
+      charset: UTF-8
+      # 请求编码格式
+      enabled: true
 spring:
   profiles:
     # 生效的环境
     active: dev
     # 包含的环境
-    include: [druid, mp, satoken]
+    include: [druid, mp, satoken, ai]
   servlet:
     multipart:
       # 单个文件最大大小

@@ -1,0 +1,99 @@
+package com.tshh.classCore.assessment.entity.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public final class AssessmentDtos {
+    private AssessmentDtos() {}
+
+    public record Id(String id) {}
+    public record KnowledgePoint(String id, String name, String parentId) {}
+    public record KnowledgePointInput(String name, String parentId) {}
+    public record Option(String id, String content) {}
+    public record QuestionInput(String courseId,
+                                String type,
+                                String stem,
+                                List<Option> options,
+                                List<String> answer,
+                                String analysis,
+                                List<String> knowledgePointIds) {}
+    public record Question(String id,
+                           String ownerId,
+                           String scope,
+                           String type,
+                           String stem,
+                           List<Option> options,
+                           List<String> answer,
+                           String analysis,
+                           List<String> knowledgePointIds,
+                           String reviewStatus) {}
+    public record PaperQuestion(String questionId, BigDecimal score) {}
+    public record PaperInput(String name, List<PaperQuestion> questions) {}
+    public record Paper(String id, String name, List<PaperQuestion> questions, BigDecimal totalScore, String status) {}
+    public record PaperCreated(String id, BigDecimal totalScore) {}
+    public record PaperTotal(BigDecimal totalScore) {}
+    public record QuizInput(String paperId,
+                            String title,
+                            LocalDateTime startsAt,
+                            LocalDateTime endsAt,
+                            Integer durationMinutes,
+                            Integer maxAttempts) {}
+    public record Quiz(String id,
+                       String courseId,
+                       String paperId,
+                       String title,
+                       LocalDateTime startsAt,
+                       LocalDateTime endsAt,
+                       Integer durationMinutes,
+                       Integer maxAttempts,
+                       String status,
+                       Boolean resultsPublished) {}
+    public record StudentQuestion(String questionId,
+                                  String type,
+                                  String stem,
+                                  List<Option> options,
+                                  BigDecimal score) {}
+    public record Answer(String questionId, List<String> answer) {}
+    public record Answers(List<Answer> answers) {}
+    public record Attempt(String id,
+                          String quizId,
+                          Integer attemptNo,
+                          LocalDateTime startedAt,
+                          LocalDateTime deadlineAt,
+                          String status,
+                          LocalDateTime submittedAt,
+                          BigDecimal objectiveScore,
+                          BigDecimal totalScore) {}
+    public record StartResult(Attempt attempt, List<StudentQuestion> questions, LocalDateTime serverTime) {}
+    public record AttemptDetail(Attempt attempt, List<Answer> answers) {}
+    public record Saved(LocalDateTime savedAt, LocalDateTime deadlineAt) {}
+    public record Submitted(String attemptId, String status, LocalDateTime submittedAt) {}
+    public record Student(String id, String name) {}
+    public record TeacherQuestion(String questionId,
+                                  String type,
+                                  String stem,
+                                  List<String> answer,
+                                  List<String> standardAnswer,
+                                  BigDecimal score,
+                                  BigDecimal maxScore,
+                                  String comment) {}
+    public record TeacherAttempt(Attempt attempt, Student student, List<TeacherQuestion> questions) {}
+    public record Grade(String questionId, BigDecimal score, String comment) {}
+    public record Grades(List<Grade> grades) {}
+    public record GradeResult(String attemptId, String status, BigDecimal totalScore) {}
+    public record ResultQuestion(String questionId,
+                                 BigDecimal score,
+                                 BigDecimal maxScore,
+                                 String gradingStatus,
+                                 List<String> standardAnswer,
+                                 String analysis) {}
+    public record StudentResult(Attempt attempt, List<ResultQuestion> questions) {}
+    public record WrongQuestion(String questionId,
+                                String quizId,
+                                String stem,
+                                List<String> answer,
+                                String analysis,
+                                List<String> knowledgePointIds) {}
+
+}

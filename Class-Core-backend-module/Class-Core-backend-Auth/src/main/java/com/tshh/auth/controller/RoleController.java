@@ -1,0 +1,50 @@
+package com.tshh.auth.controller;
+
+import com.tshh.auth.entity.dto.RoleDtos.*;
+import com.tshh.auth.service.RoleService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.RestController;
+
+
+import cn.dev33.satoken.util.SaResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+
+import java.util.List;
+
+/**
+ * 角色和权限接口契约；实现时必须校验管理员权限并处理权限缓存。
+ */
+@RestController
+@RequiredArgsConstructor
+public class RoleController {
+    private final RoleService roleService;
+
+
+    @GetMapping("/admin/roles")
+    public SaResult roles() {
+        return roleService.roles();
+    }
+
+    @GetMapping("/admin/permissions")
+    public SaResult permissions() {
+        return roleService.permissions();
+    }
+
+    @GetMapping("/admin/roles/{roleId}/permissions")
+    public SaResult rolePermissions(@PathVariable("roleId") String roleId) {
+        return roleService.rolePermissions(roleId);
+    }
+
+    @PutMapping("/admin/roles/{roleId}/permissions")
+    public SaResult updateRolePermissions(@PathVariable("roleId") String roleId, @RequestBody PermissionIds request) {
+        return roleService.updateRolePermissions(roleId, request);
+    }
+
+    @PutMapping("/admin/users/{userId}/roles")
+    public SaResult updateUserRoles(@PathVariable("userId") String userId, @RequestBody RoleIds request) {
+        return roleService.updateUserRoles(userId, request);
+    }
+}

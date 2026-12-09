@@ -13,6 +13,15 @@
         <module>Class-Core-backend-common</module>
         <module>Class-Core-backend-infra</module>
         <module>Class-Core-backend-module</module>
+        <module>Class-Core-backend-module/Class-Core-backend-Auth</module>
+        <module>Class-Core-backend-module/Class-Core-backend-course</module>
+        <module>Class-Core-backend-module/Class-Core-backend-discussion</module>
+        <module>Class-Core-backend-module/Class-Core-backend-assessment</module>
+        <module>Class-Core-backend-module/Class-Core-backend-vote</module>
+        <module>Class-Core-backend-module/Class-Core-backend-material</module>
+        <module>Class-Core-backend-module/Class-Core-backend-notification</module>
+        <module>Class-Core-backend-module/Class-Core-backend-statistics</module>
+        <module>Class-Core-backend-module/Class-Core-backend-administration</module>
     </modules>
 
     <properties>
