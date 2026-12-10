@@ -1,5 +1,7 @@
 package com.tshh.auth.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.auth.entity.dto.RoleDtos.*;
 import com.tshh.auth.service.RoleService;
 import lombok.RequiredArgsConstructor;
@@ -38,12 +40,12 @@ public class RoleController {
         return roleService.rolePermissions(roleId);
     }
 
-    @PutMapping("/admin/roles/{roleId}/permissions")
+    @PutMapping(value = "/admin/roles/{roleId}/permissions", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateRolePermissions(@PathVariable("roleId") String roleId, @RequestBody PermissionIds request) {
         return roleService.updateRolePermissions(roleId, request);
     }
 
-    @PutMapping("/admin/users/{userId}/roles")
+    @PutMapping(value = "/admin/users/{userId}/roles", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateUserRoles(@PathVariable("userId") String userId, @RequestBody RoleIds request) {
         return roleService.updateUserRoles(userId, request);
     }

@@ -15,5 +15,30 @@
             <artifactId>Class-Core-backend-common</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>com.tshh</groupId>
+            <artifactId>Class-Core-backend-course</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.tshh</groupId>
+            <artifactId>Class-Core-backend-discussion</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.tshh</groupId>
+            <artifactId>Class-Core-backend-assessment</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.tshh</groupId>
+            <artifactId>Class-Core-backend-vote</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.tshh</groupId>
+            <artifactId>Class-Core-backend-material</artifactId>
+            <version>${project.version}</version>
+        </dependency>
     </dependencies>
 </project>

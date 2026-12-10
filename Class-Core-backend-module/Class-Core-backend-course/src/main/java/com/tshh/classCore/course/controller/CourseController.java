@@ -1,5 +1,7 @@
 package com.tshh.classCore.course.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.classCore.course.entity.dto.CourseDtos.*;
 import com.tshh.classCore.course.service.CourseService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +41,7 @@ public class CourseController {
         return courseService.courses(pageNum, pageSize, keyword, semester, categoryId);
     }
 
-    @PostMapping("/courses")
+    @PostMapping(value = "/courses", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult create(@RequestBody CourseInput request) {
         return courseService.create(request);
     }
@@ -49,7 +51,7 @@ public class CourseController {
         return courseService.detail(courseId);
     }
 
-    @PutMapping("/courses/{courseId}")
+    @PutMapping(value = "/courses/{courseId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult update(@PathVariable("courseId") String courseId, @RequestBody CourseInput request) {
         return courseService.update(courseId, request);
     }
@@ -59,12 +61,12 @@ public class CourseController {
         return courseService.submitReview(courseId);
     }
 
-    @PutMapping("/courses/{courseId}/join-code")
+    @PutMapping(value = "/courses/{courseId}/join-code", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateJoinCode(@PathVariable("courseId") String courseId, @RequestBody JoinCode request) {
         return courseService.updateJoinCode(courseId, request);
     }
 
-    @PostMapping("/course-join-applications")
+    @PostMapping(value = "/course-join-applications", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult apply(@RequestBody JoinCode request) {
         return courseService.apply(request);
     }
@@ -83,7 +85,7 @@ public class CourseController {
         return courseService.applications(courseId, pageNum, pageSize, status);
     }
 
-    @PostMapping("/courses/{courseId}/join-applications/{applicationId}/review")
+    @PostMapping(value = "/courses/{courseId}/join-applications/{applicationId}/review", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult reviewApplication(@PathVariable("courseId") String courseId,
                                    @PathVariable("applicationId") String applicationId,
                                    @RequestBody Review request) {

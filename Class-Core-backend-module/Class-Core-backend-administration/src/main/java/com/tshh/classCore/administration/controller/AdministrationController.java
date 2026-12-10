@@ -1,5 +1,7 @@
 package com.tshh.classCore.administration.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.classCore.administration.entity.dto.AdministrationDtos.*;
 import com.tshh.classCore.administration.service.AdministrationService;
 import lombok.RequiredArgsConstructor;
@@ -37,22 +39,22 @@ public class AdministrationController {
         return administrationService.users(pageNum, pageSize, account, name, role, status);
     }
 
-    @PostMapping("/admin/users")
+    @PostMapping(value = "/admin/users", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult createUser(@RequestBody UserCreate request) {
         return administrationService.createUser(request);
     }
 
-    @PutMapping("/admin/users/{userId}")
+    @PutMapping(value = "/admin/users/{userId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateUser(@PathVariable("userId") String userId, @RequestBody UserUpdate request) {
         return administrationService.updateUser(userId, request);
     }
 
-    @PutMapping("/admin/users/{userId}/status")
+    @PutMapping(value = "/admin/users/{userId}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateUserStatus(@PathVariable("userId") String userId, @RequestBody UserStatus request) {
         return administrationService.updateUserStatus(userId, request);
     }
 
-    @PostMapping("/admin/users/{userId}/password-reset")
+    @PostMapping(value = "/admin/users/{userId}/password-reset", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult resetPassword(@PathVariable("userId") String userId, @RequestBody PasswordReset request) {
         return administrationService.resetPassword(userId, request);
     }
@@ -62,12 +64,12 @@ public class AdministrationController {
         return administrationService.catalog(kind);
     }
 
-    @PostMapping("/admin/catalog/{kind}")
+    @PostMapping(value = "/admin/catalog/{kind}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult createCatalogItem(@PathVariable("kind") String kind, @RequestBody CatalogInput request) {
         return administrationService.createCatalogItem(kind, request);
     }
 
-    @PutMapping("/admin/catalog/{kind}/{itemId}")
+    @PutMapping(value = "/admin/catalog/{kind}/{itemId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateCatalogItem(@PathVariable("kind") String kind, @PathVariable("itemId") String itemId,
                                    @RequestBody CatalogInput request) {
         return administrationService.updateCatalogItem(kind, itemId, request);
@@ -80,7 +82,7 @@ public class AdministrationController {
         return administrationService.courseReviews(pageNum, pageSize, status);
     }
 
-    @PostMapping("/admin/courses/{courseId}/review")
+    @PostMapping(value = "/admin/courses/{courseId}/review", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult reviewCourse(@PathVariable("courseId") String courseId, @RequestBody Review request) {
         return administrationService.reviewCourse(courseId, request);
     }
@@ -92,7 +94,7 @@ public class AdministrationController {
         return administrationService.questionReviews(pageNum, pageSize, status);
     }
 
-    @PostMapping("/admin/questions/{questionId}/review")
+    @PostMapping(value = "/admin/questions/{questionId}/review", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult reviewQuestion(@PathVariable("questionId") String questionId, @RequestBody Review request) {
         return administrationService.reviewQuestion(questionId, request);
     }
@@ -103,12 +105,12 @@ public class AdministrationController {
         return administrationService.announcements(pageNum, pageSize);
     }
 
-    @PostMapping("/admin/announcements")
+    @PostMapping(value = "/admin/announcements", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult createAnnouncement(@RequestBody AnnouncementInput request) {
         return administrationService.createAnnouncement(request);
     }
 
-    @PutMapping("/admin/announcements/{announcementId}")
+    @PutMapping(value = "/admin/announcements/{announcementId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateAnnouncement(@PathVariable("announcementId") String announcementId,
                                     @RequestBody AnnouncementInput request) {
         return administrationService.updateAnnouncement(announcementId, request);
@@ -127,7 +129,7 @@ public class AdministrationController {
         return administrationService.feedback(pageNum, pageSize, status, category);
     }
 
-    @PutMapping("/admin/feedback/{feedbackId}")
+    @PutMapping(value = "/admin/feedback/{feedbackId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateFeedback(@PathVariable("feedbackId") String feedbackId, @RequestBody FeedbackUpdate request) {
         return administrationService.updateFeedback(feedbackId, request);
     }
@@ -141,7 +143,7 @@ public class AdministrationController {
         return administrationService.activities(pageNum, pageSize, courseId, type, status);
     }
 
-    @PostMapping("/admin/activities/{type}/{activityId}/close")
+    @PostMapping(value = "/admin/activities/{type}/{activityId}/close", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult closeActivity(@PathVariable("type") String type, @PathVariable("activityId") String activityId,
                                @RequestBody Reason request) {
         return administrationService.closeActivity(type, activityId, request);
@@ -159,7 +161,7 @@ public class AdministrationController {
         return administrationService.report(reportId);
     }
 
-    @PostMapping("/admin/content-reports/{reportId}/resolve")
+    @PostMapping(value = "/admin/content-reports/{reportId}/resolve", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult resolveReport(@PathVariable("reportId") String reportId, @RequestBody Resolution request) {
         return administrationService.resolveReport(reportId, request);
     }
@@ -169,7 +171,7 @@ public class AdministrationController {
         return administrationService.storagePolicy();
     }
 
-    @PutMapping("/admin/storage-policy")
+    @PutMapping(value = "/admin/storage-policy", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateStoragePolicy(@RequestBody StoragePolicy request) {
         return administrationService.updateStoragePolicy(request);
     }
@@ -179,7 +181,7 @@ public class AdministrationController {
         return administrationService.backupPolicy();
     }
 
-    @PutMapping("/admin/backup-policy")
+    @PutMapping(value = "/admin/backup-policy", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateBackupPolicy(@RequestBody BackupPolicy request) {
         return administrationService.updateBackupPolicy(request);
     }
@@ -195,7 +197,7 @@ public class AdministrationController {
         return administrationService.createBackup();
     }
 
-    @PostMapping("/admin/backups/{backupId}/restore")
+    @PostMapping(value = "/admin/backups/{backupId}/restore", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult restore(@PathVariable("backupId") String backupId, @RequestBody RestoreRequest request) {
         return administrationService.restore(backupId, request);
     }
@@ -220,7 +222,7 @@ public class AdministrationController {
         return administrationService.settings();
     }
 
-    @PutMapping("/admin/settings")
+    @PutMapping(value = "/admin/settings", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateSettings(@RequestBody Settings request) {
         return administrationService.updateSettings(request);
     }

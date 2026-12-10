@@ -1,5 +1,7 @@
 package com.tshh.classCore.notification.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.*;
 import com.tshh.classCore.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +46,7 @@ public class NotificationController {
         return notificationService.announcements(pageNum, pageSize);
     }
 
-    @PostMapping("/feedback")
+    @PostMapping(value = "/feedback", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult submitFeedback(@RequestBody FeedbackInput request) {
         return notificationService.submitFeedback(request);
     }

@@ -1,5 +1,7 @@
 package com.tshh.classCore.assessment.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.*;
 import com.tshh.classCore.assessment.service.AssessmentService;
 import lombok.RequiredArgsConstructor;
@@ -34,12 +36,12 @@ public class AssessmentController {
         return assessmentService.knowledgePoints(courseId);
     }
 
-    @PostMapping("/courses/{courseId}/knowledge-points")
+    @PostMapping(value = "/courses/{courseId}/knowledge-points", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult createKnowledgePoint(@PathVariable("courseId") String courseId, @RequestBody KnowledgePointInput request) {
         return assessmentService.createKnowledgePoint(courseId, request);
     }
 
-    @PutMapping("/knowledge-points/{pointId}")
+    @PutMapping(value = "/knowledge-points/{pointId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateKnowledgePoint(@PathVariable("pointId") String pointId, @RequestBody KnowledgePointInput request) {
         return assessmentService.updateKnowledgePoint(pointId, request);
     }
@@ -54,7 +56,7 @@ public class AssessmentController {
         return assessmentService.questions(pageNum, pageSize, courseId, type, knowledgePointId, scope);
     }
 
-    @PostMapping("/questions")
+    @PostMapping(value = "/questions", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult createQuestion(@RequestBody QuestionInput request) {
         return assessmentService.createQuestion(request);
     }
@@ -64,7 +66,7 @@ public class AssessmentController {
         return assessmentService.question(questionId);
     }
 
-    @PutMapping("/questions/{questionId}")
+    @PutMapping(value = "/questions/{questionId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateQuestion(@PathVariable("questionId") String questionId, @RequestBody QuestionInput request) {
         return assessmentService.updateQuestion(questionId, request);
     }
@@ -86,7 +88,7 @@ public class AssessmentController {
         return assessmentService.papers(pageNum, pageSize, keyword);
     }
 
-    @PostMapping("/papers")
+    @PostMapping(value = "/papers", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult createPaper(@RequestBody PaperInput request) {
         return assessmentService.createPaper(request);
     }
@@ -96,7 +98,7 @@ public class AssessmentController {
         return assessmentService.paper(paperId);
     }
 
-    @PutMapping("/papers/{paperId}")
+    @PutMapping(value = "/papers/{paperId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updatePaper(@PathVariable("paperId") String paperId, @RequestBody PaperInput request) {
         return assessmentService.updatePaper(paperId, request);
     }
@@ -114,7 +116,7 @@ public class AssessmentController {
         return assessmentService.quizzes(courseId, pageNum, pageSize, status);
     }
 
-    @PostMapping("/courses/{courseId}/quizzes")
+    @PostMapping(value = "/courses/{courseId}/quizzes", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult createQuiz(@PathVariable("courseId") String courseId, @RequestBody QuizInput request) {
         return assessmentService.createQuiz(courseId, request);
     }
@@ -124,7 +126,7 @@ public class AssessmentController {
         return assessmentService.quiz(quizId);
     }
 
-    @PutMapping("/quizzes/{quizId}")
+    @PutMapping(value = "/quizzes/{quizId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateQuiz(@PathVariable("quizId") String quizId, @RequestBody QuizInput request) {
         return assessmentService.updateQuiz(quizId, request);
     }
@@ -149,12 +151,12 @@ public class AssessmentController {
         return assessmentService.myAttempt(attemptId);
     }
 
-    @PutMapping("/quiz-attempts/{attemptId}/answers")
+    @PutMapping(value = "/quiz-attempts/{attemptId}/answers", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult saveAnswers(@PathVariable("attemptId") String attemptId, @RequestBody Answers request) {
         return assessmentService.saveAnswers(attemptId, request);
     }
 
-    @PostMapping("/quiz-attempts/{attemptId}/submit")
+    @PostMapping(value = "/quiz-attempts/{attemptId}/submit", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult submit(@PathVariable("attemptId") String attemptId, @RequestBody Answers request) {
         return assessmentService.submit(attemptId, request);
     }
@@ -173,7 +175,7 @@ public class AssessmentController {
         return assessmentService.teacherAttempt(attemptId);
     }
 
-    @PutMapping("/teacher/quiz-attempts/{attemptId}/grades")
+    @PutMapping(value = "/teacher/quiz-attempts/{attemptId}/grades", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult grade(@PathVariable("attemptId") String attemptId, @RequestBody Grades request) {
         return assessmentService.grade(attemptId, request);
     }

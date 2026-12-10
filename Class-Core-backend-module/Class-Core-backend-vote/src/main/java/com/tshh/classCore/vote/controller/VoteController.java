@@ -1,5 +1,7 @@
 package com.tshh.classCore.vote.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.classCore.vote.entity.dto.VoteDtos.*;
 import com.tshh.classCore.vote.service.VoteService;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +37,7 @@ public class VoteController {
         return voteService.votes(courseId, pageNum, pageSize, status);
     }
 
-    @PostMapping("/courses/{courseId}/votes")
+    @PostMapping(value = "/courses/{courseId}/votes", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult create(@PathVariable("courseId") String courseId, @RequestBody VoteInput request) {
         return voteService.create(courseId, request);
     }
@@ -55,7 +57,7 @@ public class VoteController {
         return voteService.detail(voteId);
     }
 
-    @PostMapping("/votes/{voteId}/ballots")
+    @PostMapping(value = "/votes/{voteId}/ballots", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult vote(@PathVariable("voteId") String voteId, @RequestBody Ballot request) {
         return voteService.vote(voteId, request);
     }

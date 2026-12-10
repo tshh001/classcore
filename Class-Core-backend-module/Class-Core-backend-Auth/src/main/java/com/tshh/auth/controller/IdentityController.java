@@ -1,5 +1,7 @@
 package com.tshh.auth.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.auth.entity.dto.IdentityDtos.*;
 import com.tshh.auth.service.IdentityService;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +25,7 @@ public class IdentityController {
     private final IdentityService identityService;
 
 
-    @PostMapping("/auth/login")
+    @PostMapping(value = "/auth/login", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult login(@RequestBody LoginRequest request) {
         return identityService.login(request);
     }
@@ -43,12 +45,12 @@ public class IdentityController {
         return identityService.profile();
     }
 
-    @PutMapping("/users/me")
+    @PutMapping(value = "/users/me", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateProfile(@RequestBody ProfileUpdate request) {
         return identityService.updateProfile(request);
     }
 
-    @PutMapping("/users/me/password")
+    @PutMapping(value = "/users/me/password", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updatePassword(@RequestBody PasswordUpdate request) {
         return identityService.updatePassword(request);
     }

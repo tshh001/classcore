@@ -1,205 +1,374 @@
 -- MySQL 8.0. No data or existing tables are modified by this script.
 CREATE TABLE sys_user (
-    id VARCHAR(64) PRIMARY KEY,
-    account VARCHAR(100) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    name VARCHAR(100) NOT NULL,
-    status INT NOT NULL DEFAULT 1,
-    department VARCHAR(100), title VARCHAR(100), class_name VARCHAR(100), contact VARCHAR(255),
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    account VARCHAR(100) NOT NULL UNIQUE COMMENT '登录账号，必须唯一。',
+    password_hash VARCHAR(255) NOT NULL COMMENT '单向哈希后的密码；不得保存或返回明文密码。',
+    name VARCHAR(100) NOT NULL COMMENT '用户显示姓名。',
+    status INT NOT NULL DEFAULT 1 COMMENT '账号状态；用于启用或停用登录，具体编码需与用户状态约定一致。',
+    department VARCHAR(100) COMMENT '用户所属院系或部门名称。',
+    title VARCHAR(100) COMMENT '用户职称或岗位名称。',
+    class_name VARCHAR(100) COMMENT '学生所属班级名称。',
+    contact VARCHAR(255) COMMENT '用户联系方式；按权限限制展示。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最后更新时间。'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统用户与登录账户；账号只保存密码哈希，不保存明文密码。';
 
 CREATE TABLE sys_role (
-    id VARCHAR(64) PRIMARY KEY, code VARCHAR(100) NOT NULL UNIQUE, name VARCHAR(100) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    code VARCHAR(100) NOT NULL UNIQUE COMMENT '角色唯一编码，供权限判断使用，如 teacher、student。',
+    name VARCHAR(100) NOT NULL COMMENT '角色的界面显示名称。'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='RBAC 角色定义；一条记录表示一种可授予用户的角色。';
 CREATE TABLE sys_permission (
-    id VARCHAR(64) PRIMARY KEY, code VARCHAR(150) NOT NULL UNIQUE, name VARCHAR(100) NOT NULL,
-    type VARCHAR(32) NOT NULL, parent_id VARCHAR(64), path VARCHAR(255),
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    code VARCHAR(150) NOT NULL UNIQUE COMMENT '权限唯一编码，供 Sa-Token 权限校验使用。',
+    name VARCHAR(100) NOT NULL COMMENT '权限或菜单的显示名称。',
+    type VARCHAR(32) NOT NULL COMMENT '节点类型，如菜单、页面或操作权限。',
+    parent_id VARCHAR(64) COMMENT '父权限节点 id；为空表示顶层节点。',
+    path VARCHAR(255) COMMENT '前端菜单或页面路由路径。',
     FOREIGN KEY (parent_id) REFERENCES sys_permission(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='RBAC 权限点和菜单节点定义。';
 CREATE TABLE sys_user_role (
-    user_id VARCHAR(64) NOT NULL, role_id VARCHAR(64) NOT NULL, PRIMARY KEY (user_id, role_id),
-    FOREIGN KEY (user_id) REFERENCES sys_user(id), FOREIGN KEY (role_id) REFERENCES sys_role(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    user_id VARCHAR(64) NOT NULL COMMENT '被授予角色的用户 id。',
+    role_id VARCHAR(64) NOT NULL COMMENT '授予用户的角色 id。',
+    PRIMARY KEY (user_id, role_id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id),
+    FOREIGN KEY (role_id) REFERENCES sys_role(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户与角色的多对多关联表。';
 CREATE TABLE sys_role_permission (
-    role_id VARCHAR(64) NOT NULL, permission_id VARCHAR(64) NOT NULL, PRIMARY KEY (role_id, permission_id),
-    FOREIGN KEY (role_id) REFERENCES sys_role(id), FOREIGN KEY (permission_id) REFERENCES sys_permission(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    role_id VARCHAR(64) NOT NULL COMMENT '拥有该权限的角色 id。',
+    permission_id VARCHAR(64) NOT NULL COMMENT '授予角色的权限 id。',
+    PRIMARY KEY (role_id, permission_id),
+    FOREIGN KEY (role_id) REFERENCES sys_role(id),
+    FOREIGN KEY (permission_id) REFERENCES sys_permission(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色与权限的多对多关联表。';
 CREATE TABLE catalog_item (
-    id VARCHAR(64) PRIMARY KEY, kind VARCHAR(32) NOT NULL, name VARCHAR(100) NOT NULL,
-    status INT NOT NULL DEFAULT 1, sort_order INT NOT NULL DEFAULT 0,
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    kind VARCHAR(32) NOT NULL COMMENT '字典类别，用于区分院系、课程分类等条目。',
+    name VARCHAR(100) NOT NULL COMMENT '字典项名称。',
+    status INT NOT NULL DEFAULT 1 COMMENT '当前业务状态；具体状态值由对应业务状态约定定义。',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '同一类别下的展示顺序，数值越小通常越靠前。',
     UNIQUE KEY uk_catalog_kind_name (kind, name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='可维护的课程分类、院系等数据字典条目。';
 CREATE TABLE course (
-    id VARCHAR(64) PRIMARY KEY, name VARCHAR(200) NOT NULL, semester VARCHAR(50) NOT NULL,
-    department_id VARCHAR(64), category_id VARCHAR(64), assessment_method VARCHAR(100),
-    teacher_id VARCHAR(64) NOT NULL, status VARCHAR(32) NOT NULL, join_code VARCHAR(100) UNIQUE,
-    review_reason TEXT, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    name VARCHAR(200) NOT NULL COMMENT '名称或显示标题。',
+    semester VARCHAR(50) NOT NULL COMMENT '课程所属学期，如 2026-2027-1。',
+    department_id VARCHAR(64) COMMENT '课程所属院系字典项 id。',
+    category_id VARCHAR(64) COMMENT '课程分类字典项 id。',
+    assessment_method VARCHAR(100) COMMENT '课程考核方式的说明或编码。',
+    teacher_id VARCHAR(64) NOT NULL COMMENT '课程负责人对应的用户 id。',
+    status VARCHAR(32) NOT NULL COMMENT '课程生命周期状态，如草稿、待审核、已发布或已驳回。',
+    join_code VARCHAR(100) UNIQUE COMMENT '学生申请加入课程时使用的邀请码；应限制可见和访问。',
+    review_reason TEXT COMMENT '课程审核驳回或处理说明。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最后更新时间。',
     FOREIGN KEY (teacher_id) REFERENCES sys_user(id),
     FOREIGN KEY (department_id) REFERENCES catalog_item(id),
     FOREIGN KEY (category_id) REFERENCES catalog_item(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程基础信息、负责人、学期、审核状态及加入码。';
 CREATE TABLE course_member (
-    course_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, status VARCHAR(32) NOT NULL,
-    joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (course_id, user_id),
-    FOREIGN KEY (course_id) REFERENCES course(id), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    course_id VARCHAR(64) NOT NULL COMMENT '所属课程的 id。',
+    user_id VARCHAR(64) NOT NULL COMMENT '关联用户的 id。',
+    status VARCHAR(32) NOT NULL COMMENT '成员关系状态，如待生效、有效或已移除。',
+    joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '成员关系建立时间。',
+    PRIMARY KEY (course_id, user_id),
+    FOREIGN KEY (course_id) REFERENCES course(id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程与用户的成员关系及成员状态。';
 CREATE TABLE course_join_application (
-    id VARCHAR(64) PRIMARY KEY, course_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL,
-    status VARCHAR(32) NOT NULL, reason TEXT, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    reviewed_at DATETIME, reviewer_id VARCHAR(64),
-    KEY idx_join_course_status (course_id, status), KEY idx_join_user (user_id),
-    FOREIGN KEY (course_id) REFERENCES course(id), FOREIGN KEY (user_id) REFERENCES sys_user(id),
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    course_id VARCHAR(64) NOT NULL COMMENT '所属课程的 id。',
+    user_id VARCHAR(64) NOT NULL COMMENT '关联用户的 id。',
+    status VARCHAR(32) NOT NULL COMMENT '加入申请状态，如待审核、通过或驳回。',
+    reason TEXT COMMENT '申请人填写的申请说明。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    reviewed_at DATETIME COMMENT '教师完成审核的时间。',
+    reviewer_id VARCHAR(64) COMMENT '执行审核的教师用户 id。',
+    KEY idx_join_course_status (course_id, status),
+    KEY idx_join_user (user_id),
+    FOREIGN KEY (course_id) REFERENCES course(id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id),
     FOREIGN KEY (reviewer_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户申请加入课程及审核过程记录。';
 CREATE TABLE discussion (
-    id VARCHAR(64) PRIMARY KEY, course_id VARCHAR(64) NOT NULL, title VARCHAR(200) NOT NULL,
-    requirement TEXT, anonymous_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-    starts_at DATETIME, ends_at DATETIME, status VARCHAR(32) NOT NULL,
-    pinned BOOLEAN NOT NULL DEFAULT FALSE, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_discussion_course (course_id), FOREIGN KEY (course_id) REFERENCES course(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE discussion_post (
-    id VARCHAR(64) PRIMARY KEY, discussion_id VARCHAR(64) NOT NULL, parent_id VARCHAR(64),
-    user_id VARCHAR(64) NOT NULL, content TEXT NOT NULL, anonymous BOOLEAN NOT NULL DEFAULT FALSE,
-    pinned BOOLEAN NOT NULL DEFAULT FALSE, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_post_discussion (discussion_id), FOREIGN KEY (discussion_id) REFERENCES discussion(id),
-    FOREIGN KEY (parent_id) REFERENCES discussion_post(id), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE discussion_post_like (
-    post_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (post_id, user_id),
-    FOREIGN KEY (post_id) REFERENCES discussion_post(id), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE content_report (
-    id VARCHAR(64) PRIMARY KEY, reporter_id VARCHAR(64) NOT NULL, target_type VARCHAR(32) NOT NULL,
-    target_id VARCHAR(64) NOT NULL, reason TEXT NOT NULL, status VARCHAR(32) NOT NULL,
-    context TEXT, resolution_action VARCHAR(32), resolution_reason TEXT, resolver_id VARCHAR(64),
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, resolved_at DATETIME,
-    KEY idx_report_target (target_type, target_id), FOREIGN KEY (reporter_id) REFERENCES sys_user(id),
-    FOREIGN KEY (resolver_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE knowledge_point (
-    id VARCHAR(64) PRIMARY KEY, course_id VARCHAR(64) NOT NULL, name VARCHAR(200) NOT NULL,
-    parent_id VARCHAR(64), FOREIGN KEY (course_id) REFERENCES course(id),
-    FOREIGN KEY (parent_id) REFERENCES knowledge_point(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE question (
-    id VARCHAR(64) PRIMARY KEY, course_id VARCHAR(64), owner_id VARCHAR(64) NOT NULL,
-    scope VARCHAR(32) NOT NULL, type VARCHAR(32) NOT NULL, stem TEXT NOT NULL,
-    answer JSON NOT NULL, analysis TEXT, review_status VARCHAR(32) NOT NULL, review_reason TEXT,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (course_id) REFERENCES course(id), FOREIGN KEY (owner_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE question_option (
-    id VARCHAR(64) PRIMARY KEY, question_id VARCHAR(64) NOT NULL, content TEXT NOT NULL,
-    sort_order INT NOT NULL DEFAULT 0, FOREIGN KEY (question_id) REFERENCES question(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE question_knowledge_point (
-    question_id VARCHAR(64) NOT NULL, knowledge_point_id VARCHAR(64) NOT NULL,
-    PRIMARY KEY (question_id, knowledge_point_id),
-    FOREIGN KEY (question_id) REFERENCES question(id), FOREIGN KEY (knowledge_point_id) REFERENCES knowledge_point(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE paper (
-    id VARCHAR(64) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL, name VARCHAR(200) NOT NULL,
-    status VARCHAR(32) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (owner_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE paper_question (
-    paper_id VARCHAR(64) NOT NULL, question_id VARCHAR(64) NOT NULL,
-    score DECIMAL(10,2) NOT NULL, sort_order INT NOT NULL DEFAULT 0, PRIMARY KEY (paper_id, question_id),
-    FOREIGN KEY (paper_id) REFERENCES paper(id), FOREIGN KEY (question_id) REFERENCES question(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE quiz (
-    id VARCHAR(64) PRIMARY KEY, course_id VARCHAR(64) NOT NULL, paper_id VARCHAR(64) NOT NULL,
-    title VARCHAR(200) NOT NULL, starts_at DATETIME, ends_at DATETIME, duration_minutes INT,
-    max_attempts INT, status VARCHAR(32) NOT NULL, results_published BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (course_id) REFERENCES course(id), FOREIGN KEY (paper_id) REFERENCES paper(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE quiz_question (
-    id VARCHAR(64) PRIMARY KEY, quiz_id VARCHAR(64) NOT NULL, question_id VARCHAR(64) NOT NULL,
-    type VARCHAR(32) NOT NULL, stem TEXT NOT NULL, options_snapshot JSON,
-    answer_snapshot JSON NOT NULL, analysis_snapshot TEXT, knowledge_points_snapshot JSON,
-    score DECIMAL(10,2) NOT NULL, sort_order INT NOT NULL DEFAULT 0,
-    UNIQUE KEY uk_quiz_question (quiz_id, question_id),
-    FOREIGN KEY (quiz_id) REFERENCES quiz(id), FOREIGN KEY (question_id) REFERENCES question(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE quiz_attempt (
-    id VARCHAR(64) PRIMARY KEY, quiz_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL,
-    attempt_no INT NOT NULL, started_at DATETIME NOT NULL, deadline_at DATETIME NOT NULL,
-    status VARCHAR(32) NOT NULL, submitted_at DATETIME, objective_score DECIMAL(10,2),
-    total_score DECIMAL(10,2), UNIQUE KEY uk_attempt (quiz_id, user_id, attempt_no),
-    FOREIGN KEY (quiz_id) REFERENCES quiz(id), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE quiz_attempt_answer (
-    attempt_id VARCHAR(64) NOT NULL, quiz_question_id VARCHAR(64) NOT NULL,
-    answer JSON, score DECIMAL(10,2), grading_status VARCHAR(32), comment TEXT, saved_at DATETIME,
-    PRIMARY KEY (attempt_id, quiz_question_id),
-    FOREIGN KEY (attempt_id) REFERENCES quiz_attempt(id), FOREIGN KEY (quiz_question_id) REFERENCES quiz_question(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE vote (
-    id VARCHAR(64) PRIMARY KEY, course_id VARCHAR(64) NOT NULL, title VARCHAR(200) NOT NULL,
-    selection_mode VARCHAR(32) NOT NULL, starts_at DATETIME, ends_at DATETIME,
-    status VARCHAR(32) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    course_id VARCHAR(64) NOT NULL COMMENT '所属课程的 id。',
+    title VARCHAR(200) NOT NULL COMMENT '标题。',
+    requirement TEXT COMMENT '研讨任务说明和发言要求。',
+    anonymous_enabled BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否允许该研讨中的发言匿名展示。',
+    starts_at DATETIME COMMENT '研讨开始时间。',
+    ends_at DATETIME COMMENT '研讨截止时间。',
+    status VARCHAR(32) NOT NULL COMMENT '研讨发布、开放或关闭状态。',
+    pinned BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否置顶显示。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    KEY idx_discussion_course (course_id),
     FOREIGN KEY (course_id) REFERENCES course(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程内的研讨主题、开放时间和发布状态。';
+CREATE TABLE discussion_post (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    discussion_id VARCHAR(64) NOT NULL COMMENT '所属研讨主题的 id。',
+    parent_id VARCHAR(64) COMMENT '被回复的发言 id；为空表示主题下的顶层发言。',
+    user_id VARCHAR(64) NOT NULL COMMENT '关联用户的 id。',
+    content TEXT NOT NULL COMMENT '正文内容。',
+    anonymous BOOLEAN NOT NULL DEFAULT FALSE COMMENT '该条发言是否向其他学生匿名展示。',
+    pinned BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否置顶该发言。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    KEY idx_post_discussion (discussion_id),
+    FOREIGN KEY (discussion_id) REFERENCES discussion(id),
+    FOREIGN KEY (parent_id) REFERENCES discussion_post(id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='研讨主题下的发言和回复；parent_id 指向被回复的发言。';
+CREATE TABLE discussion_post_like (
+    post_id VARCHAR(64) NOT NULL COMMENT '被点赞的发言 id。',
+    user_id VARCHAR(64) NOT NULL COMMENT '执行点赞的用户 id。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    PRIMARY KEY (post_id, user_id),
+    FOREIGN KEY (post_id) REFERENCES discussion_post(id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户对研讨发言的点赞关系。';
+CREATE TABLE content_report (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    reporter_id VARCHAR(64) NOT NULL COMMENT '提交举报的用户 id。',
+    target_type VARCHAR(32) NOT NULL COMMENT '被举报对象类型，如研讨发言或题目。',
+    target_id VARCHAR(64) NOT NULL COMMENT '被举报对象的业务 id。',
+    reason TEXT NOT NULL COMMENT '举报原因。',
+    status VARCHAR(32) NOT NULL COMMENT '当前业务状态；具体状态值由对应业务状态约定定义。',
+    context TEXT COMMENT '提交举报时保存的上下文，便于管理员判断。',
+    resolution_action VARCHAR(32) COMMENT '管理员处理方式，如删除内容或驳回举报。',
+    resolution_reason TEXT COMMENT '管理员处理说明。',
+    resolver_id VARCHAR(64) COMMENT '处理举报的管理员用户 id。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    resolved_at DATETIME COMMENT '举报处理完成时间。',
+    KEY idx_report_target (target_type, target_id),
+    FOREIGN KEY (reporter_id) REFERENCES sys_user(id),
+    FOREIGN KEY (resolver_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户提交的内容举报及管理员处理记录。';
+CREATE TABLE knowledge_point (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    course_id VARCHAR(64) NOT NULL COMMENT '知识点所属课程 id。',
+    name VARCHAR(200) NOT NULL COMMENT '知识点名称。',
+    parent_id VARCHAR(64) COMMENT '父知识点 id；为空表示课程知识点树的根节点。',
+    FOREIGN KEY (course_id) REFERENCES course(id),
+    FOREIGN KEY (parent_id) REFERENCES knowledge_point(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程知识点及父子层级关系。';
+CREATE TABLE question (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    course_id VARCHAR(64) COMMENT '课程私有题目所属课程 id；共享题目可为空。',
+    owner_id VARCHAR(64) NOT NULL COMMENT '题目创建者用户 id。',
+    scope VARCHAR(32) NOT NULL COMMENT '题目可见范围，如个人、课程或共享题库。',
+    type VARCHAR(32) NOT NULL COMMENT '题型，如单选、多选、判断或主观题。',
+    stem TEXT NOT NULL COMMENT '题目题干。',
+    answer JSON NOT NULL COMMENT '标准答案 JSON；按题型保存答案值或选项 id 数组。',
+    analysis TEXT COMMENT '答案解析。',
+    review_status VARCHAR(32) NOT NULL COMMENT '共享题目审核状态。',
+    review_reason TEXT COMMENT '题目审核意见或驳回原因。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    FOREIGN KEY (course_id) REFERENCES course(id),
+    FOREIGN KEY (owner_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='题库题目正文、答案、解析和共享审核信息。';
+CREATE TABLE question_option (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    question_id VARCHAR(64) NOT NULL COMMENT '选项所属的题目 id。',
+    content TEXT NOT NULL COMMENT '选项显示内容。',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '选项显示顺序。',
+    FOREIGN KEY (question_id) REFERENCES question(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='选择题的选项内容和显示顺序。';
+CREATE TABLE question_knowledge_point (
+    question_id VARCHAR(64) NOT NULL COMMENT '关联的题目 id。',
+    knowledge_point_id VARCHAR(64) NOT NULL COMMENT '关联的知识点 id。',
+    PRIMARY KEY (question_id, knowledge_point_id),
+    FOREIGN KEY (question_id) REFERENCES question(id),
+    FOREIGN KEY (knowledge_point_id) REFERENCES knowledge_point(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='题目与知识点的多对多关联。';
+CREATE TABLE paper (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    owner_id VARCHAR(64) NOT NULL COMMENT '试卷创建者用户 id。',
+    name VARCHAR(200) NOT NULL COMMENT '试卷名称。',
+    status VARCHAR(32) NOT NULL COMMENT '试卷编辑或发布状态。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    FOREIGN KEY (owner_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='试卷基础信息及所有者。';
+CREATE TABLE paper_question (
+    paper_id VARCHAR(64) NOT NULL COMMENT '所属试卷 id。',
+    question_id VARCHAR(64) NOT NULL COMMENT '纳入试卷的题目 id。',
+    score DECIMAL(10,2) NOT NULL COMMENT '该题在试卷中的满分。',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '题目在试卷中的显示顺序。',
+    PRIMARY KEY (paper_id, question_id),
+    FOREIGN KEY (paper_id) REFERENCES paper(id),
+    FOREIGN KEY (question_id) REFERENCES question(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='试卷包含的题目、分值和题目顺序。';
+CREATE TABLE quiz (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    course_id VARCHAR(64) NOT NULL COMMENT '测验所属课程 id。',
+    paper_id VARCHAR(64) NOT NULL COMMENT '测验使用的试卷 id。',
+    title VARCHAR(200) NOT NULL COMMENT '测验标题。',
+    starts_at DATETIME COMMENT '允许开始作答的时间。',
+    ends_at DATETIME COMMENT '测验关闭时间。',
+    duration_minutes INT COMMENT '学生开始后可用的答题分钟数。',
+    max_attempts INT COMMENT '每名学生最多允许作答的次数。',
+    status VARCHAR(32) NOT NULL COMMENT '测验草稿、发布、进行中或结束状态。',
+    results_published BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否已向学生公布成绩。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    FOREIGN KEY (course_id) REFERENCES course(id),
+    FOREIGN KEY (paper_id) REFERENCES paper(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程测验安排、开放时间、作答限制和成绩公布状态。';
+CREATE TABLE quiz_question (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    quiz_id VARCHAR(64) NOT NULL COMMENT '所属测验 id。',
+    question_id VARCHAR(64) NOT NULL COMMENT '来源题库的题目 id。',
+    type VARCHAR(32) NOT NULL COMMENT '发布时固定的题型。',
+    stem TEXT NOT NULL COMMENT '发布时固定的题干快照，避免题库改题影响已发布测验。',
+    options_snapshot JSON COMMENT '发布时固定的选项 JSON 快照。',
+    answer_snapshot JSON NOT NULL COMMENT '发布时固定的标准答案 JSON；不可在作答 API 中泄露给学生。',
+    analysis_snapshot TEXT COMMENT '发布时固定的题目解析快照。',
+    knowledge_points_snapshot JSON COMMENT '发布时固定的知识点 id JSON 数组。',
+    score DECIMAL(10,2) NOT NULL COMMENT '该题在此次测验中的满分。',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '题目在测验中的显示顺序。',
+    UNIQUE KEY uk_quiz_question (quiz_id, question_id),
+    FOREIGN KEY (quiz_id) REFERENCES quiz(id),
+    FOREIGN KEY (question_id) REFERENCES question(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测验发布时保存的题目快照、答案快照和分值。';
+CREATE TABLE quiz_attempt (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    quiz_id VARCHAR(64) NOT NULL COMMENT '所属测验的 id。',
+    user_id VARCHAR(64) NOT NULL COMMENT '作答学生用户 id。',
+    attempt_no INT NOT NULL COMMENT '该学生对该测验的第几次作答，从 1 开始。',
+    started_at DATETIME NOT NULL COMMENT '本次作答开始时间。',
+    deadline_at DATETIME NOT NULL COMMENT '本次作答最晚提交时间。',
+    status VARCHAR(32) NOT NULL COMMENT '作答进行中、已提交或待批改等状态。',
+    submitted_at DATETIME COMMENT '学生提交或系统自动提交的时间。',
+    objective_score DECIMAL(10,2) COMMENT '客观题自动批改所得分数。',
+    total_score DECIMAL(10,2) COMMENT '本次测验最终总分；主观题未批改时可能为空。',
+    UNIQUE KEY uk_attempt (quiz_id, user_id, attempt_no),
+    FOREIGN KEY (quiz_id) REFERENCES quiz(id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生一次测验作答记录及得分、提交状态。';
+CREATE TABLE quiz_attempt_answer (
+    attempt_id VARCHAR(64) NOT NULL COMMENT '所属测验作答记录 id。',
+    quiz_question_id VARCHAR(64) NOT NULL COMMENT '本次作答对应的测验题目快照 id。',
+    answer JSON COMMENT '学生提交的答案 JSON。',
+    score DECIMAL(10,2) COMMENT '该题当前批改得分。',
+    grading_status VARCHAR(32) COMMENT '该题未批改、自动批改或教师已批改状态。',
+    comment TEXT COMMENT '教师对该题的批改意见。',
+    saved_at DATETIME COMMENT '答案最近保存时间。',
+    PRIMARY KEY (attempt_id, quiz_question_id),
+    FOREIGN KEY (attempt_id) REFERENCES quiz_attempt(id),
+    FOREIGN KEY (quiz_question_id) REFERENCES quiz_question(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='一次作答中学生对单道题目的答案和批改结果。';
+CREATE TABLE vote (
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    course_id VARCHAR(64) NOT NULL COMMENT '投票所属课程 id。',
+    title VARCHAR(200) NOT NULL COMMENT '投票标题或问题。',
+    selection_mode VARCHAR(32) NOT NULL COMMENT '选择规则，如单选或多选。',
+    starts_at DATETIME COMMENT '允许投票的开始时间。',
+    ends_at DATETIME COMMENT '投票截止时间。',
+    status VARCHAR(32) NOT NULL COMMENT '投票草稿、开放或结束状态。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    FOREIGN KEY (course_id) REFERENCES course(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程投票活动、选项规则和开放时间。';
 CREATE TABLE vote_option (
-    id VARCHAR(64) PRIMARY KEY, vote_id VARCHAR(64) NOT NULL, content TEXT NOT NULL,
-    sort_order INT NOT NULL DEFAULT 0, FOREIGN KEY (vote_id) REFERENCES vote(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    vote_id VARCHAR(64) NOT NULL COMMENT '选项所属的投票 id。',
+    content TEXT NOT NULL COMMENT '投票选项文本。',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '选项显示顺序。',
+    FOREIGN KEY (vote_id) REFERENCES vote(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='投票活动的候选选项。';
 CREATE TABLE vote_ballot (
-    id VARCHAR(64) PRIMARY KEY, vote_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uk_vote_ballot (vote_id, user_id),
-    FOREIGN KEY (vote_id) REFERENCES vote(id), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    vote_id VARCHAR(64) NOT NULL COMMENT '选票所属投票 id。',
+    user_id VARCHAR(64) NOT NULL COMMENT '提交选票的用户 id；与投票 id 联合唯一，限制一人一票。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    UNIQUE KEY uk_vote_ballot (vote_id, user_id),
+    FOREIGN KEY (vote_id) REFERENCES vote(id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='一名用户对一次投票提交的选票。';
 CREATE TABLE vote_ballot_option (
-    ballot_id VARCHAR(64) NOT NULL, option_id VARCHAR(64) NOT NULL, PRIMARY KEY (ballot_id, option_id),
-    FOREIGN KEY (ballot_id) REFERENCES vote_ballot(id), FOREIGN KEY (option_id) REFERENCES vote_option(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ballot_id VARCHAR(64) NOT NULL COMMENT '该选项所属选票 id。',
+    option_id VARCHAR(64) NOT NULL COMMENT '本张选票选择的选项 id。',
+    PRIMARY KEY (ballot_id, option_id),
+    FOREIGN KEY (ballot_id) REFERENCES vote_ballot(id),
+    FOREIGN KEY (option_id) REFERENCES vote_option(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='选票所选的选项；支持一票选择多个选项。';
 CREATE TABLE material (
-    id VARCHAR(64) PRIMARY KEY, course_id VARCHAR(64) NOT NULL, name VARCHAR(255) NOT NULL,
-    storage_key VARCHAR(500) NOT NULL, size BIGINT NOT NULL, content_type VARCHAR(255),
-    visibility VARCHAR(32) NOT NULL, downloadable BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (course_id) REFERENCES course(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    course_id VARCHAR(64) NOT NULL COMMENT '资料所属课程 id。',
+    name VARCHAR(255) NOT NULL COMMENT '资料显示名称。',
+    storage_key VARCHAR(500) NOT NULL COMMENT '对象存储中的内部文件键，不是可公开访问的 URL。',
+    size BIGINT NOT NULL COMMENT '文件大小，单位为字节。',
+    content_type VARCHAR(255) COMMENT '文件 MIME 类型。',
+    visibility VARCHAR(32) NOT NULL COMMENT '资料可见范围，如全体课程成员或教师。',
+    downloadable BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否允许下载；为 false 时只能按预设方式查看。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    FOREIGN KEY (course_id) REFERENCES course(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程资料元数据；文件内容存储在对象存储中。';
 CREATE TABLE material_download (
-    id VARCHAR(64) PRIMARY KEY, material_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (material_id) REFERENCES material(id), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    material_id VARCHAR(64) NOT NULL COMMENT '被下载的资料 id。',
+    user_id VARCHAR(64) NOT NULL COMMENT '执行下载的用户 id。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    FOREIGN KEY (material_id) REFERENCES material(id),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户下载课程资料的行为记录。';
 CREATE TABLE notification (
-    id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(64) NOT NULL, type VARCHAR(32) NOT NULL,
-    title VARCHAR(200) NOT NULL, content TEXT, target_url VARCHAR(500), is_read BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_notification_user_read (user_id, is_read), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    user_id VARCHAR(64) NOT NULL COMMENT '通知接收人用户 id。',
+    type VARCHAR(32) NOT NULL COMMENT '通知类别，如课程、研讨或测验提醒。',
+    title VARCHAR(200) NOT NULL COMMENT '通知标题。',
+    content TEXT COMMENT '通知正文。',
+    target_url VARCHAR(500) COMMENT '点击通知后跳转的站内路径。',
+    is_read BOOLEAN NOT NULL DEFAULT FALSE COMMENT '接收人是否已读。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    KEY idx_notification_user_read (user_id, is_read),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='发给单个用户的站内通知及已读状态。';
 CREATE TABLE announcement (
-    id VARCHAR(64) PRIMARY KEY, title VARCHAR(200) NOT NULL, content TEXT NOT NULL, type VARCHAR(32) NOT NULL,
-    pinned BOOLEAN NOT NULL DEFAULT FALSE, starts_at DATETIME, ends_at DATETIME,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    title VARCHAR(200) NOT NULL COMMENT '标题。',
+    content TEXT NOT NULL COMMENT '正文内容。',
+    type VARCHAR(32) NOT NULL COMMENT '公告类别。',
+    pinned BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否置顶。',
+    starts_at DATETIME COMMENT '公告开始展示时间；为空表示不限制开始时间。',
+    ends_at DATETIME COMMENT '公告停止展示时间；为空表示不限制结束时间。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='面向系统用户展示的公告和有效时间。';
 CREATE TABLE feedback (
-    id VARCHAR(64) PRIMARY KEY, submitter_id VARCHAR(64) NOT NULL, category VARCHAR(100) NOT NULL,
-    content TEXT NOT NULL, status VARCHAR(32) NOT NULL, reply TEXT,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (submitter_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    submitter_id VARCHAR(64) NOT NULL COMMENT '提交反馈的用户 id。',
+    category VARCHAR(100) NOT NULL COMMENT '反馈类别。',
+    content TEXT NOT NULL COMMENT '用户提交的反馈正文。',
+    status VARCHAR(32) NOT NULL COMMENT '反馈待处理、处理中或已回复状态。',
+    reply TEXT COMMENT '管理员给用户的处理回复。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    FOREIGN KEY (submitter_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户提交的意见反馈及管理员回复。';
 CREATE TABLE system_setting (
-    setting_key VARCHAR(100) PRIMARY KEY, setting_value JSON NOT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    setting_key VARCHAR(100) PRIMARY KEY COMMENT '系统配置项唯一键。',
+    setting_value JSON NOT NULL COMMENT '配置值，使用 JSON 表达字符串、数字、布尔值或对象。',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最后更新时间。'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统参数键值；setting_value 以 JSON 保存配置值。';
 CREATE TABLE backup (
-    id VARCHAR(64) PRIMARY KEY, status VARCHAR(32) NOT NULL, storage_key VARCHAR(500),
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, completed_at DATETIME
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    status VARCHAR(32) NOT NULL COMMENT '备份任务排队、运行、成功或失败状态。',
+    storage_key VARCHAR(500) COMMENT '备份文件在存储介质中的内部位置。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    completed_at DATETIME COMMENT '备份完成时间；任务未完成时为空。'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='数据库或文件备份任务及备份文件位置。';
 CREATE TABLE system_operation (
-    id VARCHAR(64) PRIMARY KEY, type VARCHAR(32) NOT NULL, status VARCHAR(32) NOT NULL, message TEXT,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, completed_at DATETIME
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    type VARCHAR(32) NOT NULL COMMENT '系统操作类型，如备份或恢复。',
+    status VARCHAR(32) NOT NULL COMMENT '任务排队、运行、成功或失败状态。',
+    message TEXT COMMENT '任务进度或错误说明。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    completed_at DATETIME COMMENT '操作完成时间；运行中时为空。'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='异步系统操作任务及执行结果。';
 CREATE TABLE audit_log (
-    id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(64), type VARCHAR(100) NOT NULL, target_type VARCHAR(32),
-    target_id VARCHAR(64), result VARCHAR(32) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_audit_user_time (user_id, created_at), FOREIGN KEY (user_id) REFERENCES sys_user(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
+    user_id VARCHAR(64) COMMENT '执行操作的用户 id；系统任务可为空。',
+    type VARCHAR(100) NOT NULL COMMENT '操作名称或操作类型。',
+    target_type VARCHAR(32) COMMENT '被操作对象类型。',
+    target_id VARCHAR(64) COMMENT '被操作对象的业务 id。',
+    result VARCHAR(32) NOT NULL COMMENT '操作成功或失败结果。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    KEY idx_audit_user_time (user_id, created_at),
+    FOREIGN KEY (user_id) REFERENCES sys_user(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='管理员和系统关键操作审计记录。';

@@ -1,5 +1,7 @@
 package com.tshh.classCore.material.controller;
 
+
+import org.springframework.http.MediaType;
 import com.tshh.classCore.material.entity.dto.MaterialDtos.*;
 import com.tshh.classCore.material.service.MaterialService;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +47,7 @@ public class MaterialController {
         return materialService.upload(courseId, file, name, visibility, downloadable);
     }
 
-    @PutMapping("/materials/{materialId}")
+    @PutMapping(value = "/materials/{materialId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult update(@PathVariable("materialId") String materialId, @RequestBody MaterialUpdate request) {
         return materialService.update(materialId, request);
     }

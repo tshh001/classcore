@@ -1,5 +1,7 @@
 package com.tshh.auth.controller;
 
+
+import org.springframework.http.MediaType;
 import cn.dev33.satoken.util.SaResult;
 import com.tshh.classCore.common.util.IpUtil;
 import com.tshh.auth.entity.dto.UserDto;
@@ -20,7 +22,7 @@ public class UserController {
         return SaResult.data(userService.getCaptcha(ip));
     }
 
-    @PostMapping("/register")
+    @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult registerUser(@RequestBody UserDto userDto) {
         userService.registerUser(userDto);
         return SaResult.ok();
