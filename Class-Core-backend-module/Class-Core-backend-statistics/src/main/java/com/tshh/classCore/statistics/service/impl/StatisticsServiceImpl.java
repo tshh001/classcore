@@ -1,8 +1,9 @@
 package com.tshh.classCore.statistics.service.impl;
 
+import com.tshh.classCore.statistics.result.StatisticsResponseCodes;
+
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -71,7 +72,7 @@ public class StatisticsServiceImpl implements StatisticsService {
     public SaResult quiz(String quizId) {
         Quiz quiz = quizMapper.selectById(quizId);
         if (quiz == null) {
-            return ResponseCodes.error(ResponseCodes.Module.STATISTICS, "测验不存在");
+            return StatisticsResponseCodes.error("测验不存在");
         }
         Course course = courseMapper.selectById(quiz.getCourseId());
         if (!canManage(course)) {
@@ -116,7 +117,7 @@ public class StatisticsServiceImpl implements StatisticsService {
     public SaResult course(String courseId) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.STATISTICS, "课程不存在");
+            return StatisticsResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
@@ -146,7 +147,7 @@ public class StatisticsServiceImpl implements StatisticsService {
     public SaResult learningRecords(String courseId) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.STATISTICS, "课程不存在");
+            return StatisticsResponseCodes.error("课程不存在");
         }
         if (!canAccess(course)) {
             return forbidden();
@@ -354,6 +355,6 @@ public class StatisticsServiceImpl implements StatisticsService {
     }
 
     private SaResult forbidden() {
-        return ResponseCodes.error(ResponseCodes.Module.STATISTICS, "无权执行此操作");
+        return StatisticsResponseCodes.error("无权执行此操作");
     }
 }

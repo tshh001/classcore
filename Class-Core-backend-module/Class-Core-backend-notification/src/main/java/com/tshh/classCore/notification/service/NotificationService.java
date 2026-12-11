@@ -4,6 +4,7 @@ import com.tshh.classCore.common.entity.PageEntity;
 import cn.dev33.satoken.util.SaResult;
 import java.time.LocalDateTime;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.*;
+import com.tshh.classCore.notification.entity.Feedback;
 
 /** Notification, active-announcement, and signed-in user's feedback operations. */
 public interface NotificationService {
@@ -15,7 +16,7 @@ public interface NotificationService {
 
     SaResult announcements(Long pageNum, Long pageSize);
 
-    SaResult submitFeedback(FeedbackInput request);
+    SaResult submitFeedback(Feedback request);
 
     SaResult myFeedback(Long pageNum, Long pageSize);
 }

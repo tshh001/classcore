@@ -10,8 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tshh.classCore.common.entity.PageEntity;
 import cn.dev33.satoken.util.SaResult;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,10 +33,9 @@ public class VoteController {
 
     @GetMapping("/courses/{courseId}/votes")
     public SaResult votes(@PathVariable("courseId") String courseId,
-                                    @RequestParam("pageNum") Long pageNum,
-                                    @RequestParam("pageSize") Long pageSize,
+                                    @Valid @ModelAttribute PageEntity<?> pageBean,
                                     @RequestParam(value = "status", required = false) String status) {
-        return voteService.votes(courseId, pageNum, pageSize, status);
+        return voteService.votes(courseId, pageBean.getPageNum(), pageBean.getPageSize(), status);
     }
 
     @PostMapping(value = "/courses/{courseId}/votes", consumes = MediaType.APPLICATION_JSON_VALUE)

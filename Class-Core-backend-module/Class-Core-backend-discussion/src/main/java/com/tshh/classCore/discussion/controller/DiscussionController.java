@@ -3,6 +3,9 @@ package com.tshh.classCore.discussion.controller;
 
 import org.springframework.http.MediaType;
 import com.tshh.classCore.discussion.entity.dto.DiscussionDtos.*;
+import com.tshh.classCore.discussion.entity.Discussion;
+import com.tshh.classCore.discussion.entity.DiscussionPost;
+import com.tshh.classCore.discussion.entity.ContentReport;
 import com.tshh.classCore.discussion.service.DiscussionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,9 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tshh.classCore.common.entity.PageEntity;
 import cn.dev33.satoken.util.SaResult;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,14 +37,13 @@ public class DiscussionController {
 
     @GetMapping("/courses/{courseId}/discussions")
     public SaResult list(@PathVariable("courseId") String courseId,
-                                       @RequestParam("pageNum") Long pageNum,
-                                       @RequestParam("pageSize") Long pageSize,
+                                       @Valid @ModelAttribute PageEntity<?> pageBean,
                                        @RequestParam(value = "status", required = false) String status) {
-        return discussionService.list(courseId, pageNum, pageSize, status);
+        return discussionService.list(courseId, pageBean.getPageNum(), pageBean.getPageSize(), status);
     }
 
     @PostMapping(value = "/courses/{courseId}/discussions", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult create(@PathVariable("courseId") String courseId, @RequestBody DiscussionInput request) {
+    public SaResult create(@PathVariable("courseId") String courseId, @RequestBody Discussion request) {
         return discussionService.create(courseId, request);
     }
 
@@ -49,7 +53,7 @@ public class DiscussionController {
     }
 
     @PutMapping(value = "/discussions/{discussionId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult update(@PathVariable("discussionId") String discussionId, @RequestBody DiscussionInput request) {
+    public SaResult update(@PathVariable("discussionId") String discussionId, @RequestBody Discussion request) {
         return discussionService.update(discussionId, request);
     }
 
@@ -64,7 +68,7 @@ public class DiscussionController {
     }
 
     @PutMapping(value = "/discussions/{discussionId}/pin", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult pinDiscussion(@PathVariable("discussionId") String discussionId, @RequestBody Pin request) {
+    public SaResult pinDiscussion(@PathVariable("discussionId") String discussionId, @RequestBody Discussion request) {
         return discussionService.pinDiscussion(discussionId, request);
     }
 
@@ -75,12 +79,12 @@ public class DiscussionController {
 
     @GetMapping("/discussions/{discussionId}/posts")
     public SaResult posts(@PathVariable("discussionId") String discussionId,
-                                   @RequestParam("pageNum") Long pageNum, @RequestParam("pageSize") Long pageSize) {
-        return discussionService.posts(discussionId, pageNum, pageSize);
+                                   @Valid @ModelAttribute PageEntity<?> pageBean) {
+        return discussionService.posts(discussionId, pageBean.getPageNum(), pageBean.getPageSize());
     }
 
     @PostMapping(value = "/discussions/{discussionId}/posts", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult post(@PathVariable("discussionId") String discussionId, @RequestBody PostInput request) {
+    public SaResult post(@PathVariable("discussionId") String discussionId, @RequestBody DiscussionPost request) {
         return discussionService.post(discussionId, request);
     }
 
@@ -90,7 +94,7 @@ public class DiscussionController {
     }
 
     @PutMapping(value = "/discussion-posts/{postId}/pin", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult pinPost(@PathVariable("postId") String postId, @RequestBody Pin request) {
+    public SaResult pinPost(@PathVariable("postId") String postId, @RequestBody DiscussionPost request) {
         return discussionService.pinPost(postId, request);
     }
 

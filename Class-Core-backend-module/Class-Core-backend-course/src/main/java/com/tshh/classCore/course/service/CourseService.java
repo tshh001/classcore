@@ -6,6 +6,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.List;
 import com.tshh.classCore.course.entity.dto.CourseDtos.*;
+import com.tshh.classCore.course.entity.Course;
+import com.tshh.classCore.course.entity.CourseJoinApplication;
 
 /**
  * 课程、审核、邀请码、加入申请和成员关系业务。
@@ -14,11 +16,11 @@ import com.tshh.classCore.course.entity.dto.CourseDtos.*;
 public interface CourseService {
     SaResult courses(Long pageNum, Long pageSize, String keyword, String semester, String categoryId);
 
-    SaResult create(CourseInput request);
+    SaResult create(Course request);
 
     SaResult detail(String courseId);
 
-    SaResult update(String courseId, CourseInput request);
+    SaResult update(String courseId, Course request);
 
     SaResult submitReview(String courseId);
 
@@ -30,7 +32,7 @@ public interface CourseService {
 
     SaResult applications(String courseId, Long pageNum, Long pageSize, String status);
 
-    SaResult reviewApplication(String courseId, String applicationId, Review request);
+    SaResult reviewApplication(String courseId, String applicationId, CourseJoinApplication request);
 
     SaResult members(String courseId, Long pageNum, Long pageSize, String keyword);
 
