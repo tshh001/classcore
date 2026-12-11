@@ -9,9 +9,6 @@ public final class IdentityDtos {
     public record LoginRequest(String account, String password, String captchaKey, String captchaCode) {
     }
 
-    public record ProfileUpdate(String name, String department, String title, String className, String contact) {
-    }
-
     public record PasswordUpdate(String oldPassword, String newPassword) {
     }
 

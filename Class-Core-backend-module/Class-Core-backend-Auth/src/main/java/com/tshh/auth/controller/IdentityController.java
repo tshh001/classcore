@@ -3,6 +3,7 @@ package com.tshh.auth.controller;
 
 import org.springframework.http.MediaType;
 import com.tshh.auth.entity.dto.IdentityDtos.*;
+import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.service.IdentityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,7 +48,7 @@ public class IdentityController {
     }
 
     @PutMapping(value = "/users/me", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult updateProfile(@RequestBody ProfileUpdate request) {
+    public SaResult updateProfile(@RequestBody SysUser request) {
         return identityService.updateProfile(request);
     }
 

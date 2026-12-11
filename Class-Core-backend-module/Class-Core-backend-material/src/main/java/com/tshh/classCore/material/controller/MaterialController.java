@@ -3,6 +3,7 @@ package com.tshh.classCore.material.controller;
 
 import org.springframework.http.MediaType;
 import com.tshh.classCore.material.entity.dto.MaterialDtos.*;
+import com.tshh.classCore.material.entity.Material;
 import com.tshh.classCore.material.service.MaterialService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,11 +11,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tshh.classCore.common.entity.PageEntity;
 import cn.dev33.satoken.util.SaResult;
+import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,9 +38,8 @@ public class MaterialController {
 
     @GetMapping("/courses/{courseId}/materials")
     public SaResult materials(@PathVariable("courseId") String courseId,
-                                           @RequestParam("pageNum") Long pageNum,
-                                           @RequestParam("pageSize") Long pageSize) {
-        return materialService.materials(courseId, pageNum, pageSize);
+                                           @Valid @ModelAttribute PageEntity<?> pageBean) {
+        return materialService.materials(courseId, pageBean.getPageNum(), pageBean.getPageSize());
     }
 
     @PostMapping(value = "/courses/{courseId}/materials", consumes = "multipart/form-data")
@@ -48,7 +50,7 @@ public class MaterialController {
     }
 
     @PutMapping(value = "/materials/{materialId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult update(@PathVariable("materialId") String materialId, @RequestBody MaterialUpdate request) {
+    public SaResult update(@PathVariable("materialId") String materialId, @RequestBody Material request) {
         return materialService.update(materialId, request);
     }
 

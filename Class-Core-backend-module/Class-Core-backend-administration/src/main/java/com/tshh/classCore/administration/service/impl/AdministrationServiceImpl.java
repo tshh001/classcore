@@ -1,8 +1,9 @@
 package com.tshh.classCore.administration.service.impl;
 
+import com.tshh.classCore.administration.result.AdministrationResponseCodes;
+
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -113,12 +114,12 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult users(Long pageNum, Long pageSize, String account, String name, String role, Integer status) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         QueryWrapper<SysUser> query = new QueryWrapper<SysUser>().orderByDesc("created_at", "id");
         if (!blank(account)) query.like("account", account.trim());
         if (!blank(name)) query.like("name", name.trim());
         if (status != null) {
-            if (!List.of(0, 1).contains(status)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "用户状态无效");
+            if (!List.of(0, 1).contains(status)) return AdministrationResponseCodes.error("用户状态无效");
             query.eq("status", status);
         }
         if (!blank(role)) {
@@ -142,12 +143,12 @@ public class AdministrationServiceImpl implements AdministrationService {
     public SaResult createUser(UserCreate request) {
         if (!isAdmin()) return forbidden();
         String error = validateNewUser(request);
-        if (error != null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, error);
+        if (error != null) return AdministrationResponseCodes.error(error);
         List<SysRole> roles = resolveRoles(request.roles());
-        if (roles == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "指定的角色不存在");
+        if (roles == null) return AdministrationResponseCodes.error("指定的角色不存在");
         String account = request.account().trim();
         if (userMapper.selectCount(new QueryWrapper<SysUser>().eq("account", account)) > 0) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "账号已存在");
+            return AdministrationResponseCodes.error("账号已存在");
         }
         SysUser user = new SysUser();
         user.setId(UUID.randomUUID().toString());
@@ -166,48 +167,48 @@ public class AdministrationServiceImpl implements AdministrationService {
                 userRoleMapper.insert(link);
             }
         } catch (DuplicateKeyException exception) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "账号已存在或角色重复");
+            return AdministrationResponseCodes.error("账号已存在或角色重复");
         }
         audit("USER_CREATE", "USER", user.getId());
         return SaResult.data(new Id(user.getId()));
     }
 
     @Override
-    public SaResult updateUser(String userId, UserUpdate request) {
+    public SaResult updateUser(String userId, SysUser request) {
         if (!isAdmin()) return forbidden();
         SysUser user = userMapper.selectById(userId);
-        if (user == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "用户不存在");
-        if (request == null || blank(request.name()) || request.name().trim().length() > 100
-                || tooLong(request.department(), 100) || tooLong(request.title(), 100)
-                || tooLong(request.className(), 100) || tooLong(request.contact(), 255)) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "用户资料无效或超出字段长度限制");
+        if (user == null) return AdministrationResponseCodes.error("用户不存在");
+        if (request == null || blank(request.getName()) || request.getName().trim().length() > 100
+                || tooLong(request.getDepartment(), 100) || tooLong(request.getTitle(), 100)
+                || tooLong(request.getClassName(), 100) || tooLong(request.getContact(), 255)) {
+            return AdministrationResponseCodes.error("用户资料无效或超出字段长度限制");
         }
-        user.setName(request.name().trim());
-        user.setDepartment(blankToNull(request.department()));
-        user.setTitle(blankToNull(request.title()));
-        user.setClassName(blankToNull(request.className()));
-        user.setContact(blankToNull(request.contact()));
+        user.setName(request.getName().trim());
+        user.setDepartment(blankToNull(request.getDepartment()));
+        user.setTitle(blankToNull(request.getTitle()));
+        user.setClassName(blankToNull(request.getClassName()));
+        user.setContact(blankToNull(request.getContact()));
         user.setUpdatedAt(LocalDateTime.now());
-        if (userMapper.updateById(user) != 1) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "更新用户资料失败");
+        if (userMapper.updateById(user) != 1) return AdministrationResponseCodes.error("更新用户资料失败");
         audit("USER_UPDATE", "USER", userId);
         return SaResult.ok();
     }
 
     @Override
-    public SaResult updateUserStatus(String userId, UserStatus request) {
+    public SaResult updateUserStatus(String userId, SysUser request) {
         if (!isAdmin()) return forbidden();
-        if (request == null || request.status() == null || !List.of(0, 1).contains(request.status())) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "用户状态只能为 0 或 1");
+        if (request == null || request.getStatus() == null || !List.of(0, 1).contains(request.getStatus())) {
+            return AdministrationResponseCodes.error("用户状态只能为 0 或 1");
         }
-        if (userId.equals(StpUtil.getLoginIdAsString()) && request.status() == 0) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "不能停用当前管理员账号");
+        if (userId.equals(StpUtil.getLoginIdAsString()) && request.getStatus() == 0) {
+            return AdministrationResponseCodes.error("不能停用当前管理员账号");
         }
         SysUser user = userMapper.selectById(userId);
-        if (user == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "用户不存在");
-        user.setStatus(request.status());
+        if (user == null) return AdministrationResponseCodes.error("用户不存在");
+        user.setStatus(request.getStatus());
         user.setUpdatedAt(LocalDateTime.now());
-        if (userMapper.updateById(user) != 1) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "更新用户状态失败");
-        if (request.status() == 0) StpUtil.kickout(userId);
+        if (userMapper.updateById(user) != 1) return AdministrationResponseCodes.error("更新用户状态失败");
+        if (request.getStatus() == 0) StpUtil.kickout(userId);
         audit("USER_STATUS", "USER", userId);
         return SaResult.ok();
     }
@@ -217,13 +218,13 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (!isAdmin()) return forbidden();
         if (request == null || request.newPassword() == null || request.newPassword().length() < 8
                 || request.newPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "密码至少 8 个字符且不能超过 72 字节");
+            return AdministrationResponseCodes.error("密码至少 8 个字符且不能超过 72 字节");
         }
         SysUser user = userMapper.selectById(userId);
-        if (user == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "用户不存在");
+        if (user == null) return AdministrationResponseCodes.error("用户不存在");
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         user.setUpdatedAt(LocalDateTime.now());
-        if (userMapper.updateById(user) != 1) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "重置密码失败");
+        if (userMapper.updateById(user) != 1) return AdministrationResponseCodes.error("重置密码失败");
         StpUtil.kickout(userId);
         audit("USER_PASSWORD_RESET", "USER", userId);
         return SaResult.ok();
@@ -232,7 +233,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult catalog(String kind) {
         String normalized = normalizeKind(kind);
-        if (normalized == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "字典类别无效");
+        if (normalized == null) return AdministrationResponseCodes.error("字典类别无效");
         QueryWrapper<CatalogItem> query = new QueryWrapper<CatalogItem>().eq("kind", normalized)
                 .orderByAsc("sort_order", "name");
         if (!isAdmin()) query.eq("status", 1);
@@ -241,40 +242,40 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
-    public SaResult createCatalogItem(String kind, CatalogInput request) {
+    public SaResult createCatalogItem(String kind, CatalogItem request) {
         if (!isAdmin()) return forbidden();
         String normalizedKind = normalizeKind(kind);
-        if (normalizedKind == null || !validCatalog(request)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "字典类别或条目无效");
+        if (normalizedKind == null || !validCatalog(request)) return AdministrationResponseCodes.error("字典类别或条目无效");
         CatalogItem item = new CatalogItem();
         item.setId(UUID.randomUUID().toString());
         item.setKind(normalizedKind);
-        item.setName(request.name().trim());
-        item.setStatus(request.status() == null ? 1 : request.status());
-        item.setSortOrder(request.sort() == null ? 0 : request.sort());
+        item.setName(request.getName().trim());
+        item.setStatus(request.getStatus() == null ? 1 : request.getStatus());
+        item.setSortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder());
         try {
             catalogMapper.insert(item);
         } catch (DuplicateKeyException exception) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "该类别下已存在同名条目");
+            return AdministrationResponseCodes.error("该类别下已存在同名条目");
         }
         audit("CATALOG_CREATE", "CATALOG", item.getId());
         return SaResult.data(toCatalog(item));
     }
 
     @Override
-    public SaResult updateCatalogItem(String kind, String itemId, CatalogInput request) {
+    public SaResult updateCatalogItem(String kind, String itemId, CatalogItem request) {
         if (!isAdmin()) return forbidden();
         String normalizedKind = normalizeKind(kind);
-        if (normalizedKind == null || !validCatalog(request)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "字典类别或条目无效");
+        if (normalizedKind == null || !validCatalog(request)) return AdministrationResponseCodes.error("字典类别或条目无效");
         CatalogItem item = catalogMapper.selectOne(new QueryWrapper<CatalogItem>()
                 .eq("id", itemId).eq("kind", normalizedKind));
-        if (item == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "字典条目不存在");
-        item.setName(request.name().trim());
-        if (request.status() != null) item.setStatus(request.status());
-        if (request.sort() != null) item.setSortOrder(request.sort());
+        if (item == null) return AdministrationResponseCodes.error("字典条目不存在");
+        item.setName(request.getName().trim());
+        if (request.getStatus() != null) item.setStatus(request.getStatus());
+        if (request.getSortOrder() != null) item.setSortOrder(request.getSortOrder());
         try {
             catalogMapper.updateById(item);
         } catch (DuplicateKeyException exception) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "该类别下已存在同名条目");
+            return AdministrationResponseCodes.error("该类别下已存在同名条目");
         }
         audit("CATALOG_UPDATE", "CATALOG", itemId);
         return SaResult.data(toCatalog(item));
@@ -283,10 +284,10 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult courseReviews(Long pageNum, Long pageSize, String status) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         QueryWrapper<Course> query = new QueryWrapper<Course>().orderByDesc("created_at", "id");
         String normalized = normalizeStatus(status, List.of("PENDING_REVIEW", "PUBLISHED", "REJECTED", "DRAFT"));
-        if (!blank(status) && normalized == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "课程状态无效");
+        if (!blank(status) && normalized == null) return AdministrationResponseCodes.error("课程状态无效");
         if (normalized != null) query.eq("status", normalized);
         IPage<Course> page = courseMapper.selectPage(new Page<>(pageNum, pageSize), query);
         return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
@@ -294,16 +295,21 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
-    public SaResult reviewCourse(String courseId, Review request) {
+    public SaResult reviewCourse(String courseId, Course request) {
         if (!isAdmin()) return forbidden();
         Course course = courseMapper.selectById(courseId);
-        if (course == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "课程不存在");
-        if (!"PENDING_REVIEW".equals(course.getStatus())) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "课程当前不在待审核状态");
-        String decision = reviewDecision(request);
-        if (decision == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "审核决定必须为 APPROVE 或 REJECT");
-        if ("REJECT".equals(decision) && blank(request.reason())) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "驳回时必须填写原因");
-        course.setStatus("APPROVE".equals(decision) ? "PUBLISHED" : "REJECTED");
-        course.setReviewReason("APPROVE".equals(decision) ? null : request.reason().trim());
+        if (course == null) return AdministrationResponseCodes.error("课程不存在");
+        if (!"PENDING_REVIEW".equals(course.getStatus())) return AdministrationResponseCodes.error("课程当前不在待审核状态");
+        String status = request == null ? null : request.getStatus();
+        if (status == null || !List.of("PUBLISHED", "REJECTED").contains(status)) {
+            return AdministrationResponseCodes.error("审核状态必须为 PUBLISHED 或 REJECTED");
+        }
+        if ("REJECTED".equals(status) && blank(request.getReviewReason())) {
+            return AdministrationResponseCodes.error("驳回时必须填写原因");
+        }
+        String decision = "PUBLISHED".equals(status) ? "APPROVE" : "REJECT";
+        course.setStatus(status);
+        course.setReviewReason("APPROVE".equals(decision) ? null : request.getReviewReason().trim());
         course.setUpdatedAt(LocalDateTime.now());
         courseMapper.updateById(course);
         audit("COURSE_REVIEW_" + decision, "COURSE", courseId);
@@ -313,9 +319,9 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult questionReviews(Long pageNum, Long pageSize, String status) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         String normalized = normalizeStatus(status, List.of("PENDING", "APPROVED", "REJECTED"));
-        if (!blank(status) && normalized == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "审核状态无效");
+        if (!blank(status) && normalized == null) return AdministrationResponseCodes.error("审核状态无效");
         QueryWrapper<Question> query = new QueryWrapper<Question>().eq("scope", "SHARED")
                 .orderByDesc("created_at", "id");
         if (normalized != null) query.eq("review_status", normalized);
@@ -326,18 +332,23 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
-    public SaResult reviewQuestion(String questionId, Review request) {
+    public SaResult reviewQuestion(String questionId, Question request) {
         if (!isAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
-        if (question == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "题目不存在");
+        if (question == null) return AdministrationResponseCodes.error("题目不存在");
         if (!"SHARED".equals(question.getScope()) || !"PENDING".equals(question.getReviewStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "题目当前不在待审核状态");
+            return AdministrationResponseCodes.error("题目当前不在待审核状态");
         }
-        String decision = reviewDecision(request);
-        if (decision == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "审核决定必须为 APPROVE 或 REJECT");
-        if ("REJECT".equals(decision) && blank(request.reason())) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "驳回时必须填写原因");
-        question.setReviewStatus("APPROVE".equals(decision) ? "APPROVED" : "REJECTED");
-        question.setReviewReason("APPROVE".equals(decision) ? null : request.reason().trim());
+        String reviewStatus = request == null ? null : request.getReviewStatus();
+        if (reviewStatus == null || !List.of("APPROVED", "REJECTED").contains(reviewStatus)) {
+            return AdministrationResponseCodes.error("审核状态必须为 APPROVED 或 REJECTED");
+        }
+        if ("REJECTED".equals(reviewStatus) && blank(request.getReviewReason())) {
+            return AdministrationResponseCodes.error("驳回时必须填写原因");
+        }
+        String decision = "APPROVED".equals(reviewStatus) ? "APPROVE" : "REJECT";
+        question.setReviewStatus(reviewStatus);
+        question.setReviewReason("APPROVE".equals(decision) ? null : request.getReviewReason().trim());
         questionMapper.updateById(question);
         audit("QUESTION_REVIEW_" + decision, "QUESTION", questionId);
         return SaResult.ok();
@@ -346,7 +357,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult announcements(Long pageNum, Long pageSize) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         IPage<Announcement> page = announcementMapper.selectPage(new Page<>(pageNum, pageSize),
                 new QueryWrapper<Announcement>().orderByDesc("pinned", "created_at", "id"));
         return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
@@ -354,10 +365,10 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
-    public SaResult createAnnouncement(AnnouncementInput request) {
+    public SaResult createAnnouncement(Announcement request) {
         if (!isAdmin()) return forbidden();
         String error = validateAnnouncement(request);
-        if (error != null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, error);
+        if (error != null) return AdministrationResponseCodes.error(error);
         Announcement item = new Announcement();
         fillAnnouncement(item, request);
         item.setId(UUID.randomUUID().toString());
@@ -368,12 +379,12 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
-    public SaResult updateAnnouncement(String announcementId, AnnouncementInput request) {
+    public SaResult updateAnnouncement(String announcementId, Announcement request) {
         if (!isAdmin()) return forbidden();
         String error = validateAnnouncement(request);
-        if (error != null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, error);
+        if (error != null) return AdministrationResponseCodes.error(error);
         Announcement item = announcementMapper.selectById(announcementId);
-        if (item == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "公告不存在");
+        if (item == null) return AdministrationResponseCodes.error("公告不存在");
         fillAnnouncement(item, request);
         announcementMapper.updateById(item);
         audit("ANNOUNCEMENT_UPDATE", "ANNOUNCEMENT", announcementId);
@@ -383,7 +394,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult deleteAnnouncement(String announcementId) {
         if (!isAdmin()) return forbidden();
-        if (announcementMapper.deleteById(announcementId) != 1) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "公告不存在");
+        if (announcementMapper.deleteById(announcementId) != 1) return AdministrationResponseCodes.error("公告不存在");
         audit("ANNOUNCEMENT_DELETE", "ANNOUNCEMENT", announcementId);
         return SaResult.ok();
     }
@@ -391,10 +402,10 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult feedback(Long pageNum, Long pageSize, String status, String category) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         QueryWrapper<Feedback> query = new QueryWrapper<Feedback>().orderByDesc("created_at", "id");
         String normalized = normalizeStatus(status, List.of("PENDING", "IN_PROGRESS", "REPLIED", "CLOSED"));
-        if (!blank(status) && normalized == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "反馈状态无效");
+        if (!blank(status) && normalized == null) return AdministrationResponseCodes.error("反馈状态无效");
         if (normalized != null) query.eq("status", normalized);
         if (!blank(category)) query.eq("category", category.trim());
         IPage<Feedback> page = feedbackMapper.selectPage(new Page<>(pageNum, pageSize), query);
@@ -403,17 +414,17 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
-    public SaResult updateFeedback(String feedbackId, FeedbackUpdate request) {
+    public SaResult updateFeedback(String feedbackId, Feedback request) {
         if (!isAdmin()) return forbidden();
         Feedback item = feedbackMapper.selectById(feedbackId);
-        if (item == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "反馈不存在");
-        String status = request == null ? null : normalizeStatus(request.status(),
+        if (item == null) return AdministrationResponseCodes.error("反馈不存在");
+        String status = request == null ? null : normalizeStatus(request.getStatus(),
                 List.of("PENDING", "IN_PROGRESS", "REPLIED", "CLOSED"));
-        if (status == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "反馈状态无效");
-        if ("REPLIED".equals(status) && blank(request.reply())) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "已回复状态必须填写回复内容");
-        if (request.reply() != null && request.reply().length() > 10000) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "回复内容过长");
+        if (status == null) return AdministrationResponseCodes.error("反馈状态无效");
+        if ("REPLIED".equals(status) && blank(request.getReply())) return AdministrationResponseCodes.error("已回复状态必须填写回复内容");
+        if (request.getReply() != null && request.getReply().length() > 10000) return AdministrationResponseCodes.error("回复内容过长");
         item.setStatus(status);
-        item.setReply(blankToNull(request.reply()));
+        item.setReply(blankToNull(request.getReply()));
         feedbackMapper.updateById(item);
         audit("FEEDBACK_UPDATE", "FEEDBACK", feedbackId);
         return SaResult.ok();
@@ -422,10 +433,10 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult activities(Long pageNum, Long pageSize, String courseId, String type, String status) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         String normalizedType = blank(type) ? null : type.trim().toUpperCase();
         if (normalizedType != null && !List.of("DISCUSSION", "VOTE", "QUIZ").contains(normalizedType)) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "活动类型无效");
+            return AdministrationResponseCodes.error("活动类型无效");
         }
         List<Activity> all = new ArrayList<>();
         if (normalizedType == null || "DISCUSSION".equals(normalizedType)) {
@@ -463,32 +474,32 @@ public class AdministrationServiceImpl implements AdministrationService {
         boolean updated;
         if ("DISCUSSION".equals(normalized)) {
             Discussion item = discussionMapper.selectById(activityId);
-            if (item == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "研讨不存在");
-            if (!"PUBLISHED".equals(item.getStatus())) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "研讨当前不能关闭");
+            if (item == null) return AdministrationResponseCodes.error("研讨不存在");
+            if (!"PUBLISHED".equals(item.getStatus())) return AdministrationResponseCodes.error("研讨当前不能关闭");
             item.setStatus("CLOSED");
             updated = discussionMapper.updateById(item) == 1;
         } else if ("VOTE".equals(normalized)) {
             Vote item = voteMapper.selectById(activityId);
-            if (item == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "投票不存在");
-            if (!"OPEN".equals(item.getStatus())) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "投票当前不能关闭");
+            if (item == null) return AdministrationResponseCodes.error("投票不存在");
+            if (!"OPEN".equals(item.getStatus())) return AdministrationResponseCodes.error("投票当前不能关闭");
             item.setStatus("CLOSED");
             updated = voteMapper.updateById(item) == 1;
         } else if ("QUIZ".equals(normalized)) {
             Quiz item = quizMapper.selectById(activityId);
-            if (item == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "测验不存在");
+            if (item == null) return AdministrationResponseCodes.error("测验不存在");
             if (!List.of("PUBLISHED", "IN_PROGRESS").contains(item.getStatus())) {
-                return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "测验当前不能结束");
+                return AdministrationResponseCodes.error("测验当前不能结束");
             }
             if (quizAttemptMapper.selectCount(new QueryWrapper<QuizAttempt>()
                     .eq("quiz_id", activityId).eq("status", "IN_PROGRESS")) > 0) {
-                return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "测验仍有未提交作答，请通过测验结束功能提交并自动判分");
+                return AdministrationResponseCodes.error("测验仍有未提交作答，请通过测验结束功能提交并自动判分");
             }
             item.setStatus("ENDED");
             updated = quizMapper.updateById(item) == 1;
         } else {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "活动类型无效");
+            return AdministrationResponseCodes.error("活动类型无效");
         }
-        if (!updated) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "关闭活动失败");
+        if (!updated) return AdministrationResponseCodes.error("关闭活动失败");
         audit("ACTIVITY_CLOSE_" + normalized, normalized, activityId);
         return SaResult.ok();
     }
@@ -496,10 +507,10 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult reports(Long pageNum, Long pageSize, String status) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         QueryWrapper<ContentReport> query = new QueryWrapper<ContentReport>().orderByDesc("created_at", "id");
         String normalized = normalizeStatus(status, List.of("PENDING", "RESOLVED", "DISMISSED"));
-        if (!blank(status) && normalized == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "举报状态无效");
+        if (!blank(status) && normalized == null) return AdministrationResponseCodes.error("举报状态无效");
         if (normalized != null) query.eq("status", normalized);
         IPage<ContentReport> page = reportMapper.selectPage(new Page<>(pageNum, pageSize), query);
         return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
@@ -510,26 +521,26 @@ public class AdministrationServiceImpl implements AdministrationService {
     public SaResult report(String reportId) {
         if (!isAdmin()) return forbidden();
         ContentReport item = reportMapper.selectById(reportId);
-        return item == null ? ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "举报不存在") : SaResult.data(toReport(item));
+        return item == null ? AdministrationResponseCodes.error("举报不存在") : SaResult.data(toReport(item));
     }
 
     @Override
     @Transactional
-    public SaResult resolveReport(String reportId, Resolution request) {
+    public SaResult resolveReport(String reportId, ContentReport request) {
         if (!isAdmin()) return forbidden();
         ContentReport report = reportMapper.selectById(reportId);
-        if (report == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "举报不存在");
-        if (!"PENDING".equals(report.getStatus())) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "举报已处理");
-        if (request == null || request.action() == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "处理方式无效");
-        String action = request.action().trim().toUpperCase();
-        if (!List.of("DISMISS", "REMOVE_CONTENT").contains(action)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "处理方式无效");
+        if (report == null) return AdministrationResponseCodes.error("举报不存在");
+        if (!"PENDING".equals(report.getStatus())) return AdministrationResponseCodes.error("举报已处理");
+        if (request == null || request.getResolutionAction() == null) return AdministrationResponseCodes.error("处理方式无效");
+        String action = request.getResolutionAction().trim().toUpperCase();
+        if (!List.of("DISMISS", "REMOVE_CONTENT").contains(action)) return AdministrationResponseCodes.error("处理方式无效");
         if ("REMOVE_CONTENT".equals(action)) {
             String error = removeReportedContent(report);
-            if (error != null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, error);
+            if (error != null) return AdministrationResponseCodes.error(error);
         }
         report.setStatus("DISMISS".equals(action) ? "DISMISSED" : "RESOLVED");
         report.setResolutionAction(action);
-        report.setResolutionReason(blankToNull(request.reason()));
+        report.setResolutionReason(blankToNull(request.getResolutionReason()));
         report.setResolverId(StpUtil.getLoginIdAsString());
         report.setResolvedAt(LocalDateTime.now());
         reportMapper.updateById(report);
@@ -553,7 +564,7 @@ public class AdministrationServiceImpl implements AdministrationService {
                 .anyMatch(ext -> ext == null || !ext.matches("[A-Za-z0-9]{1,10}"))
                 || request.retentionDays() != null
                 && (request.retentionDays() < 1 || request.retentionDays() > 3650)) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "存储策略参数无效");
+            return AdministrationResponseCodes.error("存储策略参数无效");
         }
         writeSetting(SETTINGS_STORAGE_POLICY, request);
         audit("STORAGE_POLICY_UPDATE", "SYSTEM_SETTING", SETTINGS_STORAGE_POLICY);
@@ -573,10 +584,10 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (request == null || request.enabled() == null || request.retentionCount() == null
                 || request.retentionCount() < 0 || request.retentionCount() > 100
                 || request.cron() != null && request.cron().length() > 100) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "备份策略参数无效");
+            return AdministrationResponseCodes.error("备份策略参数无效");
         }
         if (Boolean.TRUE.equals(request.enabled())) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "当前未配置备份执行器，不能启用自动备份");
+            return AdministrationResponseCodes.error("当前未配置备份执行器，不能启用自动备份");
         }
         writeSetting(SETTINGS_BACKUP_POLICY, request);
         audit("BACKUP_POLICY_UPDATE", "SYSTEM_SETTING", SETTINGS_BACKUP_POLICY);
@@ -586,7 +597,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult backups(Long pageNum, Long pageSize) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         IPage<Backup> page = backupMapper.selectPage(new Page<>(pageNum, pageSize),
                 new QueryWrapper<Backup>().orderByDesc("created_at", "id"));
         return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
@@ -624,7 +635,7 @@ public class AdministrationServiceImpl implements AdministrationService {
             backupMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Backup>()
                     .eq("id", backupId).set("status", "FAILED").set("completed_at", LocalDateTime.now()));
             markBackupOperationFailed(backupId);
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "备份任务队列已满，请稍后重试");
+            return AdministrationResponseCodes.error("备份任务队列已满，请稍后重试");
         }
         log.info("Backup task accepted: backupId={}, actor={}", backupId, StpUtil.getLoginIdAsString());
         return SaResult.data(new BackupCreated(backupId, "PENDING"));
@@ -635,11 +646,11 @@ public class AdministrationServiceImpl implements AdministrationService {
     public SaResult restore(String backupId, RestoreRequest request) {
         if (!isAdmin()) return forbidden();
         if (request == null || !("RESTORE " + backupId).equals(request.confirmation())) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "恢复操作需要填写精确确认文本：RESTORE " + backupId);
+            return AdministrationResponseCodes.error("恢复操作需要填写精确确认文本：RESTORE " + backupId);
         }
         Backup backup = backupMapper.selectById(backupId);
         if (backup == null || !"SUCCEEDED".equals(backup.getStatus()) || blank(backup.getStorageKey())) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "备份不存在或尚未成功完成");
+            return AdministrationResponseCodes.error("备份不存在或尚未成功完成");
         }
         String operationId = UUID.randomUUID().toString();
         LocalDateTime now = LocalDateTime.now();
@@ -657,7 +668,7 @@ public class AdministrationServiceImpl implements AdministrationService {
             backupJobService.restoreBackup(backupId, backup.getStorageKey(), operationId);
         } catch (TaskRejectedException exception) {
             markBackupOperationFailed(operationId);
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "恢复任务队列已满，请稍后重试");
+            return AdministrationResponseCodes.error("恢复任务队列已满，请稍后重试");
         }
         log.warn("Backup restore task accepted: backupId={}, operationId={}, actor={}",
                 backupId, operationId, StpUtil.getLoginIdAsString());
@@ -674,7 +685,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     public SaResult operation(String operationId) {
         if (!isAdmin()) return forbidden();
         SystemOperation item = operationMapper.selectById(operationId);
-        if (item == null) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "系统操作不存在");
+        if (item == null) return AdministrationResponseCodes.error("系统操作不存在");
         return SaResult.data(new Operation(item.getId(), item.getType(), item.getStatus(),
                 item.getMessage(), item.getCreatedAt(), item.getCompletedAt()));
     }
@@ -682,17 +693,17 @@ public class AdministrationServiceImpl implements AdministrationService {
     @Override
     public SaResult auditLogs(Long pageNum, Long pageSize, String userId, String type, String from, String to) {
         if (!isAdmin()) return forbidden();
-        if (!validPage(pageNum, pageSize)) return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "分页参数无效");
+        if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         LocalDateTime fromTime;
         LocalDateTime toTime;
         try {
             fromTime = blank(from) ? null : LocalDateTime.parse(from);
             toTime = blank(to) ? null : LocalDateTime.parse(to);
         } catch (RuntimeException exception) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "时间必须使用 ISO 本地日期时间格式");
+            return AdministrationResponseCodes.error("时间必须使用 ISO 本地日期时间格式");
         }
         if (fromTime != null && toTime != null && toTime.isBefore(fromTime)) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "结束时间不能早于开始时间");
+            return AdministrationResponseCodes.error("结束时间不能早于开始时间");
         }
         QueryWrapper<AuditLog> query = new QueryWrapper<AuditLog>().orderByDesc("created_at", "id");
         if (!blank(userId)) query.eq("user_id", userId.trim());
@@ -721,7 +732,7 @@ public class AdministrationServiceImpl implements AdministrationService {
                 || request.defaultActivityMinutes() < 1 || request.defaultActivityMinutes() > 10080
                 || request.reminderMinutesBefore() == null || request.reminderMinutesBefore() < 0
                 || request.reminderMinutesBefore() > 10080) {
-            return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "系统设置参数无效");
+            return AdministrationResponseCodes.error("系统设置参数无效");
         }
         writeSetting(SETTINGS_GENERAL, request);
         audit("SYSTEM_SETTINGS_UPDATE", "SYSTEM_SETTING", SETTINGS_GENERAL);
@@ -852,22 +863,22 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     private void fillAnnouncement(com.tshh.classCore.notification.entity.Announcement item,
-                                  AnnouncementInput request) {
-        item.setTitle(request.title().trim());
-        item.setContent(request.content().trim());
-        item.setType(request.type().trim());
-        item.setPinned(Boolean.TRUE.equals(request.pinned()));
-        item.setStartsAt(request.startsAt());
-        item.setEndsAt(request.endsAt());
+                                  Announcement request) {
+        item.setTitle(request.getTitle().trim());
+        item.setContent(request.getContent().trim());
+        item.setType(request.getType().trim());
+        item.setPinned(Boolean.TRUE.equals(request.getPinned()));
+        item.setStartsAt(request.getStartsAt());
+        item.setEndsAt(request.getEndsAt());
     }
 
-    private String validateAnnouncement(AnnouncementInput request) {
-        if (request == null || blank(request.title()) || request.title().trim().length() > 200
-                || blank(request.content()) || blank(request.type()) || request.type().trim().length() > 32) {
+    private String validateAnnouncement(Announcement request) {
+        if (request == null || blank(request.getTitle()) || request.getTitle().trim().length() > 200
+                || blank(request.getContent()) || blank(request.getType()) || request.getType().trim().length() > 32) {
             return "公告标题、正文或类型无效";
         }
-        if (request.startsAt() != null && request.endsAt() != null
-                && !request.endsAt().isAfter(request.startsAt())) return "公告结束时间必须晚于开始时间";
+        if (request.getStartsAt() != null && request.getEndsAt() != null
+                && !request.getEndsAt().isAfter(request.getStartsAt())) return "公告结束时间必须晚于开始时间";
         return null;
     }
 
@@ -881,22 +892,10 @@ public class AdministrationServiceImpl implements AdministrationService {
         return null;
     }
 
-    private String validateQuestionReviewDecision(Review request) {
-        return reviewDecision(request);
-    }
-
-    private String reviewDecision(Review request) {
-        if (request == null || request.decision() == null) return null;
-        String decision = request.decision().trim().toUpperCase();
-        if (List.of("APPROVE", "APPROVED").contains(decision)) return "APPROVE";
-        if (List.of("REJECT", "REJECTED").contains(decision)) return "REJECT";
-        return null;
-    }
-
-    private boolean validCatalog(CatalogInput request) {
-        return request != null && !blank(request.name()) && request.name().trim().length() <= 100
-                && (request.status() == null || List.of(0, 1).contains(request.status()))
-                && (request.sort() == null || request.sort() >= 0);
+    private boolean validCatalog(CatalogItem request) {
+        return request != null && !blank(request.getName()) && request.getName().trim().length() <= 100
+                && (request.getStatus() == null || List.of(0, 1).contains(request.getStatus()))
+                && (request.getSortOrder() == null || request.getSortOrder() >= 0);
     }
 
     private String normalizeKind(String kind) {
@@ -964,6 +963,6 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     private SaResult forbidden() {
-        return ResponseCodes.error(ResponseCodes.Module.ADMINISTRATION, "无权执行此操作");
+        return AdministrationResponseCodes.error("无权执行此操作");
     }
 }

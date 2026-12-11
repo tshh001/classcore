@@ -1,9 +1,7 @@
 package com.tshh.classCore.common.result;
 
-import cn.dev33.satoken.util.SaResult;
-
 /**
- * Stable response codes shared by framework errors and business modules.
+ * Stable response codes for framework-level errors only.
  */
 public final class ResponseCodes {
     public static final int SUCCESS = 200;
@@ -19,29 +17,4 @@ public final class ResponseCodes {
     private ResponseCodes() {
     }
 
-    public enum Module {
-        AUTH(1100),
-        COURSE(2100),
-        DISCUSSION(3100),
-        ASSESSMENT(4100),
-        VOTE(5100),
-        MATERIAL(6100),
-        NOTIFICATION(7100),
-        STATISTICS(8100),
-        ADMINISTRATION(9100);
-
-        private final int errorCode;
-
-        Module(int errorCode) {
-            this.errorCode = errorCode;
-        }
-
-        public int errorCode() {
-            return errorCode;
-        }
-    }
-
-    public static SaResult error(Module module, String message) {
-        return SaResult.error(message).setCode(module.errorCode());
-    }
 }

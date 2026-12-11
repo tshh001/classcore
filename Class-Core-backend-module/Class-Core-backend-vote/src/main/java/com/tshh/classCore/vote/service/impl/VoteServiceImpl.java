@@ -1,8 +1,9 @@
 package com.tshh.classCore.vote.service.impl;
 
+import com.tshh.classCore.vote.result.VoteResponseCodes;
+
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -53,13 +54,13 @@ public class VoteServiceImpl implements VoteService {
     public SaResult votes(String courseId, Long pageNum, Long pageSize, String status) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "课程不存在");
+            return VoteResponseCodes.error("课程不存在");
         }
         if (!canAccess(course)) {
             return forbidden();
         }
         if (!validPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "分页参数无效");
+            return VoteResponseCodes.error("分页参数无效");
         }
         QueryWrapper<Vote> query = new QueryWrapper<Vote>()
                 .eq("course_id", courseId)
@@ -70,10 +71,10 @@ public class VoteServiceImpl implements VoteService {
         if (status != null && !status.isBlank()) {
             String normalizedStatus = status.trim().toUpperCase();
             if (!List.of("DRAFT", OPEN, CLOSED).contains(normalizedStatus)) {
-                return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票状态无效");
+                return VoteResponseCodes.error("投票状态无效");
             }
             if (!canManage(course) && "DRAFT".equals(normalizedStatus)) {
-                return ResponseCodes.error(ResponseCodes.Module.VOTE, "无权查看此投票");
+                return VoteResponseCodes.error("无权查看此投票");
             }
             query.eq("status", normalizedStatus);
         }
@@ -93,14 +94,14 @@ public class VoteServiceImpl implements VoteService {
     public SaResult create(String courseId, VoteInput request) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "课程不存在");
+            return VoteResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
         }
         String error = validateInput(request);
         if (error != null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, error);
+            return VoteResponseCodes.error(error);
         }
         Vote vote = new Vote();
         vote.setId(UUID.randomUUID().toString());
@@ -130,21 +131,21 @@ public class VoteServiceImpl implements VoteService {
     public SaResult publish(String voteId) {
         Vote vote = voteMapper.selectById(voteId);
         if (vote == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票不存在");
+            return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
         if (!canManage(course)) {
             return forbidden();
         }
         if (!"DRAFT".equals(vote.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "只有草稿可以发布");
+            return VoteResponseCodes.error("只有草稿可以发布");
         }
         if (optionMapper.selectCount(new QueryWrapper<VoteOption>().eq("vote_id", voteId)) < 2) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票至少需要两个选项");
+            return VoteResponseCodes.error("投票至少需要两个选项");
         }
         vote.setStatus(OPEN);
         if (voteMapper.updateById(vote) != 1) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "发布投票失败");
+            return VoteResponseCodes.error("发布投票失败");
         }
         return SaResult.ok();
     }
@@ -153,24 +154,24 @@ public class VoteServiceImpl implements VoteService {
     public SaResult close(String voteId) {
         Vote vote = voteMapper.selectById(voteId);
         if (vote == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票不存在");
+            return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
         if (!canManage(course)) {
             return forbidden();
         }
         if (!OPEN.equals(vote.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "只有开放中的投票可以结束");
+            return VoteResponseCodes.error("只有开放中的投票可以结束");
         }
         vote.setStatus(CLOSED);
-        return voteMapper.updateById(vote) == 1 ? SaResult.ok() : ResponseCodes.error(ResponseCodes.Module.VOTE, "结束投票失败");
+        return voteMapper.updateById(vote) == 1 ? SaResult.ok() : VoteResponseCodes.error("结束投票失败");
     }
 
     @Override
     public SaResult detail(String voteId) {
         Vote vote = voteMapper.selectById(voteId);
         if (vote == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票不存在");
+            return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
         if (!canAccess(course) || (!canManage(course) && "DRAFT".equals(vote.getStatus()))) {
@@ -184,40 +185,40 @@ public class VoteServiceImpl implements VoteService {
     public SaResult vote(String voteId, Ballot request) {
         Vote vote = voteMapper.selectById(voteId);
         if (vote == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票不存在");
+            return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
         if (course == null || !isMember(course)) {
             return forbidden();
         }
         if (!OPEN.equals(vote.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票当前未开放");
+            return VoteResponseCodes.error("投票当前未开放");
         }
         LocalDateTime now = LocalDateTime.now();
         if ((vote.getStartsAt() != null && now.isBefore(vote.getStartsAt()))
                 || (vote.getEndsAt() != null && now.isAfter(vote.getEndsAt()))) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "当前不在投票时间范围内");
+            return VoteResponseCodes.error("当前不在投票时间范围内");
         }
         if (request == null || request.optionIds() == null || request.optionIds().isEmpty()) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "请选择投票选项");
+            return VoteResponseCodes.error("请选择投票选项");
         }
         List<String> optionIds = request.optionIds().stream().filter(id -> id != null && !id.isBlank())
                 .distinct().toList();
         if (optionIds.size() != request.optionIds().size()) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "选项无效或存在重复选项");
+            return VoteResponseCodes.error("选项无效或存在重复选项");
         }
         if ("SINGLE".equals(vote.getSelectionMode()) && optionIds.size() != 1) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "该投票只允许单选");
+            return VoteResponseCodes.error("该投票只允许单选");
         }
         List<VoteOption> options = optionMapper.selectList(new QueryWrapper<VoteOption>()
                 .eq("vote_id", voteId).in("id", optionIds));
         if (options.size() != optionIds.size()) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "所选选项不属于该投票");
+            return VoteResponseCodes.error("所选选项不属于该投票");
         }
         String userId = StpUtil.getLoginIdAsString();
         if (ballotMapper.selectCount(new QueryWrapper<VoteBallot>()
                 .eq("vote_id", voteId).eq("user_id", userId)) > 0) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "每位用户只能投票一次");
+            return VoteResponseCodes.error("每位用户只能投票一次");
         }
         VoteBallot ballot = new VoteBallot();
         ballot.setId(UUID.randomUUID().toString());
@@ -227,7 +228,7 @@ public class VoteServiceImpl implements VoteService {
         try {
             ballotMapper.insert(ballot);
         } catch (DuplicateKeyException exception) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "每位用户只能投票一次");
+            return VoteResponseCodes.error("每位用户只能投票一次");
         }
         for (String optionId : optionIds) {
             VoteBallotOption choice = new VoteBallotOption();
@@ -242,7 +243,7 @@ public class VoteServiceImpl implements VoteService {
     public SaResult results(String voteId) {
         Vote vote = voteMapper.selectById(voteId);
         if (vote == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票不存在");
+            return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
         if (course == null || !canAccess(course) || (!canManage(course) && "DRAFT".equals(vote.getStatus()))) {
@@ -254,7 +255,7 @@ public class VoteServiceImpl implements VoteService {
         boolean votingEnded = CLOSED.equals(vote.getStatus())
                 || vote.getEndsAt() != null && !LocalDateTime.now().isBefore(vote.getEndsAt());
         if (!canManage(course) && !votingEnded && ballot == null) {
-            return ResponseCodes.error(ResponseCodes.Module.VOTE, "投票结束或提交选票后才能查看结果");
+            return VoteResponseCodes.error("投票结束或提交选票后才能查看结果");
         }
         List<VoteOption> options = optionMapper.selectList(new QueryWrapper<VoteOption>()
                 .eq("vote_id", voteId).orderByAsc("sort_order", "id"));
@@ -342,6 +343,6 @@ public class VoteServiceImpl implements VoteService {
     }
 
     private SaResult forbidden() {
-        return ResponseCodes.error(ResponseCodes.Module.VOTE, "无权执行此操作");
+        return VoteResponseCodes.error("无权执行此操作");
     }
 }

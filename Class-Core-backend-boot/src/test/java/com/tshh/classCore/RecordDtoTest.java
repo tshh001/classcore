@@ -7,7 +7,7 @@ import com.tshh.auth.entity.dto.UserDto;
 import com.tshh.auth.entity.vo.CaptchaVO;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.QuestionInput;
 import com.tshh.classCore.course.controller.CourseController;
-import com.tshh.classCore.course.entity.dto.CourseDtos.CourseInput;
+import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.dto.CourseDtos.Id;
 import com.tshh.classCore.course.service.CourseService;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.Notification;
@@ -34,8 +34,14 @@ class RecordDtoTest {
     @Test
     void courseRequestBindsAndReturnsExistingJsonFields() throws Exception {
         CourseService service = mock(CourseService.class);
-        when(service.create(any(CourseInput.class))).thenReturn(SaResult.data(new Id("c1")));
+        when(service.create(any(Course.class))).thenReturn(SaResult.data(new Id("c1")));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new CourseController(service)).build();
+        Course request = new Course();
+        request.setName("Java");
+        request.setSemester("2026");
+        request.setDepartmentId("d1");
+        request.setCategoryId("c2");
+        request.setAssessmentMethod("exam");
 
         mvc.perform(post("/courses").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Java\",\"semester\":\"2026\",\"departmentId\":\"d1\","
@@ -43,7 +49,7 @@ class RecordDtoTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value("c1"));
 
-        verify(service).create(new CourseInput("Java", "2026", "d1", "c2", "exam"));
+        verify(service).create(request);
     }
 
     @Test

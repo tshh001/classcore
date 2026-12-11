@@ -21,7 +21,6 @@ public final class NotificationDtos {
                                Boolean pinned,
                                LocalDateTime startsAt,
                                LocalDateTime endsAt) {}
-    public record FeedbackInput(String category, String content) {}
     public record Feedback(String id,
                            String submitterId,
                            String category,

@@ -12,9 +12,8 @@ import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.discussion.entity.Discussion;
 import com.tshh.classCore.discussion.entity.DiscussionPost;
-import com.tshh.classCore.discussion.entity.dto.DiscussionDtos.ContentReport;
+import com.tshh.classCore.discussion.entity.ContentReport;
 import com.tshh.classCore.discussion.entity.dto.DiscussionDtos.Post;
-import com.tshh.classCore.discussion.entity.dto.DiscussionDtos.PostInput;
 import com.tshh.classCore.discussion.mapper.ContentReportMapper;
 import com.tshh.classCore.discussion.mapper.DiscussionMapper;
 import com.tshh.classCore.discussion.mapper.DiscussionPostLikeMapper;
@@ -64,7 +63,10 @@ class DiscussionServiceImplTest {
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-1");
             stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
 
-            SaResult response = service.post("discussion-1", new PostInput("anonymous response", null, true));
+            DiscussionPost request = new DiscussionPost();
+            request.setContent("anonymous response");
+            request.setAnonymous(true);
+            SaResult response = service.post("discussion-1", request);
 
             Post post = assertInstanceOf(Post.class, response.get("data"));
             assertEquals("匿名用户", post.displayName());
@@ -90,7 +92,11 @@ class DiscussionServiceImplTest {
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-1");
 
-            SaResult response = service.reportContent(new ContentReport("QUESTION", "question-1", "needs review"));
+            ContentReport request = new ContentReport();
+            request.setTargetType("QUESTION");
+            request.setTargetId("question-1");
+            request.setReason("needs review");
+            SaResult response = service.reportContent(request);
 
             assertEquals(200, response.getCode());
             ArgumentCaptor<com.tshh.classCore.discussion.entity.ContentReport> report =

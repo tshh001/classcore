@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.*;
+import com.tshh.classCore.assessment.entity.KnowledgePoint;
+import com.tshh.classCore.assessment.entity.Quiz;
 
 /**
  * 题目与试卷管理、测验发布快照、作答生命周期、自动判分及教师批改。
@@ -14,9 +16,9 @@ import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.*;
 public interface AssessmentService {
     SaResult knowledgePoints(String courseId);
 
-    SaResult createKnowledgePoint(String courseId, KnowledgePointInput request);
+    SaResult createKnowledgePoint(String courseId, KnowledgePoint request);
 
-    SaResult updateKnowledgePoint(String pointId, KnowledgePointInput request);
+    SaResult updateKnowledgePoint(String pointId, KnowledgePoint request);
 
     SaResult questions(Long pageNum, Long pageSize, String courseId, String type, String knowledgePointId, String scope);
 
@@ -42,11 +44,11 @@ public interface AssessmentService {
 
     SaResult quizzes(String courseId, Long pageNum, Long pageSize, String status);
 
-    SaResult createQuiz(String courseId, QuizInput request);
+    SaResult createQuiz(String courseId, Quiz request);
 
     SaResult quiz(String quizId);
 
-    SaResult updateQuiz(String quizId, QuizInput request);
+    SaResult updateQuiz(String quizId, Quiz request);
 
     SaResult publishQuiz(String quizId);
 
