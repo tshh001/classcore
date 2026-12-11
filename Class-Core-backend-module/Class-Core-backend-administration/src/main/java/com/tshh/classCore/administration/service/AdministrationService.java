@@ -8,7 +8,7 @@ import com.tshh.classCore.administration.entity.dto.AdministrationDtos.*;
 
 /**
  * 平台审核、内容治理和系统参数管理，并记录关键操作。
- * 备份恢复在未配置执行器前保持禁用并显式返回错误。
+ * 备份与恢复作为异步系统操作执行，并通过操作记录查询状态。
  */
 public interface AdministrationService {
     SaResult users(Long pageNum, Long pageSize, String account, String name, String role, Integer status);

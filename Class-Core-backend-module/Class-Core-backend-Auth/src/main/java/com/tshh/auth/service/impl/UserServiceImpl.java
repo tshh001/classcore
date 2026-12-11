@@ -8,6 +8,7 @@ import com.tshh.auth.entity.vo.CaptchaVO;
 import com.tshh.auth.service.CaptchaService;
 import com.tshh.auth.service.UserService;
 import com.tshh.classCore.common.exception.BusinessException;
+import com.tshh.classCore.common.result.ResponseCodes;
 import org.springframework.dao.DuplicateKeyException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,25 +38,25 @@ public class UserServiceImpl implements UserService {
     @Override
     public void registerUser(UserDto userDto) {
         if (userDto == null || isBlank(userDto.account()) || isBlank(userDto.password())) {
-            throw new BusinessException(400, "账号和密码不能为空");
+            throw authError("账号和密码不能为空");
         }
         String account = userDto.account().trim();
         if (account.length() > 100) {
-            throw new BusinessException(400, "账号长度不能超过 100 个字符");
+            throw authError("账号长度不能超过 100 个字符");
         }
         if (userDto.password().length() < 8
                 || userDto.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new BusinessException(400, "密码至少 8 个字符且不超过 72 字节");
+            throw authError("密码至少 8 个字符且不超过 72 字节");
         }
         if (!captchaService.verifyAndConsume(userDto.captchaKey(), userDto.captchaCode())) {
-            throw new BusinessException(400, "验证码无效或已过期");
+            throw authError("验证码无效或已过期");
         }
 
         Long existingUsers = sysUserMapper.selectCount(
                 new QueryWrapper<SysUser>().eq("account", account)
         );
         if (existingUsers != null && existingUsers > 0) {
-            throw new BusinessException(400, "账号已存在");
+            throw authError("账号已存在");
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -72,8 +73,12 @@ public class UserServiceImpl implements UserService {
                 throw new IllegalStateException("Failed to create user account");
             }
         } catch (DuplicateKeyException exception) {
-            throw new BusinessException(409, "账号已存在");
+            throw authError("账号已存在");
         }
+    }
+
+    private BusinessException authError(String message) {
+        return new BusinessException(ResponseCodes.Module.AUTH.errorCode(), message);
     }
 
     private boolean isBlank(String value) {

@@ -2,6 +2,7 @@ package com.tshh.auth.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
+import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.entity.dto.IdentityDtos.*;
@@ -27,14 +28,14 @@ public class IdentityServiceImpl implements IdentityService {
     @Override
     public SaResult login(LoginRequest request) {
         if (request == null || isBlank(request.account()) || isBlank(request.password())) {
-            return SaResult.error("账号、密码和验证码不能为空");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "账号、密码和验证码不能为空");
         }
         if (request.account().trim().length() > 100
                 || request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            return SaResult.error("账号或密码长度无效");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "账号或密码长度无效");
         }
         if (!userService.verifyCaptcha(request.captchaKey(), request.captchaCode())) {
-            return SaResult.error("验证码无效或已过期");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "验证码无效或已过期");
         }
 
         SysUser user = sysUserMapper.selectOne(
@@ -42,7 +43,7 @@ public class IdentityServiceImpl implements IdentityService {
         );
         if (user == null || !Integer.valueOf(1).equals(user.getStatus())
                 || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            return SaResult.error("账号或密码错误");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "账号或密码错误");
         }
 
         List<String> permissions = authorizationService.permissionsFor(user.getId());
@@ -66,7 +67,7 @@ public class IdentityServiceImpl implements IdentityService {
     public SaResult currentUser() {
         SysUser user = currentUserRecord();
         if (user == null) {
-            return SaResult.error("当前账号不存在或已失效");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "当前账号不存在或已失效");
         }
         String userId = user.getId();
         return SaResult.data(new CurrentUser(
@@ -80,25 +81,25 @@ public class IdentityServiceImpl implements IdentityService {
     public SaResult profile() {
         SysUser user = currentUserRecord();
         return user == null
-                ? SaResult.error("当前账号不存在或已失效")
+                ? ResponseCodes.error(ResponseCodes.Module.AUTH, "当前账号不存在或已失效")
                 : SaResult.data(toUser(user));
     }
 
     @Override
     public SaResult updateProfile(ProfileUpdate request) {
         if (request == null || request.name() == null || request.name().isBlank()) {
-            return SaResult.error("姓名不能为空");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "姓名不能为空");
         }
         if (request.name().trim().length() > 100
                 || exceedsLength(request.department(), 100)
                 || exceedsLength(request.title(), 100)
                 || exceedsLength(request.className(), 100)
                 || exceedsLength(request.contact(), 255)) {
-            return SaResult.error("个人资料字段超出长度限制");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "个人资料字段超出长度限制");
         }
         SysUser user = currentUserRecord();
         if (user == null) {
-            return SaResult.error("当前账号不存在或已失效");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "当前账号不存在或已失效");
         }
         user.setName(request.name().trim());
         if (request.department() != null) {
@@ -114,7 +115,7 @@ public class IdentityServiceImpl implements IdentityService {
             user.setContact(request.contact().trim());
         }
         if (sysUserMapper.updateById(user) != 1) {
-            return SaResult.error("个人资料更新失败");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "个人资料更新失败");
         }
         return SaResult.data(toUser(user));
     }
@@ -122,22 +123,22 @@ public class IdentityServiceImpl implements IdentityService {
     @Override
     public SaResult updatePassword(PasswordUpdate request) {
         if (request == null || isBlank(request.oldPassword()) || isBlank(request.newPassword())) {
-            return SaResult.error("新旧密码不能为空");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "新旧密码不能为空");
         }
         if (request.newPassword().length() < 8
                 || request.newPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
-            return SaResult.error("新密码至少 8 个字符且不超过 72 字节");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "新密码至少 8 个字符且不超过 72 字节");
         }
         if (request.oldPassword().equals(request.newPassword())) {
-            return SaResult.error("新密码不能与旧密码相同");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "新密码不能与旧密码相同");
         }
         SysUser user = currentUserRecord();
         if (user == null || !passwordEncoder.matches(request.oldPassword(), user.getPasswordHash())) {
-            return SaResult.error("旧密码错误");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "旧密码错误");
         }
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
         if (sysUserMapper.updateById(user) != 1) {
-            return SaResult.error("密码更新失败");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "密码更新失败");
         }
         StpUtil.logout();
         return SaResult.ok();

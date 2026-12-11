@@ -2,6 +2,7 @@ package com.tshh.classCore.notification.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
+import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -34,7 +35,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public SaResult notifications(Long pageNum, Long pageSize, Boolean read) {
         if (!isValidPage(pageNum, pageSize)) {
-            return SaResult.error("分页参数无效");
+            return ResponseCodes.error(ResponseCodes.Module.NOTIFICATION, "分页参数无效");
         }
         QueryWrapper<Notification> query = new QueryWrapper<Notification>()
                 .eq("user_id", StpUtil.getLoginIdAsString())
@@ -55,7 +56,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .eq("id", notificationId)
                 .eq("user_id", userId));
         if (notification == null) {
-            return SaResult.error("通知不存在");
+            return ResponseCodes.error(ResponseCodes.Module.NOTIFICATION, "通知不存在");
         }
         if (!Boolean.TRUE.equals(notification.getIsRead())) {
             notificationMapper.update(null, new UpdateWrapper<Notification>()
@@ -69,7 +70,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public SaResult heartbeat(Long limit) {
         if (limit == null || limit < 1 || limit > 100) {
-            return SaResult.error("心跳消息数量必须在 1 到 100 之间");
+            return ResponseCodes.error(ResponseCodes.Module.NOTIFICATION, "心跳消息数量必须在 1 到 100 之间");
         }
         StpUtil.updateLastActiveToNow();
         String userId = StpUtil.getLoginIdAsString();
@@ -86,7 +87,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public SaResult announcements(Long pageNum, Long pageSize) {
         if (!isValidPage(pageNum, pageSize)) {
-            return SaResult.error("分页参数无效");
+            return ResponseCodes.error(ResponseCodes.Module.NOTIFICATION, "分页参数无效");
         }
         LocalDateTime now = LocalDateTime.now();
         QueryWrapper<Announcement> query = new QueryWrapper<Announcement>()
@@ -103,12 +104,12 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public SaResult submitFeedback(FeedbackInput request) {
         if (request == null || isBlank(request.category()) || isBlank(request.content())) {
-            return SaResult.error("反馈类别和内容不能为空");
+            return ResponseCodes.error(ResponseCodes.Module.NOTIFICATION, "反馈类别和内容不能为空");
         }
         String category = request.category().trim();
         String content = request.content().trim();
         if (category.length() > 100 || content.length() > 10_000) {
-            return SaResult.error("反馈类别或内容超出长度限制");
+            return ResponseCodes.error(ResponseCodes.Module.NOTIFICATION, "反馈类别或内容超出长度限制");
         }
         Feedback feedback = new Feedback();
         feedback.setId(UUID.randomUUID().toString());
@@ -126,7 +127,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public SaResult myFeedback(Long pageNum, Long pageSize) {
         if (!isValidPage(pageNum, pageSize)) {
-            return SaResult.error("分页参数无效");
+            return ResponseCodes.error(ResponseCodes.Module.NOTIFICATION, "分页参数无效");
         }
         IPage<Feedback> result = feedbackMapper.selectPage(
                 new Page<>(pageNum, pageSize),

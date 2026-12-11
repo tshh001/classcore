@@ -33,3 +33,8 @@ spring:
     resources:
       # 关闭静态资源兜底映射，避免无效请求被静态资源处理器拦截
       add-mappings: false
+classcore:
+  backup:
+    storage-dir: ${CLASSCORE_BACKUP_DIR:./data/backups}
+    mysql-client: ${CLASSCORE_MYSQL_CLIENT:mysql}
+    mysqldump-client: ${CLASSCORE_MYSQLDUMP_CLIENT:mysqldump}

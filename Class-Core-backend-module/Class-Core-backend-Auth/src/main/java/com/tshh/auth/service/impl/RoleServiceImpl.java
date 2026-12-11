@@ -2,6 +2,7 @@ package com.tshh.auth.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
+import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.tshh.auth.entity.SysPermission;
 import com.tshh.auth.entity.SysRole;
@@ -66,7 +67,7 @@ public class RoleServiceImpl implements RoleService {
             return forbidden();
         }
         if (isBlank(roleId) || roleMapper.selectById(roleId) == null) {
-            return SaResult.error("角色不存在");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "角色不存在");
         }
         List<String> permissionIds = rolePermissionMapper.selectList(
                         new QueryWrapper<SysRolePermission>().eq("role_id", roleId))
@@ -89,16 +90,16 @@ public class RoleServiceImpl implements RoleService {
             return forbidden();
         }
         if (isBlank(roleId) || roleMapper.selectById(roleId) == null) {
-            return SaResult.error("角色不存在");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "角色不存在");
         }
         if (request == null || request.permissionIds() == null
                 || request.permissionIds().stream().anyMatch(this::isBlank)) {
-            return SaResult.error("权限列表无效");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "权限列表无效");
         }
         List<String> permissionIds = request.permissionIds().stream().distinct().toList();
         if (!permissionIds.isEmpty()
                 && permissionMapper.selectBatchIds(permissionIds).size() != permissionIds.size()) {
-            return SaResult.error("权限列表包含不存在的权限");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "权限列表包含不存在的权限");
         }
 
         rolePermissionMapper.delete(new QueryWrapper<SysRolePermission>().eq("role_id", roleId));
@@ -120,21 +121,21 @@ public class RoleServiceImpl implements RoleService {
             return forbidden();
         }
         if (isBlank(userId) || userMapper.selectById(userId) == null) {
-            return SaResult.error("用户不存在");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "用户不存在");
         }
         if (request == null || request.roleIds() == null
                 || request.roleIds().stream().anyMatch(this::isBlank)) {
-            return SaResult.error("角色列表无效");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "角色列表无效");
         }
         List<String> roleIds = request.roleIds().stream().distinct().toList();
         List<SysRole> roles = roleIds.isEmpty() ? List.of() : roleMapper.selectBatchIds(roleIds);
         if (roles.size() != roleIds.size()) {
-            return SaResult.error("角色列表包含不存在的角色");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "角色列表包含不存在的角色");
         }
         if (userId.equals(StpUtil.getLoginIdAsString())
                 && authorizationService.rolesFor(userId).contains("admin")
                 && roles.stream().noneMatch(role -> "admin".equals(role.getCode()))) {
-            return SaResult.error("不能移除当前管理员自己的管理员角色");
+            return ResponseCodes.error(ResponseCodes.Module.AUTH, "不能移除当前管理员自己的管理员角色");
         }
 
         userRoleMapper.delete(new QueryWrapper<SysUserRole>().eq("user_id", userId));
@@ -154,7 +155,7 @@ public class RoleServiceImpl implements RoleService {
     }
 
     private SaResult forbidden() {
-        return SaResult.error("无管理员权限");
+        return ResponseCodes.error(ResponseCodes.Module.AUTH, "无管理员权限");
     }
 
     private Permission toPermission(SysPermission permission) {
