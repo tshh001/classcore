@@ -6,7 +6,7 @@ public final class IdentityDtos {
     private IdentityDtos() {
     }
 
-    public record LoginRequest(String account, String password) {
+    public record LoginRequest(String account, String password, String captchaKey, String captchaCode) {
     }
 
     public record ProfileUpdate(String name, String department, String title, String className, String contact) {

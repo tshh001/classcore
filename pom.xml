@@ -12,7 +12,6 @@
         <module>Class-Core-backend-boot</module>
         <module>Class-Core-backend-common</module>
         <module>Class-Core-backend-infra</module>
-        <module>Class-Core-backend-module</module>
         <module>Class-Core-backend-module/Class-Core-backend-Auth</module>
         <module>Class-Core-backend-module/Class-Core-backend-course</module>
         <module>Class-Core-backend-module/Class-Core-backend-discussion</module>

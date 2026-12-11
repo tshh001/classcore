@@ -1,20 +1,82 @@
 package com.tshh.auth.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.tshh.auth.entity.SysUser;
+import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.auth.entity.dto.UserDto;
 import com.tshh.auth.entity.vo.CaptchaVO;
+import com.tshh.auth.service.CaptchaService;
 import com.tshh.auth.service.UserService;
-import com.tshh.classCore.common.exception.FeatureNotImplementedException;
+import com.tshh.classCore.common.exception.BusinessException;
+import org.springframework.dao.DuplicateKeyException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
+    private final CaptchaService captchaService;
+    private final SysUserMapper sysUserMapper;
+    private final PasswordEncoder passwordEncoder;
+
     @Override
     public CaptchaVO getCaptcha(String ip) {
-        throw new FeatureNotImplementedException();
+        return captchaService.issue();
+    }
+
+    @Override
+    public boolean verifyCaptcha(String captchaKey, String captchaCode) {
+        return captchaService.verifyAndConsume(captchaKey, captchaCode);
     }
 
     @Override
     public void registerUser(UserDto userDto) {
-        throw new FeatureNotImplementedException();
+        if (userDto == null || isBlank(userDto.account()) || isBlank(userDto.password())) {
+            throw new BusinessException(400, "账号和密码不能为空");
+        }
+        String account = userDto.account().trim();
+        if (account.length() > 100) {
+            throw new BusinessException(400, "账号长度不能超过 100 个字符");
+        }
+        if (userDto.password().length() < 8
+                || userDto.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(400, "密码至少 8 个字符且不超过 72 字节");
+        }
+        if (!captchaService.verifyAndConsume(userDto.captchaKey(), userDto.captchaCode())) {
+            throw new BusinessException(400, "验证码无效或已过期");
+        }
+
+        Long existingUsers = sysUserMapper.selectCount(
+                new QueryWrapper<SysUser>().eq("account", account)
+        );
+        if (existingUsers != null && existingUsers > 0) {
+            throw new BusinessException(400, "账号已存在");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        SysUser user = new SysUser();
+        user.setId(UUID.randomUUID().toString());
+        user.setAccount(account);
+        user.setPasswordHash(passwordEncoder.encode(userDto.password()));
+        user.setName(account);
+        user.setStatus(1);
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+        try {
+            if (sysUserMapper.insert(user) != 1) {
+                throw new IllegalStateException("Failed to create user account");
+            }
+        } catch (DuplicateKeyException exception) {
+            throw new BusinessException(409, "账号已存在");
+        }
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }
