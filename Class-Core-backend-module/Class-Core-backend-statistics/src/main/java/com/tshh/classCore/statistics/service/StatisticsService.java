@@ -6,8 +6,8 @@ import java.util.List;
 import com.tshh.classCore.statistics.entity.dto.StatisticsDtos.*;
 
 /**
- * TODO: 统计研讨、投票、测验参与情况和知识点正确率。
- * 仅统计授权范围内的数据；未批改成绩不能按零分计入平均分。
+ * 研讨、投票、测验参与情况及知识点表现统计。
+ * 仅统计授权范围内的数据；未批改成绩不计入平均分。
  */
 public interface StatisticsService {
     SaResult quiz(String quizId);
