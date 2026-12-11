@@ -4,6 +4,7 @@ import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
 import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.util.SaResult;
+import com.tshh.classCore.common.result.ResponseCodes;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,19 +34,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FeatureNotImplementedException.class)
     public ResponseEntity<SaResult> handleNotImplemented(FeatureNotImplementedException e) {
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
-                .body(SaResult.error(e.getMessage()).setCode(HttpStatus.NOT_IMPLEMENTED.value()));
+                .body(SaResult.error(e.getMessage()).setCode(ResponseCodes.NOT_IMPLEMENTED));
     }
 
     @ExceptionHandler(NotLoginException.class)
     public SaResult handleNotLogin(NotLoginException e) {
         log.warn("【未登录】message={}", e.getMessage());
-        return SaResult.notLogin().setMsg(e.getMessage());
+        return SaResult.error(e.getMessage()).setCode(ResponseCodes.UNAUTHENTICATED);
     }
 
     @ExceptionHandler({NotPermissionException.class, NotRoleException.class})
     public SaResult handleNotPermission(Exception e) {
         log.warn("【无权限】message={}", e.getMessage());
-        return SaResult.notPermission().setMsg("无权限访问");
+        return SaResult.error("无权限访问").setCode(ResponseCodes.FORBIDDEN);
     }
 
     /* ==================== 业务异常 ==================== */
@@ -61,7 +62,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public SaResult handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e) {
         log.warn("【文件超出大小限制】message={}", e.getMessage());
-        return SaResult.error("文件大小超出限制").setCode(1004);
+        return SaResult.error("文件大小超出限制").setCode(ResponseCodes.PAYLOAD_TOO_LARGE);
     }
 
     /* ==================== @RequestBody + @Valid 校验失败 ==================== */
@@ -72,7 +73,7 @@ public class GlobalExceptionHandler {
                 .map(f -> f.getField() + ": " + f.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         log.warn("【参数校验失败】message={}", msg);
-        return SaResult.error(msg).setCode(HttpStatus.BAD_REQUEST.value());
+        return SaResult.error(msg).setCode(ResponseCodes.INVALID_REQUEST);
     }
 
     /* ==================== 查询参数绑定 ==================== */
@@ -83,7 +84,7 @@ public class GlobalExceptionHandler {
                 .map(f -> f.getField() + ": " + f.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         log.warn("【参数校验失败】message={}", msg);
-        return SaResult.error(msg).setCode(HttpStatus.BAD_REQUEST.value());
+        return SaResult.error(msg).setCode(ResponseCodes.INVALID_REQUEST);
     }
 
     /* ==================== 路径参数类型转换失败 ==================== */
@@ -91,34 +92,34 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public SaResult handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         log.warn("【参数类型不匹配】name={}, value={}", e.getName(), e.getValue());
-        return SaResult.error("请求有误").setCode(HttpStatus.BAD_REQUEST.value());
+        return SaResult.error("请求有误").setCode(ResponseCodes.INVALID_REQUEST);
     }
 
     /* ==================== 请求体不可读 ==================== */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public SaResult handleMessageNotReadable(HttpMessageNotReadableException e) {
         log.warn("【请求体解析失败】message={}", e.getMessage());
-        return SaResult.error("请求有误").setCode(HttpStatus.BAD_REQUEST.value());
+        return SaResult.error("请求有误").setCode(ResponseCodes.INVALID_REQUEST);
     }
 
     /* ==================== 请求方法不支持 ==================== */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public SaResult handleMethodNotSupported(HttpRequestMethodNotSupportedException e) {
         log.warn("【请求方法不支持】message={}", e.getMessage(), e);
-        return SaResult.error("请求方式不允许").setCode(HttpStatus.METHOD_NOT_ALLOWED.value());
+        return SaResult.error("请求方式不允许").setCode(ResponseCodes.METHOD_NOT_ALLOWED);
     }
 
     /* ==================== 处理 404 资源不存在（需配合配置开启） ==================== */
     @ExceptionHandler(NoHandlerFoundException.class)
     public SaResult handleNotFound(NoHandlerFoundException e) {
         log.warn("【资源不存在】message={}", e.getMessage());
-        return SaResult.error("资源不存在").setCode(HttpStatus.NOT_FOUND.value());
+        return SaResult.error("资源不存在").setCode(ResponseCodes.NOT_FOUND);
     }
 
     /* ==================== 兜底异常 ==================== */
     @ExceptionHandler(Exception.class)
     public SaResult handleException(Exception e) {
         log.error("【系统异常】", e);
-        return SaResult.error("系统内部错误");
+        return SaResult.error("系统内部错误").setCode(ResponseCodes.INTERNAL_ERROR);
     }
 }

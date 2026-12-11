@@ -2,6 +2,7 @@ package com.tshh.classCore.material.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
+import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -21,6 +22,7 @@ import com.tshh.classCore.material.mapper.MaterialMapper;
 import com.tshh.classCore.material.mapper.MaterialSystemSettingMapper;
 import com.tshh.classCore.material.service.MaterialService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -30,7 +32,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.scheduling.annotation.Scheduled;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,8 +45,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.ArrayList;
 
 @Service
+@Slf4j
 public class MaterialServiceImpl implements MaterialService {
     private static final String ACTIVE_MEMBER = "ACTIVE";
     private static final String ALL_MEMBERS = "ALL";
@@ -54,11 +62,13 @@ public class MaterialServiceImpl implements MaterialService {
     private final CourseMemberMapper memberMapper;
     private final MaterialSystemSettingMapper settingMapper;
     private final ObjectMapper objectMapper;
+    private final JdbcTemplate jdbcTemplate;
     private final Path storageRoot;
 
     public MaterialServiceImpl(MaterialMapper materialMapper, MaterialDownloadMapper downloadMapper,
                                CourseMapper courseMapper, CourseMemberMapper memberMapper,
                                MaterialSystemSettingMapper settingMapper, ObjectMapper objectMapper,
+                               JdbcTemplate jdbcTemplate,
                                @Value("${classcore.material.storage-dir:./data/materials}") String storageDirectory) {
         this.materialMapper = materialMapper;
         this.downloadMapper = downloadMapper;
@@ -66,6 +76,7 @@ public class MaterialServiceImpl implements MaterialService {
         this.memberMapper = memberMapper;
         this.settingMapper = settingMapper;
         this.objectMapper = objectMapper;
+        this.jdbcTemplate = jdbcTemplate;
         this.storageRoot = Path.of(storageDirectory).toAbsolutePath().normalize();
     }
 
@@ -73,13 +84,13 @@ public class MaterialServiceImpl implements MaterialService {
     public SaResult materials(String courseId, Long pageNum, Long pageSize) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return SaResult.error("课程不存在");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "课程不存在");
         }
         if (!canAccess(course)) {
             return forbidden();
         }
         if (!validPage(pageNum, pageSize)) {
-            return SaResult.error("分页参数无效");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "分页参数无效");
         }
         QueryWrapper<Material> query = new QueryWrapper<Material>().eq("course_id", courseId)
                 .orderByDesc("created_at", "id");
@@ -102,22 +113,22 @@ public class MaterialServiceImpl implements MaterialService {
     public SaResult upload(String courseId, MultipartFile file, String name, String visibility, Boolean downloadable) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return SaResult.error("课程不存在");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
         }
         String error = validateFile(file);
         if (error != null) {
-            return SaResult.error(error);
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, error);
         }
         String normalizedName = name == null ? "" : name.trim();
         String normalizedVisibility = visibility == null ? "" : visibility.trim().toUpperCase();
         if (normalizedName.isBlank() || normalizedName.length() > 255) {
-            return SaResult.error("资料名称不能为空且不能超过 255 个字符");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料名称不能为空且不能超过 255 个字符");
         }
         if (!List.of(ALL_MEMBERS, TEACHER_ONLY).contains(normalizedVisibility) || downloadable == null) {
-            return SaResult.error("资料可见范围或下载设置无效");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料可见范围或下载设置无效");
         }
         String key = UUID.randomUUID().toString();
         Path target = resolveStoragePath(key);
@@ -152,7 +163,7 @@ public class MaterialServiceImpl implements MaterialService {
     public SaResult update(String materialId, MaterialUpdate request) {
         Material material = materialMapper.selectById(materialId);
         if (material == null) {
-            return SaResult.error("资料不存在");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料不存在");
         }
         if (!canManage(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
@@ -162,27 +173,27 @@ public class MaterialServiceImpl implements MaterialService {
                 || request.visibility() == null
                 || !List.of(ALL_MEMBERS, TEACHER_ONLY).contains(request.visibility().trim().toUpperCase())
                 || request.downloadable() == null) {
-            return SaResult.error("资料名称、可见范围或下载设置无效");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料名称、可见范围或下载设置无效");
         }
         material.setName(request.name().trim());
         material.setVisibility(request.visibility().trim().toUpperCase());
         material.setDownloadable(request.downloadable());
         return materialMapper.updateById(material) == 1
-                ? SaResult.data(toDto(material)) : SaResult.error("更新资料失败");
+                ? SaResult.data(toDto(material)) : ResponseCodes.error(ResponseCodes.Module.MATERIAL, "更新资料失败");
     }
 
     @Override
     public SaResult replace(String materialId, MultipartFile file) {
         Material material = materialMapper.selectById(materialId);
         if (material == null) {
-            return SaResult.error("资料不存在");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料不存在");
         }
         if (!canManage(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
         String error = validateFile(file);
         if (error != null) {
-            return SaResult.error(error);
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, error);
         }
         String newKey = UUID.randomUUID().toString();
         Path newPath = resolveStoragePath(newKey);
@@ -212,13 +223,13 @@ public class MaterialServiceImpl implements MaterialService {
     public SaResult delete(String materialId) {
         Material material = materialMapper.selectById(materialId);
         if (material == null) {
-            return SaResult.error("资料不存在");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料不存在");
         }
         if (!canManage(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
         if (materialMapper.deleteById(materialId) != 1) {
-            return SaResult.error("删除资料失败");
+            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "删除资料失败");
         }
         deleteStoredFile(resolveStoragePath(material.getStorageKey()));
         return SaResult.ok();
@@ -294,7 +305,7 @@ public class MaterialServiceImpl implements MaterialService {
     private StoragePolicy storagePolicy() {
         MaterialSystemSetting setting = settingMapper.selectById(STORAGE_POLICY_KEY);
         if (setting == null || setting.getSettingValue() == null) {
-            return new StoragePolicy(DEFAULT_MAX_FILE_SIZE, List.of());
+            return new StoragePolicy(DEFAULT_MAX_FILE_SIZE, List.of(), null);
         }
         try {
             JsonNode root = objectMapper.readTree(setting.getSettingValue());
@@ -314,7 +325,16 @@ public class MaterialServiceImpl implements MaterialService {
                 }
                 allowedExtensions.add(extension.textValue().toLowerCase(Locale.ROOT));
             }
-            return new StoragePolicy(maxFileBytes.longValue(), List.copyOf(allowedExtensions));
+            JsonNode retentionDays = root.get("retentionDays");
+            Integer retention = null;
+            if (retentionDays != null && !retentionDays.isNull()) {
+                if (!retentionDays.canConvertToInt() || retentionDays.intValue() < 1
+                        || retentionDays.intValue() > 3650) {
+                    throw new IllegalStateException("Invalid stored material retention policy");
+                }
+                retention = retentionDays.intValue();
+            }
+            return new StoragePolicy(maxFileBytes.longValue(), List.copyOf(allowedExtensions), retention);
         } catch (IllegalStateException exception) {
             throw exception;
         } catch (Exception exception) {
@@ -322,7 +342,69 @@ public class MaterialServiceImpl implements MaterialService {
         }
     }
 
-    private record StoragePolicy(long maxFileBytes, List<String> allowedExtensions) {
+    private record StoragePolicy(long maxFileBytes, List<String> allowedExtensions, Integer retentionDays) {
+    }
+
+    @Scheduled(fixedDelayString = "${classcore.material.cleanup-delay-ms:3600000}",
+            initialDelayString = "${classcore.material.cleanup-initial-delay-ms:60000}")
+    @Transactional
+    public void cleanupExpiredMaterials() {
+        jdbcTemplate.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+            try (var statement = connection.prepareStatement("SELECT GET_LOCK(?, 0)")) {
+                statement.setString(1, "classcore:material:cleanup");
+                try (var result = statement.executeQuery()) {
+                    if (!result.next() || result.getInt(1) != 1) {
+                        return null;
+                    }
+                }
+            }
+            try {
+                cleanupExpiredMaterialsBatch();
+            } finally {
+                try (var statement = connection.prepareStatement("SELECT RELEASE_LOCK(?)")) {
+                    statement.setString(1, "classcore:material:cleanup");
+                    statement.execute();
+                }
+            }
+            return null;
+        });
+    }
+
+    private void cleanupExpiredMaterialsBatch() {
+        Integer retentionDays = storagePolicy().retentionDays();
+        if (retentionDays == null) {
+            return;
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
+        List<Material> expired = materialMapper.selectList(new QueryWrapper<Material>()
+                .lt("created_at", cutoff).orderByAsc("created_at", "id").last("LIMIT 100"));
+        if (expired.isEmpty()) {
+            return;
+        }
+        List<Path> paths = new ArrayList<>();
+        for (Material material : expired) {
+            downloadMapper.delete(new QueryWrapper<MaterialDownload>().eq("material_id", material.getId()));
+            if (materialMapper.deleteById(material.getId()) == 1) {
+                paths.add(resolveStoragePath(material.getStorageKey()));
+            }
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                int removed = 0;
+                for (Path path : paths) {
+                    try {
+                        if (Files.deleteIfExists(path)) {
+                            removed++;
+                        }
+                    } catch (IOException exception) {
+                        log.error("Failed to remove expired material file: path={}", path, exception);
+                    }
+                }
+                log.info("Expired material cleanup completed: records={}, filesRemoved={}",
+                        paths.size(), removed);
+            }
+        });
     }
 
     private Path resolveStoragePath(String key) {
@@ -362,6 +444,6 @@ public class MaterialServiceImpl implements MaterialService {
     }
 
     private SaResult forbidden() {
-        return SaResult.error("无权执行此操作");
+        return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "无权执行此操作");
     }
 }

@@ -7,6 +7,7 @@ import com.tshh.auth.mapper.SysRolePermissionMapper;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.auth.mapper.SysUserRoleMapper;
 import com.tshh.auth.service.impl.RoleServiceImpl;
+import com.tshh.classCore.common.result.ResponseCodes;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
@@ -37,7 +38,7 @@ class RoleServiceImplTest {
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
 
-            assertEquals(500, service.roles().getCode());
+            assertEquals(ResponseCodes.Module.AUTH.errorCode(), service.roles().getCode());
             verifyNoInteractions(
                     roleMapper,
                     permissionMapper,

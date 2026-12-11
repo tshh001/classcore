@@ -50,7 +50,7 @@ class AssessmentServiceImplTest {
                 mock(PaperMapper.class), mock(PaperQuestionMapper.class), quizMapper,
                 quizQuestionMapper, attemptMapper, answerMapper,
                 mock(CourseMapper.class), mock(CourseMemberMapper.class),
-                mock(SysUserMapper.class), new ObjectMapper());
+                mock(SysUserMapper.class), new ObjectMapper(), mock(org.springframework.jdbc.core.JdbcTemplate.class));
 
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-1");

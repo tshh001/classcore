@@ -9,6 +9,7 @@ import com.tshh.classCore.notification.entity.dto.NotificationDtos.FeedbackInput
 import com.tshh.classCore.notification.mapper.AnnouncementMapper;
 import com.tshh.classCore.notification.mapper.FeedbackMapper;
 import com.tshh.classCore.notification.mapper.NotificationMapper;
+import com.tshh.classCore.common.result.ResponseCodes;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -99,9 +100,9 @@ class NotificationServiceImplTest {
         NotificationServiceImpl service =
                 new NotificationServiceImpl(notificationMapper, announcementMapper, feedbackMapper);
 
-        assertEquals(500, service.notifications(0L, 20L, null).getCode());
-        assertEquals(500, service.announcements(1L, 101L).getCode());
-        assertEquals(500, service.myFeedback(1L, 1L).getCode());
+        assertEquals(ResponseCodes.Module.NOTIFICATION.errorCode(), service.notifications(0L, 20L, null).getCode());
+        assertEquals(ResponseCodes.Module.NOTIFICATION.errorCode(), service.announcements(1L, 101L).getCode());
+        assertEquals(ResponseCodes.Module.NOTIFICATION.errorCode(), service.myFeedback(1L, 1L).getCode());
         verifyNoInteractions(notificationMapper, announcementMapper, feedbackMapper);
     }
 }

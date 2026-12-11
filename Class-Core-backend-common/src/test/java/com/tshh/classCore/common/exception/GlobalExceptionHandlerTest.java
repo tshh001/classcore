@@ -6,6 +6,7 @@ import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.util.SaResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tshh.classCore.common.result.ResponseCodes;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +23,7 @@ class GlobalExceptionHandlerTest {
         SaResult result = handler.handleNotLogin(new NotLoginException("请先登录", "login", "not-token"));
         JsonNode json = new ObjectMapper().valueToTree(result);
 
-        assertEquals(401, json.get("code").asInt());
+        assertEquals(ResponseCodes.UNAUTHENTICATED, json.get("code").asInt());
         assertEquals("请先登录", json.get("msg").asText());
         assertTrue(json.has("data"));
         assertFalse(json.has("message"));
@@ -30,8 +31,8 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void permissionAndRoleFailuresAreNotInternalErrors() {
-        assertEquals(403, handler.handleNotPermission(new NotPermissionException("course:read")).getCode());
-        assertEquals(403, handler.handleNotPermission(new NotRoleException("teacher")).getCode());
+        assertEquals(ResponseCodes.FORBIDDEN, handler.handleNotPermission(new NotPermissionException("course:read")).getCode());
+        assertEquals(ResponseCodes.FORBIDDEN, handler.handleNotPermission(new NotRoleException("teacher")).getCode());
     }
 
     @Test
@@ -39,7 +40,7 @@ class GlobalExceptionHandlerTest {
         ResponseEntity<SaResult> response = handler.handleNotImplemented(new FeatureNotImplementedException());
 
         assertEquals(HttpStatus.NOT_IMPLEMENTED, response.getStatusCode());
-        assertEquals(501, response.getBody().getCode());
+        assertEquals(ResponseCodes.NOT_IMPLEMENTED, response.getBody().getCode());
         assertEquals("功能尚未实现", response.getBody().getMsg());
     }
 
