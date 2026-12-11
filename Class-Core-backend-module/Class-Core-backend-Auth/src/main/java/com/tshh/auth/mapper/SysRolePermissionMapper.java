@@ -1,8 +1,9 @@
 package com.tshh.auth.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.tshh.auth.entity.SysRolePermission;
 import org.apache.ibatis.annotations.Mapper;
 
-/** Composite-key operations must be defined explicitly. */
 @Mapper
-public interface SysRolePermissionMapper {
+public interface SysRolePermissionMapper extends BaseMapper<SysRolePermission> {
 }

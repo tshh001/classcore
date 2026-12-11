@@ -15,6 +15,9 @@ spring:
     active: dev
     # 包含的环境
     include: [druid, mp, satoken, ai]
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
   servlet:
     multipart:
       # 单个文件最大大小

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import java.util.List;
 
 /**
- * 角色和权限接口契约；实现时必须校验管理员权限并处理权限缓存。
+ * 角色和权限接口；仅管理员可以读取或修改 RBAC 配置。
  */
 @RestController
 @RequiredArgsConstructor

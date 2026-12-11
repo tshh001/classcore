@@ -40,6 +40,11 @@ public class NotificationController {
         return notificationService.markRead(notificationId);
     }
 
+    @GetMapping("/heartbeat")
+    public SaResult heartbeat(@RequestParam(value = "limit", defaultValue = "20") Long limit) {
+        return notificationService.heartbeat(limit);
+    }
+
     @GetMapping("/announcements")
     public SaResult announcements(@RequestParam("pageNum") Long pageNum,
                                                     @RequestParam("pageSize") Long pageSize) {

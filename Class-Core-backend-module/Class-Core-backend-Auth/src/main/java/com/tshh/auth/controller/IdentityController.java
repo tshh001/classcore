@@ -13,11 +13,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import jakarta.validation.Valid;
 
 import java.util.List;
 
 /**
- * 登录及个人资料契约；接口未注册，需由实现类接入 Sa-Token。
+ * 登录及个人资料接口。
  */
 @RestController
 @RequiredArgsConstructor
@@ -26,7 +27,7 @@ public class IdentityController {
 
 
     @PostMapping(value = "/auth/login", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult login(@RequestBody LoginRequest request) {
+    public SaResult login(@Valid @RequestBody LoginRequest request) {
         return identityService.login(request);
     }
 

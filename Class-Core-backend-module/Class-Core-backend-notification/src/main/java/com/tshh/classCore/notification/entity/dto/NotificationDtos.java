@@ -1,6 +1,7 @@
 package com.tshh.classCore.notification.entity.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class NotificationDtos {
     private NotificationDtos() {}
@@ -28,5 +29,6 @@ public final class NotificationDtos {
                            String status,
                            String reply,
                            LocalDateTime createdAt) {}
+    public record HeartbeatResult(LocalDateTime serverTime, List<Notification> pendingNotifications) {}
 
 }

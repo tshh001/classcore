@@ -9,5 +9,7 @@ import com.tshh.auth.entity.vo.CaptchaVO;
 public interface UserService {
     CaptchaVO getCaptcha(String ip);
 
+    boolean verifyCaptcha(String captchaKey, String captchaCode);
+
     void registerUser(UserDto userDto);
 }

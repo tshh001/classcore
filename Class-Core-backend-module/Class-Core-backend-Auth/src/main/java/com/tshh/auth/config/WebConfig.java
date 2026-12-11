@@ -14,6 +14,6 @@ public class WebConfig implements WebMvcConfigurer {
         registry
                 .addInterceptor(new SaInterceptor(handle -> StpUtil.checkLogin()))
                 .addPathPatterns("/**")
-                .excludePathPatterns("/auth/login", "/user/captcha", "/user/register");
+                .excludePathPatterns("/auth/login", "/auth/wechat/login", "/user/captcha", "/user/register");
     }
 }
