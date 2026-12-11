@@ -1,8 +1,9 @@
 package com.tshh.classCore.course.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.tshh.classCore.course.entity.CourseMember;
 import org.apache.ibatis.annotations.Mapper;
 
-/** Composite-key operations must be defined explicitly. */
 @Mapper
-public interface CourseMemberMapper {
+public interface CourseMemberMapper extends BaseMapper<CourseMember> {
 }

@@ -8,7 +8,7 @@ import java.util.List;
 import com.tshh.classCore.vote.entity.dto.VoteDtos.*;
 
 /**
- * TODO: 校验课程成员、投票时间、选项及每人一次的提交限制。
+ * 投票生命周期、成员权限、开放时间和每人一次的提交限制。
  * 教师可查看汇总，学生提交后可查看本人选择和票数分布。
  */
 public interface VoteService {

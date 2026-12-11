@@ -7,8 +7,8 @@ import java.util.List;
 import com.tshh.classCore.discussion.entity.dto.DiscussionDtos.*;
 
 /**
- * TODO: 校验课程成员资格、讨论时间和主题状态，处理发言及互动。
- * 匿名发言需对学生隐藏真实身份，课程教师仅在授权范围内查看。
+ * 研讨生命周期、课程成员权限、时间范围、发言及互动。
+ * 匿名发言对学生隐藏真实身份，仅授权教师可查看。
  */
 public interface DiscussionService {
     SaResult list(String courseId, Long pageNum, Long pageSize, String status);

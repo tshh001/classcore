@@ -9,8 +9,8 @@ import java.time.LocalDateTime;
 import com.tshh.classCore.material.entity.dto.MaterialDtos.*;
 
 /**
- * TODO: 校验文件大小、类型、课程归属、可见范围和下载权限。
- * 下载成功后记录学习行为，不向客户端暴露内部存储路径。
+ * 课程资料上传、访问、下载和删除业务。
+ * 文件大小及扩展名策略在上传时校验；下载记录学习行为且不暴露内部存储路径。
  */
 public interface MaterialService {
     SaResult materials(String courseId, Long pageNum, Long pageSize);

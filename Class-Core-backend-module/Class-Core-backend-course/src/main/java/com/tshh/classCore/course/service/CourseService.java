@@ -8,7 +8,7 @@ import java.util.List;
 import com.tshh.classCore.course.entity.dto.CourseDtos.*;
 
 /**
- * TODO: 维护课程审核状态、课程码及加入申请和成员关系。
+ * 课程、审核、邀请码、加入申请和成员关系业务。
  * 教师只能管理本人课程；学生审核通过后才能访问课程内部内容。
  */
 public interface CourseService {

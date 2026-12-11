@@ -293,14 +293,14 @@ CREATE TABLE material (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     course_id VARCHAR(64) NOT NULL COMMENT '资料所属课程 id。',
     name VARCHAR(255) NOT NULL COMMENT '资料显示名称。',
-    storage_key VARCHAR(500) NOT NULL COMMENT '对象存储中的内部文件键，不是可公开访问的 URL。',
+    storage_key VARCHAR(500) NOT NULL COMMENT '服务端文件系统中的内部文件键，不是可公开访问的 URL。',
     size BIGINT NOT NULL COMMENT '文件大小，单位为字节。',
     content_type VARCHAR(255) COMMENT '文件 MIME 类型。',
     visibility VARCHAR(32) NOT NULL COMMENT '资料可见范围，如全体课程成员或教师。',
     downloadable BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否允许下载；为 false 时只能按预设方式查看。',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     FOREIGN KEY (course_id) REFERENCES course(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程资料元数据；文件内容存储在对象存储中。';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程资料元数据；文件内容由服务端文件系统保存。';
 CREATE TABLE material_download (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     material_id VARCHAR(64) NOT NULL COMMENT '被下载的资料 id。',

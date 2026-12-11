@@ -8,9 +8,8 @@ import java.util.List;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.*;
 
 /**
- * TODO: 实现题目和试卷管理，发布测验时保存题目、答案和分值快照。
- * TODO: 校验课程成员、作答次数和截止时间，处理暂存、提交与超时提交。
- * TODO: 客观题自动判分、主观题教师批改，公布后才向学生展示成绩和解析。
+ * 题目与试卷管理、测验发布快照、作答生命周期、自动判分及教师批改。
+ * 学生成绩和解析仅在发布结果后提供。
  */
 public interface AssessmentService {
     SaResult knowledgePoints(String courseId);

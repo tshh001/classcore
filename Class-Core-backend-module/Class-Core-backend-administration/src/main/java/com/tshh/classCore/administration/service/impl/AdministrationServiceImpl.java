@@ -1,183 +1,905 @@
 package com.tshh.classCore.administration.service.impl;
 
-import com.tshh.classCore.common.entity.PageEntity;
+import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import java.time.LocalDateTime;
-import java.util.List;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tshh.auth.entity.SysRole;
+import com.tshh.auth.entity.SysUser;
+import com.tshh.auth.entity.SysUserRole;
+import com.tshh.auth.mapper.SysRoleMapper;
+import com.tshh.auth.mapper.SysUserMapper;
+import com.tshh.auth.mapper.SysUserRoleMapper;
+import com.tshh.classCore.administration.entity.AuditLog;
+import com.tshh.classCore.administration.entity.Backup;
+import com.tshh.classCore.administration.entity.SystemOperation;
+import com.tshh.classCore.administration.entity.SystemSetting;
 import com.tshh.classCore.administration.entity.dto.AdministrationDtos.*;
+import com.tshh.classCore.administration.mapper.AuditLogMapper;
+import com.tshh.classCore.administration.mapper.BackupMapper;
+import com.tshh.classCore.administration.mapper.SystemOperationMapper;
+import com.tshh.classCore.administration.mapper.SystemSettingMapper;
 import com.tshh.classCore.administration.service.AdministrationService;
-import com.tshh.classCore.common.exception.FeatureNotImplementedException;
+import com.tshh.classCore.assessment.entity.Question;
+import com.tshh.classCore.assessment.entity.QuestionKnowledgePoint;
+import com.tshh.classCore.assessment.entity.QuestionOption;
+import com.tshh.classCore.assessment.entity.Quiz;
+import com.tshh.classCore.assessment.entity.QuizAttempt;
+import com.tshh.classCore.assessment.entity.PaperQuestion;
+import com.tshh.classCore.assessment.entity.QuizQuestion;
+import com.tshh.classCore.assessment.mapper.PaperQuestionMapper;
+import com.tshh.classCore.assessment.mapper.QuestionKnowledgePointMapper;
+import com.tshh.classCore.assessment.mapper.QuestionMapper;
+import com.tshh.classCore.assessment.mapper.QuestionOptionMapper;
+import com.tshh.classCore.assessment.mapper.QuizMapper;
+import com.tshh.classCore.assessment.mapper.QuizAttemptMapper;
+import com.tshh.classCore.assessment.mapper.QuizQuestionMapper;
+import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.course.entity.CatalogItem;
+import com.tshh.classCore.course.entity.Course;
+import com.tshh.classCore.course.mapper.CatalogItemMapper;
+import com.tshh.classCore.course.mapper.CourseMapper;
+import com.tshh.classCore.discussion.entity.ContentReport;
+import com.tshh.classCore.discussion.entity.Discussion;
+import com.tshh.classCore.discussion.entity.DiscussionPost;
+import com.tshh.classCore.discussion.entity.DiscussionPostLike;
+import com.tshh.classCore.discussion.mapper.ContentReportMapper;
+import com.tshh.classCore.discussion.mapper.DiscussionMapper;
+import com.tshh.classCore.discussion.mapper.DiscussionPostLikeMapper;
+import com.tshh.classCore.discussion.mapper.DiscussionPostMapper;
+import com.tshh.classCore.notification.entity.Announcement;
+import com.tshh.classCore.notification.entity.Feedback;
+import com.tshh.classCore.notification.mapper.AnnouncementMapper;
+import com.tshh.classCore.notification.mapper.FeedbackMapper;
+import com.tshh.classCore.vote.entity.Vote;
+import com.tshh.classCore.vote.mapper.VoteMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class AdministrationServiceImpl implements AdministrationService {
+    private static final String SETTINGS_STORAGE_POLICY = "storage.policy";
+    private static final String SETTINGS_BACKUP_POLICY = "backup.policy";
+    private static final String SETTINGS_GENERAL = "general";
+    private final SysUserMapper userMapper;
+    private final SysRoleMapper roleMapper;
+    private final SysUserRoleMapper userRoleMapper;
+    private final CatalogItemMapper catalogMapper;
+    private final CourseMapper courseMapper;
+    private final QuestionMapper questionMapper;
+    private final QuestionOptionMapper questionOptionMapper;
+    private final QuestionKnowledgePointMapper questionKnowledgePointMapper;
+    private final PaperQuestionMapper paperQuestionMapper;
+    private final QuizQuestionMapper quizQuestionMapper;
+    private final QuizMapper quizMapper;
+    private final QuizAttemptMapper quizAttemptMapper;
+    private final DiscussionMapper discussionMapper;
+    private final DiscussionPostMapper postMapper;
+    private final DiscussionPostLikeMapper likeMapper;
+    private final VoteMapper voteMapper;
+    private final AnnouncementMapper announcementMapper;
+    private final FeedbackMapper feedbackMapper;
+    private final ContentReportMapper reportMapper;
+    private final SystemSettingMapper settingMapper;
+    private final BackupMapper backupMapper;
+    private final SystemOperationMapper operationMapper;
+    private final AuditLogMapper auditMapper;
+    private final PasswordEncoder passwordEncoder;
+    private final ObjectMapper objectMapper;
+
     @Override
     public SaResult users(Long pageNum, Long pageSize, String account, String name, String role, Integer status) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        QueryWrapper<SysUser> query = new QueryWrapper<SysUser>().orderByDesc("created_at", "id");
+        if (!blank(account)) query.like("account", account.trim());
+        if (!blank(name)) query.like("name", name.trim());
+        if (status != null) {
+            if (!List.of(0, 1).contains(status)) return SaResult.error("用户状态无效");
+            query.eq("status", status);
+        }
+        if (!blank(role)) {
+            SysRole roleEntity = roleMapper.selectOne(new QueryWrapper<SysRole>().eq("code", role.trim()));
+            if (roleEntity == null) return SaResult.data(toPage(pageNum, pageSize, 0, List.of()));
+            List<String> userIds = userRoleMapper.selectList(new QueryWrapper<SysUserRole>()
+                    .eq("role_id", roleEntity.getId())).stream().map(SysUserRole::getUserId).toList();
+            if (userIds.isEmpty()) return SaResult.data(toPage(pageNum, pageSize, 0, List.of()));
+            query.in("id", userIds);
+        }
+        IPage<SysUser> page = userMapper.selectPage(new Page<>(pageNum, pageSize), query);
+        List<String> userIds = page.getRecords().stream().map(SysUser::getId).toList();
+        Map<String, List<String>> roles = rolesByUser(userIds);
+        List<User> data = page.getRecords().stream().map(user -> toUser(user, roles.getOrDefault(user.getId(), List.of())))
+                .toList();
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(), data));
     }
 
     @Override
+    @Transactional
     public SaResult createUser(UserCreate request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        String error = validateNewUser(request);
+        if (error != null) return SaResult.error(error);
+        List<SysRole> roles = resolveRoles(request.roles());
+        if (roles == null) return SaResult.error("指定的角色不存在");
+        String account = request.account().trim();
+        if (userMapper.selectCount(new QueryWrapper<SysUser>().eq("account", account)) > 0) {
+            return SaResult.error("账号已存在");
+        }
+        SysUser user = new SysUser();
+        user.setId(UUID.randomUUID().toString());
+        user.setAccount(account);
+        user.setPasswordHash(passwordEncoder.encode(request.initialPassword()));
+        user.setName(request.name().trim());
+        user.setStatus(1);
+        user.setCreatedAt(LocalDateTime.now());
+        user.setUpdatedAt(LocalDateTime.now());
+        try {
+            userMapper.insert(user);
+            for (SysRole role : roles) {
+                SysUserRole link = new SysUserRole();
+                link.setUserId(user.getId());
+                link.setRoleId(role.getId());
+                userRoleMapper.insert(link);
+            }
+        } catch (DuplicateKeyException exception) {
+            return SaResult.error("账号已存在或角色重复");
+        }
+        audit("USER_CREATE", "USER", user.getId());
+        return SaResult.data(new Id(user.getId()));
     }
 
     @Override
     public SaResult updateUser(String userId, UserUpdate request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) return SaResult.error("用户不存在");
+        if (request == null || blank(request.name()) || request.name().trim().length() > 100
+                || tooLong(request.department(), 100) || tooLong(request.title(), 100)
+                || tooLong(request.className(), 100) || tooLong(request.contact(), 255)) {
+            return SaResult.error("用户资料无效或超出字段长度限制");
+        }
+        user.setName(request.name().trim());
+        user.setDepartment(blankToNull(request.department()));
+        user.setTitle(blankToNull(request.title()));
+        user.setClassName(blankToNull(request.className()));
+        user.setContact(blankToNull(request.contact()));
+        user.setUpdatedAt(LocalDateTime.now());
+        if (userMapper.updateById(user) != 1) return SaResult.error("更新用户资料失败");
+        audit("USER_UPDATE", "USER", userId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult updateUserStatus(String userId, UserStatus request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (request == null || request.status() == null || !List.of(0, 1).contains(request.status())) {
+            return SaResult.error("用户状态只能为 0 或 1");
+        }
+        if (userId.equals(StpUtil.getLoginIdAsString()) && request.status() == 0) {
+            return SaResult.error("不能停用当前管理员账号");
+        }
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) return SaResult.error("用户不存在");
+        user.setStatus(request.status());
+        user.setUpdatedAt(LocalDateTime.now());
+        if (userMapper.updateById(user) != 1) return SaResult.error("更新用户状态失败");
+        if (request.status() == 0) StpUtil.kickout(userId);
+        audit("USER_STATUS", "USER", userId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult resetPassword(String userId, PasswordReset request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (request == null || request.newPassword() == null || request.newPassword().length() < 8
+                || request.newPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            return SaResult.error("密码至少 8 个字符且不能超过 72 字节");
+        }
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) return SaResult.error("用户不存在");
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        user.setUpdatedAt(LocalDateTime.now());
+        if (userMapper.updateById(user) != 1) return SaResult.error("重置密码失败");
+        StpUtil.kickout(userId);
+        audit("USER_PASSWORD_RESET", "USER", userId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult catalog(String kind) {
-        throw new FeatureNotImplementedException();
+        String normalized = normalizeKind(kind);
+        if (normalized == null) return SaResult.error("字典类别无效");
+        QueryWrapper<CatalogItem> query = new QueryWrapper<CatalogItem>().eq("kind", normalized)
+                .orderByAsc("sort_order", "name");
+        if (!isAdmin()) query.eq("status", 1);
+        List<CatalogItem> items = catalogMapper.selectList(query);
+        return SaResult.data(items.stream().map(this::toCatalog).toList());
     }
 
     @Override
     public SaResult createCatalogItem(String kind, CatalogInput request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        String normalizedKind = normalizeKind(kind);
+        if (normalizedKind == null || !validCatalog(request)) return SaResult.error("字典类别或条目无效");
+        CatalogItem item = new CatalogItem();
+        item.setId(UUID.randomUUID().toString());
+        item.setKind(normalizedKind);
+        item.setName(request.name().trim());
+        item.setStatus(request.status() == null ? 1 : request.status());
+        item.setSortOrder(request.sort() == null ? 0 : request.sort());
+        try {
+            catalogMapper.insert(item);
+        } catch (DuplicateKeyException exception) {
+            return SaResult.error("该类别下已存在同名条目");
+        }
+        audit("CATALOG_CREATE", "CATALOG", item.getId());
+        return SaResult.data(toCatalog(item));
     }
 
     @Override
     public SaResult updateCatalogItem(String kind, String itemId, CatalogInput request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        String normalizedKind = normalizeKind(kind);
+        if (normalizedKind == null || !validCatalog(request)) return SaResult.error("字典类别或条目无效");
+        CatalogItem item = catalogMapper.selectOne(new QueryWrapper<CatalogItem>()
+                .eq("id", itemId).eq("kind", normalizedKind));
+        if (item == null) return SaResult.error("字典条目不存在");
+        item.setName(request.name().trim());
+        if (request.status() != null) item.setStatus(request.status());
+        if (request.sort() != null) item.setSortOrder(request.sort());
+        try {
+            catalogMapper.updateById(item);
+        } catch (DuplicateKeyException exception) {
+            return SaResult.error("该类别下已存在同名条目");
+        }
+        audit("CATALOG_UPDATE", "CATALOG", itemId);
+        return SaResult.data(toCatalog(item));
     }
 
     @Override
     public SaResult courseReviews(Long pageNum, Long pageSize, String status) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        QueryWrapper<Course> query = new QueryWrapper<Course>().orderByDesc("created_at", "id");
+        String normalized = normalizeStatus(status, List.of("PENDING_REVIEW", "PUBLISHED", "REJECTED", "DRAFT"));
+        if (!blank(status) && normalized == null) return SaResult.error("课程状态无效");
+        if (normalized != null) query.eq("status", normalized);
+        IPage<Course> page = courseMapper.selectPage(new Page<>(pageNum, pageSize), query);
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
+                page.getRecords().stream().map(this::toCourse).toList()));
     }
 
     @Override
     public SaResult reviewCourse(String courseId, Review request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        Course course = courseMapper.selectById(courseId);
+        if (course == null) return SaResult.error("课程不存在");
+        if (!"PENDING_REVIEW".equals(course.getStatus())) return SaResult.error("课程当前不在待审核状态");
+        String decision = reviewDecision(request);
+        if (decision == null) return SaResult.error("审核决定必须为 APPROVE 或 REJECT");
+        if ("REJECT".equals(decision) && blank(request.reason())) return SaResult.error("驳回时必须填写原因");
+        course.setStatus("APPROVE".equals(decision) ? "PUBLISHED" : "REJECTED");
+        course.setReviewReason("APPROVE".equals(decision) ? null : request.reason().trim());
+        course.setUpdatedAt(LocalDateTime.now());
+        courseMapper.updateById(course);
+        audit("COURSE_REVIEW_" + decision, "COURSE", courseId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult questionReviews(Long pageNum, Long pageSize, String status) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        String normalized = normalizeStatus(status, List.of("PENDING", "APPROVED", "REJECTED"));
+        if (!blank(status) && normalized == null) return SaResult.error("审核状态无效");
+        QueryWrapper<Question> query = new QueryWrapper<Question>().eq("scope", "SHARED")
+                .orderByDesc("created_at", "id");
+        if (normalized != null) query.eq("review_status", normalized);
+        IPage<Question> page = questionMapper.selectPage(new Page<>(pageNum, pageSize), query);
+        List<Question> result = page.getRecords();
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
+                result.stream().map(this::toQuestion).toList()));
     }
 
     @Override
     public SaResult reviewQuestion(String questionId, Review request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        Question question = questionMapper.selectById(questionId);
+        if (question == null) return SaResult.error("题目不存在");
+        if (!"SHARED".equals(question.getScope()) || !"PENDING".equals(question.getReviewStatus())) {
+            return SaResult.error("题目当前不在待审核状态");
+        }
+        String decision = reviewDecision(request);
+        if (decision == null) return SaResult.error("审核决定必须为 APPROVE 或 REJECT");
+        if ("REJECT".equals(decision) && blank(request.reason())) return SaResult.error("驳回时必须填写原因");
+        question.setReviewStatus("APPROVE".equals(decision) ? "APPROVED" : "REJECTED");
+        question.setReviewReason("APPROVE".equals(decision) ? null : request.reason().trim());
+        questionMapper.updateById(question);
+        audit("QUESTION_REVIEW_" + decision, "QUESTION", questionId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult announcements(Long pageNum, Long pageSize) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        IPage<Announcement> page = announcementMapper.selectPage(new Page<>(pageNum, pageSize),
+                new QueryWrapper<Announcement>().orderByDesc("pinned", "created_at", "id"));
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
+                page.getRecords().stream().map(this::toAnnouncement).toList()));
     }
 
     @Override
     public SaResult createAnnouncement(AnnouncementInput request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        String error = validateAnnouncement(request);
+        if (error != null) return SaResult.error(error);
+        Announcement item = new Announcement();
+        fillAnnouncement(item, request);
+        item.setId(UUID.randomUUID().toString());
+        item.setCreatedAt(LocalDateTime.now());
+        announcementMapper.insert(item);
+        audit("ANNOUNCEMENT_CREATE", "ANNOUNCEMENT", item.getId());
+        return SaResult.data(new Id(item.getId()));
     }
 
     @Override
     public SaResult updateAnnouncement(String announcementId, AnnouncementInput request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        String error = validateAnnouncement(request);
+        if (error != null) return SaResult.error(error);
+        Announcement item = announcementMapper.selectById(announcementId);
+        if (item == null) return SaResult.error("公告不存在");
+        fillAnnouncement(item, request);
+        announcementMapper.updateById(item);
+        audit("ANNOUNCEMENT_UPDATE", "ANNOUNCEMENT", announcementId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult deleteAnnouncement(String announcementId) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (announcementMapper.deleteById(announcementId) != 1) return SaResult.error("公告不存在");
+        audit("ANNOUNCEMENT_DELETE", "ANNOUNCEMENT", announcementId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult feedback(Long pageNum, Long pageSize, String status, String category) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        QueryWrapper<Feedback> query = new QueryWrapper<Feedback>().orderByDesc("created_at", "id");
+        String normalized = normalizeStatus(status, List.of("PENDING", "IN_PROGRESS", "REPLIED", "CLOSED"));
+        if (!blank(status) && normalized == null) return SaResult.error("反馈状态无效");
+        if (normalized != null) query.eq("status", normalized);
+        if (!blank(category)) query.eq("category", category.trim());
+        IPage<Feedback> page = feedbackMapper.selectPage(new Page<>(pageNum, pageSize), query);
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
+                page.getRecords().stream().map(this::toFeedback).toList()));
     }
 
     @Override
     public SaResult updateFeedback(String feedbackId, FeedbackUpdate request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        Feedback item = feedbackMapper.selectById(feedbackId);
+        if (item == null) return SaResult.error("反馈不存在");
+        String status = request == null ? null : normalizeStatus(request.status(),
+                List.of("PENDING", "IN_PROGRESS", "REPLIED", "CLOSED"));
+        if (status == null) return SaResult.error("反馈状态无效");
+        if ("REPLIED".equals(status) && blank(request.reply())) return SaResult.error("已回复状态必须填写回复内容");
+        if (request.reply() != null && request.reply().length() > 10000) return SaResult.error("回复内容过长");
+        item.setStatus(status);
+        item.setReply(blankToNull(request.reply()));
+        feedbackMapper.updateById(item);
+        audit("FEEDBACK_UPDATE", "FEEDBACK", feedbackId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult activities(Long pageNum, Long pageSize, String courseId, String type, String status) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        String normalizedType = blank(type) ? null : type.trim().toUpperCase();
+        if (normalizedType != null && !List.of("DISCUSSION", "VOTE", "QUIZ").contains(normalizedType)) {
+            return SaResult.error("活动类型无效");
+        }
+        List<Activity> all = new ArrayList<>();
+        if (normalizedType == null || "DISCUSSION".equals(normalizedType)) {
+            QueryWrapper<Discussion> query = new QueryWrapper<>();
+            if (!blank(courseId)) query.eq("course_id", courseId.trim());
+            if (!blank(status)) query.eq("status", status.trim().toUpperCase());
+            discussionMapper.selectList(query).forEach(item -> all.add(new Activity(
+                    item.getId(), item.getCourseId(), "DISCUSSION", item.getTitle(), item.getStatus())));
+        }
+        if (normalizedType == null || "VOTE".equals(normalizedType)) {
+            QueryWrapper<Vote> query = new QueryWrapper<>();
+            if (!blank(courseId)) query.eq("course_id", courseId.trim());
+            if (!blank(status)) query.eq("status", status.trim().toUpperCase());
+            voteMapper.selectList(query).forEach(item -> all.add(new Activity(
+                    item.getId(), item.getCourseId(), "VOTE", item.getTitle(), item.getStatus())));
+        }
+        if (normalizedType == null || "QUIZ".equals(normalizedType)) {
+            QueryWrapper<Quiz> query = new QueryWrapper<>();
+            if (!blank(courseId)) query.eq("course_id", courseId.trim());
+            if (!blank(status)) query.eq("status", status.trim().toUpperCase());
+            quizMapper.selectList(query).forEach(item -> all.add(new Activity(
+                    item.getId(), item.getCourseId(), "QUIZ", item.getTitle(), item.getStatus())));
+        }
+        all.sort(Comparator.comparing(Activity::id));
+        long from = Math.min((pageNum - 1) * pageSize, all.size());
+        long to = Math.min(from + pageSize, all.size());
+        return SaResult.data(toPage(pageNum, pageSize, all.size(),
+                all.subList(Math.toIntExact(from), Math.toIntExact(to))));
     }
 
     @Override
     public SaResult closeActivity(String type, String activityId, Reason request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        String normalized = type == null ? "" : type.trim().toUpperCase();
+        boolean updated;
+        if ("DISCUSSION".equals(normalized)) {
+            Discussion item = discussionMapper.selectById(activityId);
+            if (item == null) return SaResult.error("研讨不存在");
+            if (!"PUBLISHED".equals(item.getStatus())) return SaResult.error("研讨当前不能关闭");
+            item.setStatus("CLOSED");
+            updated = discussionMapper.updateById(item) == 1;
+        } else if ("VOTE".equals(normalized)) {
+            Vote item = voteMapper.selectById(activityId);
+            if (item == null) return SaResult.error("投票不存在");
+            if (!"OPEN".equals(item.getStatus())) return SaResult.error("投票当前不能关闭");
+            item.setStatus("CLOSED");
+            updated = voteMapper.updateById(item) == 1;
+        } else if ("QUIZ".equals(normalized)) {
+            Quiz item = quizMapper.selectById(activityId);
+            if (item == null) return SaResult.error("测验不存在");
+            if (!List.of("PUBLISHED", "IN_PROGRESS").contains(item.getStatus())) {
+                return SaResult.error("测验当前不能结束");
+            }
+            if (quizAttemptMapper.selectCount(new QueryWrapper<QuizAttempt>()
+                    .eq("quiz_id", activityId).eq("status", "IN_PROGRESS")) > 0) {
+                return SaResult.error("测验仍有未提交作答，请通过测验结束功能提交并自动判分");
+            }
+            item.setStatus("ENDED");
+            updated = quizMapper.updateById(item) == 1;
+        } else {
+            return SaResult.error("活动类型无效");
+        }
+        if (!updated) return SaResult.error("关闭活动失败");
+        audit("ACTIVITY_CLOSE_" + normalized, normalized, activityId);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult reports(Long pageNum, Long pageSize, String status) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        QueryWrapper<ContentReport> query = new QueryWrapper<ContentReport>().orderByDesc("created_at", "id");
+        String normalized = normalizeStatus(status, List.of("PENDING", "RESOLVED", "DISMISSED"));
+        if (!blank(status) && normalized == null) return SaResult.error("举报状态无效");
+        if (normalized != null) query.eq("status", normalized);
+        IPage<ContentReport> page = reportMapper.selectPage(new Page<>(pageNum, pageSize), query);
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
+                page.getRecords().stream().map(this::toReport).toList()));
     }
 
     @Override
     public SaResult report(String reportId) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        ContentReport item = reportMapper.selectById(reportId);
+        return item == null ? SaResult.error("举报不存在") : SaResult.data(toReport(item));
     }
 
     @Override
+    @Transactional
     public SaResult resolveReport(String reportId, Resolution request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        ContentReport report = reportMapper.selectById(reportId);
+        if (report == null) return SaResult.error("举报不存在");
+        if (!"PENDING".equals(report.getStatus())) return SaResult.error("举报已处理");
+        if (request == null || request.action() == null) return SaResult.error("处理方式无效");
+        String action = request.action().trim().toUpperCase();
+        if (!List.of("DISMISS", "REMOVE_CONTENT").contains(action)) return SaResult.error("处理方式无效");
+        if ("REMOVE_CONTENT".equals(action)) {
+            String error = removeReportedContent(report);
+            if (error != null) return SaResult.error(error);
+        }
+        report.setStatus("DISMISS".equals(action) ? "DISMISSED" : "RESOLVED");
+        report.setResolutionAction(action);
+        report.setResolutionReason(blankToNull(request.reason()));
+        report.setResolverId(StpUtil.getLoginIdAsString());
+        report.setResolvedAt(LocalDateTime.now());
+        reportMapper.updateById(report);
+        audit("CONTENT_REPORT_" + action, report.getTargetType(), report.getTargetId());
+        return SaResult.ok();
     }
 
     @Override
     public SaResult storagePolicy() {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        StoragePolicy policy = readSetting(SETTINGS_STORAGE_POLICY, StoragePolicy.class);
+        return SaResult.data(policy == null ? new StoragePolicy(104857600L, List.of(), null) : policy);
     }
 
     @Override
     public SaResult updateStoragePolicy(StoragePolicy request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (request == null || request.maxFileBytes() == null || request.maxFileBytes() < 1
+                || request.maxFileBytes() > 1024L * 1024 * 1024
+                || request.allowedExtensions() == null || request.allowedExtensions().stream()
+                .anyMatch(ext -> ext == null || !ext.matches("[A-Za-z0-9]{1,10}"))) {
+            return SaResult.error("存储策略参数无效");
+        }
+        if (request.retentionDays() != null) {
+            return SaResult.error("当前未配置资料清理执行器，不能设置保留期限");
+        }
+        writeSetting(SETTINGS_STORAGE_POLICY, request);
+        audit("STORAGE_POLICY_UPDATE", "SYSTEM_SETTING", SETTINGS_STORAGE_POLICY);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult backupPolicy() {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        BackupPolicy policy = readSetting(SETTINGS_BACKUP_POLICY, BackupPolicy.class);
+        return SaResult.data(policy == null ? new BackupPolicy(false, null, 0) : policy);
     }
 
     @Override
     public SaResult updateBackupPolicy(BackupPolicy request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (request == null || request.enabled() == null || request.retentionCount() == null
+                || request.retentionCount() < 0 || request.retentionCount() > 100
+                || request.cron() != null && request.cron().length() > 100) {
+            return SaResult.error("备份策略参数无效");
+        }
+        if (Boolean.TRUE.equals(request.enabled())) {
+            return SaResult.error("当前未配置备份执行器，不能启用自动备份");
+        }
+        writeSetting(SETTINGS_BACKUP_POLICY, request);
+        audit("BACKUP_POLICY_UPDATE", "SYSTEM_SETTING", SETTINGS_BACKUP_POLICY);
+        return SaResult.ok();
     }
 
     @Override
     public SaResult backups(Long pageNum, Long pageSize) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        IPage<Backup> page = backupMapper.selectPage(new Page<>(pageNum, pageSize),
+                new QueryWrapper<Backup>().orderByDesc("created_at", "id"));
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(),
+                page.getRecords().stream().map(item -> new com.tshh.classCore.administration.entity.dto.AdministrationDtos.Backup(
+                        item.getId(), item.getStatus(),
+                        item.getCreatedAt(), item.getCompletedAt())).toList()));
     }
 
     @Override
     public SaResult createBackup() {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        return SaResult.error("备份未执行：当前未配置数据库/文件备份执行器和持久化存储");
     }
 
     @Override
     public SaResult restore(String backupId, RestoreRequest request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (request == null || !("RESTORE " + backupId).equals(request.confirmation())) {
+            return SaResult.error("恢复操作需要填写精确确认文本：RESTORE " + backupId);
+        }
+        return SaResult.error("恢复未执行：当前未配置受控的数据库/文件恢复执行器");
     }
 
     @Override
     public SaResult operation(String operationId) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        SystemOperation item = operationMapper.selectById(operationId);
+        if (item == null) return SaResult.error("系统操作不存在");
+        return SaResult.data(new Operation(item.getId(), item.getType(), item.getStatus(),
+                item.getMessage(), item.getCreatedAt(), item.getCompletedAt()));
     }
 
     @Override
     public SaResult auditLogs(Long pageNum, Long pageSize, String userId, String type, String from, String to) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (!validPage(pageNum, pageSize)) return SaResult.error("分页参数无效");
+        LocalDateTime fromTime;
+        LocalDateTime toTime;
+        try {
+            fromTime = blank(from) ? null : LocalDateTime.parse(from);
+            toTime = blank(to) ? null : LocalDateTime.parse(to);
+        } catch (RuntimeException exception) {
+            return SaResult.error("时间必须使用 ISO 本地日期时间格式");
+        }
+        if (fromTime != null && toTime != null && toTime.isBefore(fromTime)) {
+            return SaResult.error("结束时间不能早于开始时间");
+        }
+        QueryWrapper<AuditLog> query = new QueryWrapper<AuditLog>().orderByDesc("created_at", "id");
+        if (!blank(userId)) query.eq("user_id", userId.trim());
+        if (!blank(type)) query.like("type", type.trim());
+        if (fromTime != null) query.ge("created_at", fromTime);
+        if (toTime != null) query.le("created_at", toTime);
+        IPage<AuditLog> page = auditMapper.selectPage(new Page<>(pageNum, pageSize), query);
+        List<AuditLog> data = page.getRecords();
+        return SaResult.data(toPage(pageNum, pageSize, page.getTotal(), data.stream()
+                .map(item -> new com.tshh.classCore.administration.entity.dto.AdministrationDtos.AuditLog(
+                        item.getId(), item.getUserId(), item.getType(),
+                        item.getTargetType(), item.getTargetId(), item.getResult(), item.getCreatedAt())).toList()));
     }
 
     @Override
     public SaResult settings() {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        Settings settings = readSetting(SETTINGS_GENERAL, Settings.class);
+        return SaResult.data(settings == null ? new Settings(null, null) : settings);
     }
 
     @Override
     public SaResult updateSettings(Settings request) {
-        throw new FeatureNotImplementedException();
+        if (!isAdmin()) return forbidden();
+        if (request == null || request.defaultActivityMinutes() == null
+                || request.defaultActivityMinutes() < 1 || request.defaultActivityMinutes() > 10080
+                || request.reminderMinutesBefore() == null || request.reminderMinutesBefore() < 0
+                || request.reminderMinutesBefore() > 10080) {
+            return SaResult.error("系统设置参数无效");
+        }
+        writeSetting(SETTINGS_GENERAL, request);
+        audit("SYSTEM_SETTINGS_UPDATE", "SYSTEM_SETTING", SETTINGS_GENERAL);
+        return SaResult.ok();
+    }
+
+    private String removeReportedContent(ContentReport report) {
+        if ("DISCUSSION_POST".equalsIgnoreCase(report.getTargetType())
+                || "POST".equalsIgnoreCase(report.getTargetType())) {
+            DiscussionPost post = postMapper.selectById(report.getTargetId());
+            if (post == null) return null;
+            List<String> ids = new ArrayList<>();
+            collectPostTree(post.getId(), ids);
+            likeMapper.delete(new QueryWrapper<DiscussionPostLike>().in("post_id", ids));
+            for (String id : ids) postMapper.deleteById(id);
+            return null;
+        }
+        if ("QUESTION".equalsIgnoreCase(report.getTargetType())) {
+            Question question = questionMapper.selectById(report.getTargetId());
+            if (question == null) return null;
+            if (paperQuestionMapper.selectCount(new QueryWrapper<PaperQuestion>()
+                    .eq("question_id", question.getId())) > 0
+                    || quizQuestionMapper.selectCount(new QueryWrapper<QuizQuestion>()
+                    .eq("question_id", question.getId())) > 0) {
+                return "题目已被试卷或测验引用，不能移除";
+            }
+            questionOptionMapper.delete(new QueryWrapper<QuestionOption>().eq("question_id", question.getId()));
+            questionKnowledgePointMapper.delete(new QueryWrapper<QuestionKnowledgePoint>()
+                    .eq("question_id", question.getId()));
+            questionMapper.deleteById(question.getId());
+            return null;
+        }
+        return "当前不支持移除该类型的举报内容";
+    }
+
+    private void collectPostTree(String parentId, List<String> ids) {
+        List<DiscussionPost> children = postMapper.selectList(new QueryWrapper<DiscussionPost>()
+                .eq("parent_id", parentId).select("id"));
+        for (DiscussionPost child : children) collectPostTree(child.getId(), ids);
+        ids.add(parentId);
+    }
+
+    private void audit(String type, String targetType, String targetId) {
+        AuditLog log = new AuditLog();
+        log.setId(UUID.randomUUID().toString());
+        log.setUserId(StpUtil.getLoginIdAsString());
+        log.setType(type);
+        log.setTargetType(targetType);
+        log.setTargetId(targetId);
+        log.setResult("SUCCESS");
+        log.setCreatedAt(LocalDateTime.now());
+        auditMapper.insert(log);
+    }
+
+    private Map<String, List<String>> rolesByUser(List<String> userIds) {
+        if (userIds.isEmpty()) return Map.of();
+        Map<String, String> roleCodes = new HashMap<>();
+        roleMapper.selectList(null).forEach(role -> roleCodes.put(role.getId(), role.getCode()));
+        Map<String, List<String>> roles = new HashMap<>();
+        userRoleMapper.selectList(new QueryWrapper<SysUserRole>().in("user_id", userIds)).forEach(link -> {
+            String code = roleCodes.get(link.getRoleId());
+            if (code != null) roles.computeIfAbsent(link.getUserId(), unused -> new ArrayList<>()).add(code);
+        });
+        return roles;
+    }
+
+    private List<SysRole> resolveRoles(List<String> codes) {
+        if (codes == null || codes.isEmpty()) return List.of();
+        List<String> unique = codes.stream().filter(code -> code != null && !code.isBlank())
+                .map(String::trim).distinct().toList();
+        if (unique.size() != codes.size()) return null;
+        List<SysRole> roles = roleMapper.selectList(new QueryWrapper<SysRole>().in("code", unique));
+        return roles.size() == unique.size() ? roles : null;
+    }
+
+    private User toUser(SysUser user, List<String> roles) {
+        return new User(user.getId(), user.getAccount(), user.getName(), roles, user.getStatus(),
+                user.getDepartment(), user.getTitle(), user.getClassName(), user.getContact());
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem toCatalog(CatalogItem item) {
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem(
+                item.getId(), item.getName(), item.getStatus(), item.getSortOrder());
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.Course toCourse(Course course) {
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.Course(
+                course.getId(), course.getName(), course.getSemester(), course.getDepartmentId(),
+                course.getCategoryId(), course.getAssessmentMethod(), course.getTeacherId(),
+                course.getStatus(), course.getCreatedAt());
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.Question toQuestion(Question question) {
+        List<Option> options = questionOptionMapper.selectList(new QueryWrapper<QuestionOption>()
+                .eq("question_id", question.getId()).orderByAsc("sort_order")).stream()
+                .map(option -> new Option(option.getId(), option.getContent())).toList();
+        List<String> pointIds = questionKnowledgePointMapper.selectList(new QueryWrapper<QuestionKnowledgePoint>()
+                .eq("question_id", question.getId())).stream().map(QuestionKnowledgePoint::getKnowledgePointId).toList();
+        List<String> answer;
+        try {
+            answer = objectMapper.readValue(question.getAnswer(), new TypeReference<>() {});
+        } catch (Exception exception) {
+            throw new IllegalStateException("Invalid stored question answer JSON", exception);
+        }
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.Question(
+                question.getId(), question.getOwnerId(), question.getScope(), question.getType(),
+                question.getStem(), options, answer, question.getAnalysis(), pointIds, question.getReviewStatus());
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.Announcement toAnnouncement(
+            Announcement item) {
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.Announcement(
+                item.getId(), item.getTitle(), item.getContent(), item.getType(), item.getPinned(),
+                item.getStartsAt(), item.getEndsAt());
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.Feedback toFeedback(Feedback item) {
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.Feedback(
+                item.getId(), item.getSubmitterId(), item.getCategory(), item.getContent(),
+                item.getStatus(), item.getReply(), item.getCreatedAt());
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.ContentReport toReport(
+            ContentReport item) {
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.ContentReport(
+                item.getId(), item.getTargetType(), item.getTargetId(), item.getReason(),
+                item.getStatus(), item.getCreatedAt(), item.getContext());
+    }
+
+    private void fillAnnouncement(com.tshh.classCore.notification.entity.Announcement item,
+                                  AnnouncementInput request) {
+        item.setTitle(request.title().trim());
+        item.setContent(request.content().trim());
+        item.setType(request.type().trim());
+        item.setPinned(Boolean.TRUE.equals(request.pinned()));
+        item.setStartsAt(request.startsAt());
+        item.setEndsAt(request.endsAt());
+    }
+
+    private String validateAnnouncement(AnnouncementInput request) {
+        if (request == null || blank(request.title()) || request.title().trim().length() > 200
+                || blank(request.content()) || blank(request.type()) || request.type().trim().length() > 32) {
+            return "公告标题、正文或类型无效";
+        }
+        if (request.startsAt() != null && request.endsAt() != null
+                && !request.endsAt().isAfter(request.startsAt())) return "公告结束时间必须晚于开始时间";
+        return null;
+    }
+
+    private String validateNewUser(UserCreate request) {
+        if (request == null || blank(request.account()) || request.account().trim().length() > 100
+                || blank(request.name()) || request.name().trim().length() > 100
+                || request.initialPassword() == null || request.initialPassword().length() < 8
+                || request.initialPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            return "账号、姓名或初始密码无效";
+        }
+        return null;
+    }
+
+    private String validateQuestionReviewDecision(Review request) {
+        return reviewDecision(request);
+    }
+
+    private String reviewDecision(Review request) {
+        if (request == null || request.decision() == null) return null;
+        String decision = request.decision().trim().toUpperCase();
+        if (List.of("APPROVE", "APPROVED").contains(decision)) return "APPROVE";
+        if (List.of("REJECT", "REJECTED").contains(decision)) return "REJECT";
+        return null;
+    }
+
+    private boolean validCatalog(CatalogInput request) {
+        return request != null && !blank(request.name()) && request.name().trim().length() <= 100
+                && (request.status() == null || List.of(0, 1).contains(request.status()))
+                && (request.sort() == null || request.sort() >= 0);
+    }
+
+    private String normalizeKind(String kind) {
+        if (kind == null || !kind.matches("[A-Za-z0-9_]{1,32}")) return null;
+        return kind.toUpperCase();
+    }
+
+    private String normalizeStatus(String status, List<String> allowed) {
+        if (blank(status)) return null;
+        String normalized = status.trim().toUpperCase();
+        return allowed.contains(normalized) ? normalized : null;
+    }
+
+    private <T> T readSetting(String key, Class<T> type) {
+        SystemSetting item = settingMapper.selectById(key);
+        if (item == null) return null;
+        try {
+            return objectMapper.readValue(item.getSettingValue(), type);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Invalid system setting JSON for " + key, exception);
+        }
+    }
+
+    private void writeSetting(String key, Object value) {
+        SystemSetting item = new SystemSetting();
+        item.setSettingKey(key);
+        try {
+            item.setSettingValue(objectMapper.writeValueAsString(value));
+        } catch (Exception exception) {
+            throw new IllegalStateException("Unable to serialize system setting " + key, exception);
+        }
+        item.setUpdatedAt(LocalDateTime.now());
+        if (settingMapper.selectById(key) == null) settingMapper.insert(item);
+        else settingMapper.updateById(item);
+    }
+
+    private <T> PageEntity<T> toPage(Long pageNum, Long pageSize, long total, List<T> data) {
+        PageEntity<T> page = new PageEntity<>();
+        page.setPageNum(pageNum);
+        page.setPageSize(pageSize);
+        page.setTotal(total);
+        page.setData(data);
+        return page;
+    }
+
+    private boolean validPage(Long pageNum, Long pageSize) {
+        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 5
+                && pageSize <= 100 && pageNum <= Long.MAX_VALUE / pageSize;
+    }
+
+    private boolean tooLong(String value, int max) {
+        return value != null && value.length() > max;
+    }
+
+    private boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private String blankToNull(String value) {
+        return blank(value) ? null : value.trim();
+    }
+
+    private boolean isAdmin() {
+        return StpUtil.hasRole("admin");
+    }
+
+    private SaResult forbidden() {
+        return SaResult.error("无权执行此操作");
     }
 }
