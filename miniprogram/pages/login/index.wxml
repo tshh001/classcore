@@ -1,0 +1,60 @@
+<view class="login-page">
+  <view class="brand-row">
+    <view class="brand-mark"><view></view><view></view><view></view></view>
+    <text class="brand-name">知序</text>
+    <text class="brand-caption">LEARN WITH INTENTION</text>
+  </view>
+
+  <view class="intro">
+    <text class="intro-kicker">A QUIETER WAY TO LEARN</text>
+    <text class="intro-title">让每一次学习，<text class="accent">都有迹可循。</text></text>
+    <text class="intro-copy">把课程、练习与成长，收进一个清晰的空间。</text>
+  </view>
+
+  <view class="login-card surface">
+    <view class="mode-switch">
+      <text class="mode {{mode === 'wechat' ? 'active' : ''}}" data-mode="wechat" bindtap="setMode">微信登录</text>
+      <text class="mode {{mode === 'account' ? 'active' : ''}}" data-mode="account" bindtap="setMode">账号登录</text>
+      <text class="mode {{mode === 'register' ? 'active' : ''}}" data-mode="register" bindtap="setMode">创建账号</text>
+    </view>
+
+    <block wx:if="{{mode === 'wechat'}}">
+      <text class="form-heading">微信继续</text>
+      <text class="form-subtitle">使用已绑定的微信账号进入学习空间</text>
+      <view class="captcha-row">
+        <input class="captcha-input" placeholder="输入图形验证码" maxlength="8" value="{{captchaCode}}" data-field="captchaCode" bindinput="onInput" />
+        <image class="captcha-image" src="{{captchaImg}}" mode="aspectFill" bindtap="refreshCaptcha" />
+      </view>
+      <button class="primary-button wechat-button" loading="{{busy}}" disabled="{{busy}}" bindtap="loginWithWechat">
+        <text class="wechat-dot">W</text>
+        <text>使用微信登录</text>
+      </button>
+      <text class="helper-copy">新微信账号请先用账号登录，再绑定微信</text>
+    </block>
+
+    <block wx:else>
+      <text class="form-heading">{{mode === 'register' ? '创建你的账号' : '欢迎回来'}}</text>
+      <text class="form-subtitle">用一个账号，连接你的全部课程</text>
+      <view class="field">
+        <text class="field-label">账号</text>
+        <input placeholder="请输入账号" maxlength="100" value="{{account}}" data-field="account" bindinput="onInput" />
+      </view>
+      <view class="field">
+        <text class="field-label">密码</text>
+        <input password placeholder="请输入密码" maxlength="100" value="{{password}}" data-field="password" bindinput="onInput" />
+      </view>
+      <view class="captcha-row">
+        <input class="captcha-input" placeholder="输入图形验证码" maxlength="8" value="{{captchaCode}}" data-field="captchaCode" bindinput="onInput" />
+        <image class="captcha-image" src="{{captchaImg}}" mode="aspectFill" bindtap="refreshCaptcha" />
+      </view>
+      <button wx:if="{{mode === 'account'}}" class="primary-button" loading="{{busy}}" disabled="{{busy}}" bindtap="submitAccount">登录</button>
+      <button wx:else class="primary-button" loading="{{busy}}" disabled="{{busy}}" bindtap="register">创建账号</button>
+      <text class="helper-copy" bindtap="refreshCaptcha">验证码看不清？轻触图片刷新</text>
+    </block>
+  </view>
+
+  <view class="login-footer">
+    <text>CLASSCORE · 学习，由此开始</text>
+    <text>仅支持微信小程序</text>
+  </view>
+</view>

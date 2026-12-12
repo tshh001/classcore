@@ -1,0 +1,38 @@
+<view class="page-shell courses-page">
+  <view class="eyebrow">YOUR CURRICULUM</view>
+  <view class="section-title">课程，正在展开。</view>
+  <view class="intro-copy">在这里，找到下一段值得投入的时间。</view>
+
+  <view class="search-bar surface">
+    <text class="search-mark">⌕</text>
+    <input placeholder="搜索课程名称" value="{{keyword}}" bindinput="onKeywordInput" confirm-type="search" bindconfirm="search" />
+    <text class="search-action" bindtap="search">搜索</text>
+  </view>
+
+  <view class="course-meta">
+    <text>我的课程</text>
+    <text>{{total}} 门</text>
+  </view>
+
+  <view wx:if="{{courses.length}}" class="course-list">
+    <view wx:for="{{courses}}" wx:key="id" class="course-card surface" data-id="{{item.id}}" bindtap="openCourse">
+      <view class="course-accent"></view>
+      <view class="course-topline">
+        <text class="course-semester">{{item.semester || '课程空间'}}</text>
+        <text class="course-status">{{item.statusLabel}}</text>
+      </view>
+      <text class="course-name">{{item.name}}</text>
+      <view class="course-bottom">
+        <text>{{item.assessmentMethod || '持续学习'}}</text>
+        <text class="course-arrow">↗</text>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="empty-courses surface">
+    <view class="empty-symbol">∅</view>
+    <text class="empty-title">还没有可显示的课程</text>
+    <text class="muted">课程发布后，会出现在这个空间里。</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="loading-note">正在整理课程…</view>
+</view>

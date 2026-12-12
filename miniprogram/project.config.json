@@ -1,0 +1,17 @@
+{
+  "description": "知序 - 微信学习空间",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "./",
+  "appid": "touristappid",
+  "projectname": "zhixu-learning",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "compileWorklet": false,
+    "useCompilerPlugins": false
+  },
+  "condition": {}
+}

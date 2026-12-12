@@ -22,9 +22,7 @@ import com.tshh.classCore.material.mapper.MaterialDownloadMapper;
 import com.tshh.classCore.material.mapper.MaterialMapper;
 import com.tshh.classCore.material.mapper.MaterialSystemSettingMapper;
 import com.tshh.classCore.material.service.MaterialService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -40,8 +38,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -64,13 +60,12 @@ public class MaterialServiceImpl implements MaterialService {
     private final MaterialSystemSettingMapper settingMapper;
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
-    private final Path storageRoot;
+    private final LocalMaterialStorageService storage;
 
     public MaterialServiceImpl(MaterialMapper materialMapper, MaterialDownloadMapper downloadMapper,
                                CourseMapper courseMapper, CourseMemberMapper memberMapper,
                                MaterialSystemSettingMapper settingMapper, ObjectMapper objectMapper,
-                               JdbcTemplate jdbcTemplate,
-                               @Value("${classcore.material.storage-dir:./data/materials}") String storageDirectory) {
+                               JdbcTemplate jdbcTemplate, LocalMaterialStorageService storage) {
         this.materialMapper = materialMapper;
         this.downloadMapper = downloadMapper;
         this.courseMapper = courseMapper;
@@ -78,7 +73,7 @@ public class MaterialServiceImpl implements MaterialService {
         this.settingMapper = settingMapper;
         this.objectMapper = objectMapper;
         this.jdbcTemplate = jdbcTemplate;
-        this.storageRoot = Path.of(storageDirectory).toAbsolutePath().normalize();
+        this.storage = storage;
     }
 
     @Override
@@ -131,14 +126,7 @@ public class MaterialServiceImpl implements MaterialService {
         if (!List.of(ALL_MEMBERS, TEACHER_ONLY).contains(normalizedVisibility) || downloadable == null) {
             return MaterialResponseCodes.error("资料可见范围或下载设置无效");
         }
-        String key = UUID.randomUUID().toString();
-        Path target = resolveStoragePath(key);
-        try {
-            Files.createDirectories(storageRoot);
-            file.transferTo(target);
-        } catch (IOException exception) {
-            throw new IllegalStateException("无法保存课程资料文件", exception);
-        }
+        String key = storage.store(file);
         Material material = new Material();
         material.setId(UUID.randomUUID().toString());
         material.setCourseId(courseId);
@@ -154,7 +142,7 @@ public class MaterialServiceImpl implements MaterialService {
                 throw new IllegalStateException("Failed to create material record");
             }
         } catch (RuntimeException exception) {
-            deleteStoredFile(target);
+            storage.delete(key);
             throw exception;
         }
         return SaResult.data(toDto(material));
@@ -196,14 +184,7 @@ public class MaterialServiceImpl implements MaterialService {
         if (error != null) {
             return MaterialResponseCodes.error(error);
         }
-        String newKey = UUID.randomUUID().toString();
-        Path newPath = resolveStoragePath(newKey);
-        try {
-            Files.createDirectories(storageRoot);
-            file.transferTo(newPath);
-        } catch (IOException exception) {
-            throw new IllegalStateException("无法保存替换后的资料文件", exception);
-        }
+        String newKey = storage.store(file);
         String oldKey = material.getStorageKey();
         material.setStorageKey(newKey);
         material.setSize(file.getSize());
@@ -213,10 +194,10 @@ public class MaterialServiceImpl implements MaterialService {
                 throw new IllegalStateException("Failed to update material record");
             }
         } catch (RuntimeException exception) {
-            deleteStoredFile(newPath);
+            storage.delete(newKey);
             throw exception;
         }
-        deleteStoredFile(resolveStoragePath(oldKey));
+        storage.delete(oldKey);
         return SaResult.data(toDto(material));
     }
 
@@ -232,7 +213,7 @@ public class MaterialServiceImpl implements MaterialService {
         if (materialMapper.deleteById(materialId) != 1) {
             return MaterialResponseCodes.error("删除资料失败");
         }
-        deleteStoredFile(resolveStoragePath(material.getStorageKey()));
+        storage.delete(material.getStorageKey());
         return SaResult.ok();
     }
 
@@ -250,8 +231,8 @@ public class MaterialServiceImpl implements MaterialService {
         if (!Boolean.TRUE.equals(material.getDownloadable())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        Path path = resolveStoragePath(material.getStorageKey());
-        if (!Files.isRegularFile(path)) {
+        Resource resource = storage.resource(material.getStorageKey());
+        if (resource == null) {
             return ResponseEntity.notFound().build();
         }
         MaterialDownload download = new MaterialDownload();
@@ -262,7 +243,6 @@ public class MaterialServiceImpl implements MaterialService {
         if (downloadMapper.insert(download) != 1) {
             throw new IllegalStateException("Failed to record material download");
         }
-        Resource resource = new FileSystemResource(path);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .contentLength(material.getSize())
@@ -382,49 +362,30 @@ public class MaterialServiceImpl implements MaterialService {
         if (expired.isEmpty()) {
             return;
         }
-        List<Path> paths = new ArrayList<>();
+        List<String> storageKeys = new ArrayList<>();
         for (Material material : expired) {
             downloadMapper.delete(new QueryWrapper<MaterialDownload>().eq("material_id", material.getId()));
             if (materialMapper.deleteById(material.getId()) == 1) {
-                paths.add(resolveStoragePath(material.getStorageKey()));
+                storageKeys.add(material.getStorageKey());
             }
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 int removed = 0;
-                for (Path path : paths) {
+                for (String storageKey : storageKeys) {
                     try {
-                        if (Files.deleteIfExists(path)) {
+                        if (storage.deleteIfExists(storageKey)) {
                             removed++;
                         }
                     } catch (IOException exception) {
-                        log.error("Failed to remove expired material file: path={}", path, exception);
+                        log.error("Failed to remove expired material file: storageKey={}", storageKey, exception);
                     }
                 }
                 log.info("Expired material cleanup completed: records={}, filesRemoved={}",
-                        paths.size(), removed);
+                        storageKeys.size(), removed);
             }
         });
-    }
-
-    private Path resolveStoragePath(String key) {
-        if (key == null || !key.matches("[0-9a-fA-F-]{36}")) {
-            throw new IllegalStateException("Invalid material storage key");
-        }
-        Path path = storageRoot.resolve(key).normalize();
-        if (!path.startsWith(storageRoot)) {
-            throw new IllegalStateException("Material storage key escapes storage root");
-        }
-        return path;
-    }
-
-    private void deleteStoredFile(Path path) {
-        try {
-            Files.deleteIfExists(path);
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to remove stored material file", exception);
-        }
     }
 
     private boolean canAccess(Course course) {

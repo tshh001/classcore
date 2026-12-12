@@ -1,0 +1,45 @@
+.courses-page { padding-top: 48rpx; }
+.intro-copy { margin-top: -12rpx; color: #858981; font-size: 22rpx; }
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  height: 88rpx;
+  margin: 32rpx 0 38rpx;
+  padding: 0 20rpx;
+}
+
+.search-mark { margin-right: 14rpx; color: #bd5c3d; font-size: 38rpx; line-height: 1; }
+.search-bar input { flex: 1; min-width: 0; color: #293d34; font-size: 23rpx; }
+.search-action { padding-left: 18rpx; color: #bd5c3d; font-size: 21rpx; }
+.course-meta { display: flex; justify-content: space-between; margin-bottom: 16rpx; color: #878b83; font-size: 20rpx; }
+.course-list { display: flex; flex-direction: column; gap: 15rpx; }
+
+.course-card {
+  position: relative;
+  overflow: hidden;
+  padding: 24rpx 26rpx 22rpx;
+}
+
+.course-accent { position: absolute; top: 0; bottom: 0; left: 0; width: 7rpx; background: #78907d; }
+.course-card:nth-child(3n + 2) .course-accent { background: #bd775c; }
+.course-card:nth-child(3n + 3) .course-accent { background: #c4a765; }
+.course-topline, .course-bottom { display: flex; align-items: center; justify-content: space-between; }
+.course-semester { color: #858981; font-size: 19rpx; }
+.course-status { padding: 6rpx 12rpx; border-radius: 20rpx; background: #edf0e9; color: #58715e; font-size: 17rpx; }
+.course-name { display: block; margin: 19rpx 0 22rpx; color: #303b33; font-family: Georgia, "Times New Roman", serif; font-size: 31rpx; }
+.course-bottom { color: #95978f; font-size: 19rpx; }
+.course-arrow { color: #bd5c3d; font-size: 27rpx; }
+
+.empty-courses {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 58rpx 24rpx;
+  text-align: center;
+}
+
+.empty-symbol { color: #bd5c3d; font-family: Georgia, "Times New Roman", serif; font-size: 60rpx; }
+.empty-title { margin: 14rpx 0 10rpx; color: #424a43; font-size: 24rpx; }
+.empty-courses .muted { font-size: 20rpx; }
+.loading-note { padding: 28rpx; color: #92958d; font-size: 20rpx; text-align: center; }

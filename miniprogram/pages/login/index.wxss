@@ -1,0 +1,200 @@
+.login-page {
+  min-height: 100vh;
+  padding: 38rpx 34rpx 50rpx;
+  background:
+    radial-gradient(ellipse at 92% 3%, rgba(201, 111, 76, 0.15), transparent 34%),
+    #f5f2eb;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  height: 66rpx;
+}
+
+.brand-mark {
+  display: flex;
+  align-items: flex-end;
+  gap: 5rpx;
+  width: 40rpx;
+  height: 36rpx;
+  margin-right: 12rpx;
+}
+
+.brand-mark view {
+  width: 8rpx;
+  border-radius: 8rpx;
+  background: #bd5c3d;
+}
+
+.brand-mark view:nth-child(1) { height: 17rpx; }
+.brand-mark view:nth-child(2) { height: 28rpx; background: #293d34; }
+.brand-mark view:nth-child(3) { height: 23rpx; background: #87907e; }
+
+.brand-name {
+  color: #28382f;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 32rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.brand-caption {
+  position: absolute;
+  right: 0;
+  color: #97988f;
+  font-size: 15rpx;
+  letter-spacing: 2rpx;
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  margin: 82rpx 0 44rpx;
+}
+
+.intro-kicker {
+  color: #bd5c3d;
+  font-size: 19rpx;
+  font-weight: 700;
+  letter-spacing: 3rpx;
+}
+
+.intro-title {
+  margin-top: 21rpx;
+  color: #26332c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 45rpx;
+  line-height: 1.45;
+}
+
+.accent { color: #bd5c3d; }
+
+.intro-copy {
+  margin-top: 17rpx;
+  color: #777b74;
+  font-size: 24rpx;
+  letter-spacing: 1rpx;
+}
+
+.login-card {
+  padding: 12rpx 28rpx 34rpx;
+}
+
+.mode-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 0 24rpx;
+  border-bottom: 1rpx solid #ecebe4;
+}
+
+.mode {
+  padding: 10rpx 2rpx;
+  color: #9a9b94;
+  font-size: 23rpx;
+}
+
+.mode.active {
+  position: relative;
+  color: #293d34;
+  font-weight: 700;
+}
+
+.mode.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -25rpx;
+  left: 0;
+  height: 4rpx;
+  border-radius: 4rpx;
+  background: #bd5c3d;
+  content: "";
+}
+
+.form-heading {
+  display: block;
+  margin-top: 30rpx;
+  color: #293d34;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 36rpx;
+}
+
+.form-subtitle {
+  display: block;
+  margin: 10rpx 0 28rpx;
+  color: #898c84;
+  font-size: 22rpx;
+}
+
+.field {
+  margin-bottom: 22rpx;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 10rpx;
+  color: #6d726b;
+  font-size: 20rpx;
+}
+
+.field input, .captcha-input {
+  height: 82rpx;
+  padding: 0 20rpx;
+  border: 1rpx solid #e6e5dd;
+  border-radius: 12rpx;
+  background: #fcfbf7;
+  color: #293d34;
+  font-size: 25rpx;
+}
+
+.captcha-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin: 24rpx 0;
+}
+
+.captcha-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.captcha-image {
+  width: 220rpx;
+  height: 82rpx;
+  overflow: hidden;
+  border: 1rpx solid #e6e5dd;
+  border-radius: 12rpx;
+  background: #fff;
+}
+
+.wechat-button {
+  background: #315a46;
+}
+
+.wechat-dot {
+  margin-right: 16rpx;
+  color: #c7df8c;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+
+.helper-copy {
+  display: block;
+  margin-top: 20rpx;
+  color: #8c8f87;
+  font-size: 21rpx;
+  text-align: center;
+}
+
+.login-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 34rpx;
+  color: #a0a097;
+  font-size: 17rpx;
+  letter-spacing: 1rpx;
+}

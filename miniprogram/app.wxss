@@ -1,0 +1,75 @@
+page {
+  min-height: 100%;
+  background: #f5f2eb;
+  color: #242a27;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  font-size: 28rpx;
+}
+
+view, text, button, input {
+  box-sizing: border-box;
+}
+
+button::after {
+  border: 0;
+}
+
+.page-shell {
+  min-height: 100vh;
+  padding: 38rpx 36rpx 60rpx;
+}
+
+.eyebrow {
+  color: #bd5c3d;
+  font-size: 20rpx;
+  font-weight: 700;
+  letter-spacing: 4rpx;
+}
+
+.section-title {
+  margin: 14rpx 0 24rpx;
+  color: #252b28;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 42rpx;
+  font-weight: 500;
+  letter-spacing: -1rpx;
+}
+
+.muted {
+  color: #838780;
+}
+
+.surface {
+  border: 1rpx solid rgba(47, 57, 50, 0.08);
+  border-radius: 24rpx;
+  background: #fffefa;
+  box-shadow: 0 12rpx 36rpx rgba(44, 48, 41, 0.045);
+}
+
+.primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96rpx;
+  border-radius: 16rpx;
+  background: #293d34;
+  color: #fffefa;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.primary-button[disabled] {
+  opacity: 0.55;
+}
+
+.quiet-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 86rpx;
+  border: 1rpx solid #d9d8cf;
+  border-radius: 16rpx;
+  background: transparent;
+  color: #293d34;
+  font-size: 27rpx;
+}

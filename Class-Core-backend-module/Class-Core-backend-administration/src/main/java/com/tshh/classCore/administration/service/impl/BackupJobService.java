@@ -164,6 +164,17 @@ public class BackupJobService {
         }
     }
 
+    public void deleteBackupArtifact(String storageKey) {
+        try {
+            Path artifact = backupPath(storageKey);
+            if (Files.exists(artifact, LinkOption.NOFOLLOW_LINKS)) {
+                deleteQuietly(artifact);
+            }
+        } catch (IllegalArgumentException exception) {
+            log.error("Refusing to delete backup with invalid storage key", exception);
+        }
+    }
+
     private void addMaterialFiles(ZipOutputStream zip) throws IOException {
         if (!Files.isDirectory(materialRoot)) {
             return;

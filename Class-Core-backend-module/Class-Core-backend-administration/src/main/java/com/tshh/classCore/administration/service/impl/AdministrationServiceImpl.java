@@ -61,6 +61,7 @@ import com.tshh.classCore.vote.mapper.VoteMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
@@ -83,6 +84,7 @@ import java.util.UUID;
 public class AdministrationServiceImpl implements AdministrationService {
     private static final String SETTINGS_STORAGE_POLICY = "storage.policy";
     private static final String SETTINGS_BACKUP_POLICY = "backup.policy";
+    private static final String SETTINGS_BACKUP_LAST_EVALUATION = "backup.scheduler.last-evaluation-at";
     private static final String SETTINGS_GENERAL = "general";
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
@@ -575,21 +577,27 @@ public class AdministrationServiceImpl implements AdministrationService {
     public SaResult backupPolicy() {
         if (!isAdmin()) return forbidden();
         BackupPolicy policy = readSetting(SETTINGS_BACKUP_POLICY, BackupPolicy.class);
-        return SaResult.data(policy == null ? new BackupPolicy(false, null, 0) : policy);
+        return SaResult.data(policy == null ? new BackupPolicy(false, "0 0 2 * * *", 7) : policy);
     }
 
     @Override
+    @Transactional
     public SaResult updateBackupPolicy(BackupPolicy request) {
         if (!isAdmin()) return forbidden();
         if (request == null || request.enabled() == null || request.retentionCount() == null
-                || request.retentionCount() < 0 || request.retentionCount() > 100
-                || request.cron() != null && request.cron().length() > 100) {
+                || request.retentionCount() < 1 || request.retentionCount() > 100
+                || request.cron() == null || request.cron().length() > 100) {
             return AdministrationResponseCodes.error("备份策略参数无效");
         }
         if (Boolean.TRUE.equals(request.enabled())) {
-            return AdministrationResponseCodes.error("当前未配置备份执行器，不能启用自动备份");
+            try {
+                CronExpression.parse(request.cron());
+            } catch (IllegalArgumentException exception) {
+                return AdministrationResponseCodes.error("自动备份计划必须是有效的六字段 Spring Cron 表达式");
+            }
         }
         writeSetting(SETTINGS_BACKUP_POLICY, request);
+        writeSetting(SETTINGS_BACKUP_LAST_EVALUATION, LocalDateTime.now().toString());
         audit("BACKUP_POLICY_UPDATE", "SYSTEM_SETTING", SETTINGS_BACKUP_POLICY);
         return SaResult.ok();
     }
@@ -648,7 +656,8 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (request == null || !("RESTORE " + backupId).equals(request.confirmation())) {
             return AdministrationResponseCodes.error("恢复操作需要填写精确确认文本：RESTORE " + backupId);
         }
-        Backup backup = backupMapper.selectById(backupId);
+        Backup backup = backupMapper.selectOne(new QueryWrapper<Backup>()
+                .eq("id", backupId).last("FOR UPDATE"));
         if (backup == null || !"SUCCEEDED".equals(backup.getStatus()) || blank(backup.getStorageKey())) {
             return AdministrationResponseCodes.error("备份不存在或尚未成功完成");
         }

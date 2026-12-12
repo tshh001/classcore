@@ -1,0 +1,28 @@
+{
+  "pages": [
+    "pages/login/index",
+    "pages/home/index",
+    "pages/courses/index",
+    "pages/profile/index",
+    "pages/course-detail/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "知序",
+    "navigationBarBackgroundColor": "#f5f2eb",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f2eb"
+  },
+  "tabBar": {
+    "color": "#85857f",
+    "selectedColor": "#bd5c3d",
+    "backgroundColor": "#fbfaf7",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "概览" },
+      { "pagePath": "pages/courses/index", "text": "课程" },
+      { "pagePath": "pages/profile/index", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}
