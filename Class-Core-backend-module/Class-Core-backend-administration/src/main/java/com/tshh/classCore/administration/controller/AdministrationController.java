@@ -32,10 +32,10 @@ public class AdministrationController {
 
     @GetMapping("/admin/users")
     public SaResult users(@RequestParam("pageNum") Long pageNum, @RequestParam("pageSize") Long pageSize,
-                                  @RequestParam(value = "account", required = false) String account,
-                                  @RequestParam(value = "name", required = false) String name,
-                                  @RequestParam(value = "role", required = false) String role,
-                                  @RequestParam(value = "status", required = false) Integer status) {
+                          @RequestParam(value = "account", required = false) String account,
+                          @RequestParam(value = "name", required = false) String name,
+                          @RequestParam(value = "role", required = false) String role,
+                          @RequestParam(value = "status", required = false) Integer status) {
         return administrationService.users(pageNum, pageSize, account, name, role, status);
     }
 
@@ -71,14 +71,14 @@ public class AdministrationController {
 
     @PutMapping(value = "/admin/catalog/{kind}/{itemId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateCatalogItem(@PathVariable("kind") String kind, @PathVariable("itemId") String itemId,
-                                   @RequestBody CatalogInput request) {
+                                      @RequestBody CatalogInput request) {
         return administrationService.updateCatalogItem(kind, itemId, request);
     }
 
     @GetMapping("/admin/courses/reviews")
     public SaResult courseReviews(@RequestParam("pageNum") Long pageNum,
-                                              @RequestParam("pageSize") Long pageSize,
-                                              @RequestParam(value = "status", required = false) String status) {
+                                  @RequestParam("pageSize") Long pageSize,
+                                  @RequestParam(value = "status", required = false) String status) {
         return administrationService.courseReviews(pageNum, pageSize, status);
     }
 
@@ -89,8 +89,8 @@ public class AdministrationController {
 
     @GetMapping("/admin/question-reviews")
     public SaResult questionReviews(@RequestParam("pageNum") Long pageNum,
-                                                  @RequestParam("pageSize") Long pageSize,
-                                                  @RequestParam(value = "status", required = false) String status) {
+                                    @RequestParam("pageSize") Long pageSize,
+                                    @RequestParam(value = "status", required = false) String status) {
         return administrationService.questionReviews(pageNum, pageSize, status);
     }
 
@@ -101,7 +101,7 @@ public class AdministrationController {
 
     @GetMapping("/admin/announcements")
     public SaResult announcements(@RequestParam("pageNum") Long pageNum,
-                                                    @RequestParam("pageSize") Long pageSize) {
+                                  @RequestParam("pageSize") Long pageSize) {
         return administrationService.announcements(pageNum, pageSize);
     }
 
@@ -112,7 +112,7 @@ public class AdministrationController {
 
     @PutMapping(value = "/admin/announcements/{announcementId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateAnnouncement(@PathVariable("announcementId") String announcementId,
-                                    @RequestBody AnnouncementInput request) {
+                                       @RequestBody AnnouncementInput request) {
         return administrationService.updateAnnouncement(announcementId, request);
     }
 
@@ -123,9 +123,9 @@ public class AdministrationController {
 
     @GetMapping("/admin/feedback")
     public SaResult feedback(@RequestParam("pageNum") Long pageNum,
-                                         @RequestParam("pageSize") Long pageSize,
-                                         @RequestParam(value = "status", required = false) String status,
-                                         @RequestParam(value = "category", required = false) String category) {
+                             @RequestParam("pageSize") Long pageSize,
+                             @RequestParam(value = "status", required = false) String status,
+                             @RequestParam(value = "category", required = false) String category) {
         return administrationService.feedback(pageNum, pageSize, status, category);
     }
 
@@ -136,23 +136,23 @@ public class AdministrationController {
 
     @GetMapping("/admin/activities")
     public SaResult activities(@RequestParam("pageNum") Long pageNum,
-                                            @RequestParam("pageSize") Long pageSize,
-                                            @RequestParam(value = "courseId", required = false) String courseId,
-                                            @RequestParam(value = "type", required = false) String type,
-                                            @RequestParam(value = "status", required = false) String status) {
+                               @RequestParam("pageSize") Long pageSize,
+                               @RequestParam(value = "courseId", required = false) String courseId,
+                               @RequestParam(value = "type", required = false) String type,
+                               @RequestParam(value = "status", required = false) String status) {
         return administrationService.activities(pageNum, pageSize, courseId, type, status);
     }
 
     @PostMapping(value = "/admin/activities/{type}/{activityId}/close", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult closeActivity(@PathVariable("type") String type, @PathVariable("activityId") String activityId,
-                               @RequestBody Reason request) {
+                                  @RequestBody Reason request) {
         return administrationService.closeActivity(type, activityId, request);
     }
 
     @GetMapping("/admin/content-reports")
     public SaResult reports(@RequestParam("pageNum") Long pageNum,
-                                               @RequestParam("pageSize") Long pageSize,
-                                               @RequestParam(value = "status", required = false) String status) {
+                            @RequestParam("pageSize") Long pageSize,
+                            @RequestParam(value = "status", required = false) String status) {
         return administrationService.reports(pageNum, pageSize, status);
     }
 
@@ -188,7 +188,7 @@ public class AdministrationController {
 
     @GetMapping("/admin/backups")
     public SaResult backups(@RequestParam("pageNum") Long pageNum,
-                                      @RequestParam("pageSize") Long pageSize) {
+                            @RequestParam("pageSize") Long pageSize) {
         return administrationService.backups(pageNum, pageSize);
     }
 
@@ -209,11 +209,11 @@ public class AdministrationController {
 
     @GetMapping("/admin/audit-logs")
     public SaResult auditLogs(@RequestParam("pageNum") Long pageNum,
-                                           @RequestParam("pageSize") Long pageSize,
-                                           @RequestParam(value = "userId", required = false) String userId,
-                                           @RequestParam(value = "type", required = false) String type,
-                                           @RequestParam(value = "from", required = false) String from,
-                                           @RequestParam(value = "to", required = false) String to) {
+                              @RequestParam("pageSize") Long pageSize,
+                              @RequestParam(value = "userId", required = false) String userId,
+                              @RequestParam(value = "type", required = false) String type,
+                              @RequestParam(value = "from", required = false) String from,
+                              @RequestParam(value = "to", required = false) String to) {
         return administrationService.auditLogs(pageNum, pageSize, userId, type, from, to);
     }
 
