@@ -1,8 +1,9 @@
 package com.tshh.classCore.discussion.service.impl;
 
+import com.tshh.classCore.discussion.result.DiscussionResponseCodes;
+
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -17,6 +18,7 @@ import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.discussion.entity.Discussion;
 import com.tshh.classCore.discussion.entity.DiscussionPost;
+import com.tshh.classCore.discussion.entity.ContentReport;
 import com.tshh.classCore.discussion.entity.DiscussionPostLike;
 import com.tshh.classCore.discussion.entity.dto.DiscussionDtos.*;
 import com.tshh.classCore.discussion.mapper.ContentReportMapper;
@@ -53,13 +55,13 @@ public class DiscussionServiceImpl implements DiscussionService {
     public SaResult list(String courseId, Long pageNum, Long pageSize, String status) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "课程不存在");
+            return DiscussionResponseCodes.error("课程不存在");
         }
         if (!canAccess(course)) {
             return forbidden();
         }
         if (!validPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "分页参数无效");
+            return DiscussionResponseCodes.error("分页参数无效");
         }
         QueryWrapper<Discussion> query = new QueryWrapper<Discussion>()
                 .eq("course_id", courseId).orderByDesc("pinned", "created_at", "id");
@@ -69,7 +71,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (status != null && !status.isBlank()) {
             String normalizedStatus = status.trim().toUpperCase();
             if (!List.of("DRAFT", PUBLISHED, CLOSED).contains(normalizedStatus)) {
-                return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨状态无效");
+                return DiscussionResponseCodes.error("研讨状态无效");
             }
             if (!canManage(course) && "DRAFT".equals(normalizedStatus)) {
                 return forbidden();
@@ -83,26 +85,26 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     @Override
-    public SaResult create(String courseId, DiscussionInput request) {
+    public SaResult create(String courseId, Discussion request) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "课程不存在");
+            return DiscussionResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
         }
         String error = validateInput(request);
         if (error != null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, error);
+            return DiscussionResponseCodes.error(error);
         }
         Discussion discussion = new Discussion();
         discussion.setId(UUID.randomUUID().toString());
         discussion.setCourseId(courseId);
-        discussion.setTitle(request.title().trim());
-        discussion.setRequirement(blankToNull(request.requirement()));
-        discussion.setAnonymousEnabled(Boolean.TRUE.equals(request.anonymousEnabled()));
-        discussion.setStartsAt(request.startsAt());
-        discussion.setEndsAt(request.endsAt());
+        discussion.setTitle(request.getTitle().trim());
+        discussion.setRequirement(blankToNull(request.getRequirement()));
+        discussion.setAnonymousEnabled(Boolean.TRUE.equals(request.getAnonymousEnabled()));
+        discussion.setStartsAt(request.getStartsAt());
+        discussion.setEndsAt(request.getEndsAt());
         discussion.setStatus("DRAFT");
         discussion.setPinned(false);
         discussion.setCreatedAt(LocalDateTime.now());
@@ -116,7 +118,7 @@ public class DiscussionServiceImpl implements DiscussionService {
     public SaResult detail(String discussionId) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         Course course = courseMapper.selectById(discussion.getCourseId());
         if (!canAccess(course) || (!canManage(course) && "DRAFT".equals(discussion.getStatus()))) {
@@ -126,77 +128,77 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     @Override
-    public SaResult update(String discussionId, DiscussionInput request) {
+    public SaResult update(String discussionId, Discussion request) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         Course course = courseMapper.selectById(discussion.getCourseId());
         if (!canManage(course)) {
             return forbidden();
         }
         if (!"DRAFT".equals(discussion.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "只有草稿状态的研讨可以编辑");
+            return DiscussionResponseCodes.error("只有草稿状态的研讨可以编辑");
         }
         String error = validateInput(request);
         if (error != null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, error);
+            return DiscussionResponseCodes.error(error);
         }
-        discussion.setTitle(request.title().trim());
-        discussion.setRequirement(blankToNull(request.requirement()));
-        discussion.setAnonymousEnabled(Boolean.TRUE.equals(request.anonymousEnabled()));
-        discussion.setStartsAt(request.startsAt());
-        discussion.setEndsAt(request.endsAt());
+        discussion.setTitle(request.getTitle().trim());
+        discussion.setRequirement(blankToNull(request.getRequirement()));
+        discussion.setAnonymousEnabled(Boolean.TRUE.equals(request.getAnonymousEnabled()));
+        discussion.setStartsAt(request.getStartsAt());
+        discussion.setEndsAt(request.getEndsAt());
         return discussionMapper.updateById(discussion) == 1
-                ? SaResult.data(toDiscussion(discussion)) : ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨更新失败");
+                ? SaResult.data(toDiscussion(discussion)) : DiscussionResponseCodes.error("研讨更新失败");
     }
 
     @Override
     public SaResult publish(String discussionId) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
         if (!"DRAFT".equals(discussion.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "只有草稿状态的研讨可以发布");
+            return DiscussionResponseCodes.error("只有草稿状态的研讨可以发布");
         }
         discussion.setStatus(PUBLISHED);
-        return discussionMapper.updateById(discussion) == 1 ? SaResult.ok() : ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "发布研讨失败");
+        return discussionMapper.updateById(discussion) == 1 ? SaResult.ok() : DiscussionResponseCodes.error("发布研讨失败");
     }
 
     @Override
     public SaResult close(String discussionId) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
         if (!PUBLISHED.equals(discussion.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "只有已发布的研讨可以关闭");
+            return DiscussionResponseCodes.error("只有已发布的研讨可以关闭");
         }
         discussion.setStatus(CLOSED);
-        return discussionMapper.updateById(discussion) == 1 ? SaResult.ok() : ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "关闭研讨失败");
+        return discussionMapper.updateById(discussion) == 1 ? SaResult.ok() : DiscussionResponseCodes.error("关闭研讨失败");
     }
 
     @Override
-    public SaResult pinDiscussion(String discussionId, Pin request) {
+    public SaResult pinDiscussion(String discussionId, Discussion request) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
-        if (request == null || request.pinned() == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "置顶状态不能为空");
+        if (request == null || request.getPinned() == null) {
+            return DiscussionResponseCodes.error("置顶状态不能为空");
         }
-        discussion.setPinned(request.pinned());
-        return discussionMapper.updateById(discussion) == 1 ? SaResult.ok() : ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "更新置顶状态失败");
+        discussion.setPinned(request.getPinned());
+        return discussionMapper.updateById(discussion) == 1 ? SaResult.ok() : DiscussionResponseCodes.error("更新置顶状态失败");
     }
 
     @Override
@@ -204,7 +206,7 @@ public class DiscussionServiceImpl implements DiscussionService {
     public SaResult delete(String discussionId) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
@@ -216,21 +218,21 @@ public class DiscussionServiceImpl implements DiscussionService {
             likeMapper.delete(new QueryWrapper<DiscussionPostLike>().in("post_id", postIds));
             postMapper.delete(new QueryWrapper<DiscussionPost>().in("id", postIds));
         }
-        return discussionMapper.deleteById(discussionId) == 1 ? SaResult.ok() : ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "删除研讨失败");
+        return discussionMapper.deleteById(discussionId) == 1 ? SaResult.ok() : DiscussionResponseCodes.error("删除研讨失败");
     }
 
     @Override
     public SaResult posts(String discussionId, Long pageNum, Long pageSize) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         Course course = courseMapper.selectById(discussion.getCourseId());
         if (!canAccess(course) || (!canManage(course) && "DRAFT".equals(discussion.getStatus()))) {
             return forbidden();
         }
         if (!validPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "分页参数无效");
+            return DiscussionResponseCodes.error("分页参数无效");
         }
         IPage<DiscussionPost> result = postMapper.selectPage(new Page<>(pageNum, pageSize),
                 new QueryWrapper<DiscussionPost>().eq("discussion_id", discussionId)
@@ -241,43 +243,43 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     @Override
-    public SaResult post(String discussionId, PostInput request) {
+    public SaResult post(String discussionId, DiscussionPost request) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         Course course = courseMapper.selectById(discussion.getCourseId());
         if (course == null || !isMember(course)) {
             return forbidden();
         }
         if (!PUBLISHED.equals(discussion.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨当前未开放");
+            return DiscussionResponseCodes.error("研讨当前未开放");
         }
         LocalDateTime now = LocalDateTime.now();
         if ((discussion.getStartsAt() != null && now.isBefore(discussion.getStartsAt()))
                 || (discussion.getEndsAt() != null && now.isAfter(discussion.getEndsAt()))) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "当前不在研讨时间范围内");
+            return DiscussionResponseCodes.error("当前不在研讨时间范围内");
         }
-        if (request == null || request.content() == null || request.content().isBlank()
-                || request.content().trim().length() > MAX_POST_LENGTH) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "发言内容不能为空且不能超过 10000 个字符");
+        if (request == null || request.getContent() == null || request.getContent().isBlank()
+                || request.getContent().trim().length() > MAX_POST_LENGTH) {
+            return DiscussionResponseCodes.error("发言内容不能为空且不能超过 10000 个字符");
         }
-        boolean anonymous = Boolean.TRUE.equals(request.anonymous());
+        boolean anonymous = Boolean.TRUE.equals(request.getAnonymous());
         if (anonymous && !Boolean.TRUE.equals(discussion.getAnonymousEnabled())) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "该研讨未开放匿名发言");
+            return DiscussionResponseCodes.error("该研讨未开放匿名发言");
         }
-        if (request.parentId() != null && !request.parentId().isBlank()) {
-            DiscussionPost parent = postMapper.selectById(request.parentId().trim());
+        if (request.getParentId() != null && !request.getParentId().isBlank()) {
+            DiscussionPost parent = postMapper.selectById(request.getParentId().trim());
             if (parent == null || !discussionId.equals(parent.getDiscussionId())) {
-                return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "回复目标不存在或不属于该研讨");
+                return DiscussionResponseCodes.error("回复目标不存在或不属于该研讨");
             }
         }
         DiscussionPost post = new DiscussionPost();
         post.setId(UUID.randomUUID().toString());
         post.setDiscussionId(discussionId);
-        post.setParentId(blankToNull(request.parentId()));
+        post.setParentId(blankToNull(request.getParentId()));
         post.setUserId(StpUtil.getLoginIdAsString());
-        post.setContent(request.content().trim());
+        post.setContent(request.getContent().trim());
         post.setAnonymous(anonymous);
         post.setPinned(false);
         post.setCreatedAt(now);
@@ -292,7 +294,7 @@ public class DiscussionServiceImpl implements DiscussionService {
     public SaResult like(String postId, Like request) {
         DiscussionPost post = postMapper.selectById(postId);
         if (post == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "发言不存在");
+            return DiscussionResponseCodes.error("发言不存在");
         }
         Discussion discussion = discussionMapper.selectById(post.getDiscussionId());
         if (discussion == null || !canAccess(courseMapper.selectById(discussion.getCourseId()))) {
@@ -301,7 +303,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         Course course = courseMapper.selectById(discussion.getCourseId());
         if ("DRAFT".equals(discussion.getStatus()) && !canManage(course)) return forbidden();
         if (request == null || request.liked() == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "点赞状态不能为空");
+            return DiscussionResponseCodes.error("点赞状态不能为空");
         }
         String userId = StpUtil.getLoginIdAsString();
         DiscussionPostLike existing = likeMapper.selectOne(new QueryWrapper<DiscussionPostLike>()
@@ -320,27 +322,27 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     @Override
-    public SaResult pinPost(String postId, Pin request) {
+    public SaResult pinPost(String postId, DiscussionPost request) {
         DiscussionPost post = postMapper.selectById(postId);
         if (post == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "发言不存在");
+            return DiscussionResponseCodes.error("发言不存在");
         }
         Discussion discussion = discussionMapper.selectById(post.getDiscussionId());
         if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
-        if (request == null || request.pinned() == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "置顶状态不能为空");
+        if (request == null || request.getPinned() == null) {
+            return DiscussionResponseCodes.error("置顶状态不能为空");
         }
-        post.setPinned(request.pinned());
-        return postMapper.updateById(post) == 1 ? SaResult.ok() : ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "更新发言置顶状态失败");
+        post.setPinned(request.getPinned());
+        return postMapper.updateById(post) == 1 ? SaResult.ok() : DiscussionResponseCodes.error("更新发言置顶状态失败");
     }
 
     @Override
     public SaResult report(String discussionId) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "研讨不存在");
+            return DiscussionResponseCodes.error("研讨不存在");
         }
         Course course = courseMapper.selectById(discussion.getCourseId());
         if (!canManage(course)) {
@@ -358,19 +360,19 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     @Override
-    public SaResult reportContent(com.tshh.classCore.discussion.entity.dto.DiscussionDtos.ContentReport request) {
-        if (request == null || request.targetType() == null || request.targetId() == null
-                || request.reason() == null || request.reason().isBlank()
-                || request.reason().trim().length() > 2000) {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "举报对象和原因不能为空，原因不能超过 2000 个字符");
+    public SaResult reportContent(ContentReport request) {
+        if (request == null || request.getTargetType() == null || request.getTargetId() == null
+                || request.getReason() == null || request.getReason().isBlank()
+                || request.getReason().trim().length() > 2000) {
+            return DiscussionResponseCodes.error("举报对象和原因不能为空，原因不能超过 2000 个字符");
         }
-        String type = request.targetType().trim().toUpperCase();
+        String type = request.getTargetType().trim().toUpperCase();
         String targetType;
-        String targetId = request.targetId().trim();
+        String targetId = request.getTargetId().trim();
         String context;
         if (List.of("POST", "DISCUSSION_POST").contains(type)) {
             DiscussionPost post = postMapper.selectById(targetId);
-            if (post == null) return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "举报目标不存在");
+            if (post == null) return DiscussionResponseCodes.error("举报目标不存在");
             Discussion discussion = discussionMapper.selectById(post.getDiscussionId());
             Course course = discussion == null ? null : courseMapper.selectById(discussion.getCourseId());
             if (!canAccess(course)) return forbidden();
@@ -379,7 +381,7 @@ public class DiscussionServiceImpl implements DiscussionService {
             context = post.getContent();
         } else if ("QUESTION".equals(type)) {
             Question question = questionMapper.selectById(targetId);
-            if (question == null) return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "举报目标不存在");
+            if (question == null) return DiscussionResponseCodes.error("举报目标不存在");
             if (question.getCourseId() != null
                     && !canAccess(courseMapper.selectById(question.getCourseId()))) return forbidden();
             if (question.getCourseId() == null
@@ -389,7 +391,7 @@ public class DiscussionServiceImpl implements DiscussionService {
             targetType = "QUESTION";
             context = question.getStem();
         } else {
-            return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "举报对象类型无效");
+            return DiscussionResponseCodes.error("举报对象类型无效");
         }
         com.tshh.classCore.discussion.entity.ContentReport report =
                 new com.tshh.classCore.discussion.entity.ContentReport();
@@ -397,7 +399,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         report.setReporterId(StpUtil.getLoginIdAsString());
         report.setTargetType(targetType);
         report.setTargetId(targetId);
-        report.setReason(request.reason().trim());
+        report.setReason(request.getReason().trim());
         report.setStatus("PENDING");
         report.setContext(context);
         report.setCreatedAt(LocalDateTime.now());
@@ -429,16 +431,16 @@ public class DiscussionServiceImpl implements DiscussionService {
                 post.getCreatedAt(), post.getPinned(), liked, likeCount);
     }
 
-    private String validateInput(DiscussionInput request) {
-        if (request == null || request.title() == null || request.title().isBlank()
-                || request.title().trim().length() > 200) {
+    private String validateInput(Discussion request) {
+        if (request == null || request.getTitle() == null || request.getTitle().isBlank()
+                || request.getTitle().trim().length() > 200) {
             return "研讨标题不能为空且不能超过 200 个字符";
         }
-        if (request.requirement() != null && request.requirement().length() > 10000) {
+        if (request.getRequirement() != null && request.getRequirement().length() > 10000) {
             return "研讨说明不能超过 10000 个字符";
         }
-        if (request.startsAt() != null && request.endsAt() != null
-                && !request.endsAt().isAfter(request.startsAt())) {
+        if (request.getStartsAt() != null && request.getEndsAt() != null
+                && !request.getEndsAt().isAfter(request.getStartsAt())) {
             return "研讨结束时间必须晚于开始时间";
         }
         return null;
@@ -485,6 +487,6 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     private SaResult forbidden() {
-        return ResponseCodes.error(ResponseCodes.Module.DISCUSSION, "无权执行此操作");
+        return DiscussionResponseCodes.error("无权执行此操作");
     }
 }

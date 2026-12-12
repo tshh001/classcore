@@ -14,6 +14,4 @@ public final class MaterialDtos {
                            String visibility,
                            Boolean downloadable,
                            LocalDateTime createdAt) {}
-    public record MaterialUpdate(String name, String visibility, Boolean downloadable) {}
-
 }

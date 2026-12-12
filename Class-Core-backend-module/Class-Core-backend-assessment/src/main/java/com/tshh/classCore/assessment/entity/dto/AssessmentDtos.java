@@ -9,7 +9,6 @@ public final class AssessmentDtos {
 
     public record Id(String id) {}
     public record KnowledgePoint(String id, String name, String parentId) {}
-    public record KnowledgePointInput(String name, String parentId) {}
     public record Option(String id, String content) {}
     public record QuestionInput(String courseId,
                                 String type,
@@ -33,12 +32,6 @@ public final class AssessmentDtos {
     public record Paper(String id, String name, List<PaperQuestion> questions, BigDecimal totalScore, String status) {}
     public record PaperCreated(String id, BigDecimal totalScore) {}
     public record PaperTotal(BigDecimal totalScore) {}
-    public record QuizInput(String paperId,
-                            String title,
-                            LocalDateTime startsAt,
-                            LocalDateTime endsAt,
-                            Integer durationMinutes,
-                            Integer maxAttempts) {}
     public record Quiz(String id,
                        String courseId,
                        String paperId,

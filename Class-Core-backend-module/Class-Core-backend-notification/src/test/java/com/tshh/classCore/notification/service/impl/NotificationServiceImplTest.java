@@ -4,12 +4,12 @@ import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.tshh.classCore.notification.entity.Notification;
+import com.tshh.classCore.notification.entity.Feedback;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.HeartbeatResult;
-import com.tshh.classCore.notification.entity.dto.NotificationDtos.FeedbackInput;
+import com.tshh.classCore.notification.result.NotificationResponseCodes;
 import com.tshh.classCore.notification.mapper.AnnouncementMapper;
 import com.tshh.classCore.notification.mapper.FeedbackMapper;
 import com.tshh.classCore.notification.mapper.NotificationMapper;
-import com.tshh.classCore.common.result.ResponseCodes;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
@@ -79,7 +79,10 @@ class NotificationServiceImplTest {
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("user-2");
 
-            SaResult response = service.submitFeedback(new FeedbackInput("  bug  ", "  Broken page  "));
+            Feedback request = new Feedback();
+            request.setCategory("  bug  ");
+            request.setContent("  Broken page  ");
+            SaResult response = service.submitFeedback(request);
 
             assertEquals(200, response.getCode());
             ArgumentCaptor<com.tshh.classCore.notification.entity.Feedback> feedback =
@@ -100,9 +103,9 @@ class NotificationServiceImplTest {
         NotificationServiceImpl service =
                 new NotificationServiceImpl(notificationMapper, announcementMapper, feedbackMapper);
 
-        assertEquals(ResponseCodes.Module.NOTIFICATION.errorCode(), service.notifications(0L, 20L, null).getCode());
-        assertEquals(ResponseCodes.Module.NOTIFICATION.errorCode(), service.announcements(1L, 101L).getCode());
-        assertEquals(ResponseCodes.Module.NOTIFICATION.errorCode(), service.myFeedback(1L, 1L).getCode());
+        assertEquals(NotificationResponseCodes.BUSINESS_ERROR, service.notifications(0L, 20L, null).getCode());
+        assertEquals(NotificationResponseCodes.BUSINESS_ERROR, service.announcements(1L, 101L).getCode());
+        assertEquals(NotificationResponseCodes.BUSINESS_ERROR, service.myFeedback(1L, 1L).getCode());
         verifyNoInteractions(notificationMapper, announcementMapper, feedbackMapper);
     }
 }

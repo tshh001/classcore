@@ -1,8 +1,9 @@
 package com.tshh.classCore.material.service.impl;
 
+import com.tshh.classCore.material.result.MaterialResponseCodes;
+
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -84,13 +85,13 @@ public class MaterialServiceImpl implements MaterialService {
     public SaResult materials(String courseId, Long pageNum, Long pageSize) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "课程不存在");
+            return MaterialResponseCodes.error("课程不存在");
         }
         if (!canAccess(course)) {
             return forbidden();
         }
         if (!validPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "分页参数无效");
+            return MaterialResponseCodes.error("分页参数无效");
         }
         QueryWrapper<Material> query = new QueryWrapper<Material>().eq("course_id", courseId)
                 .orderByDesc("created_at", "id");
@@ -113,22 +114,22 @@ public class MaterialServiceImpl implements MaterialService {
     public SaResult upload(String courseId, MultipartFile file, String name, String visibility, Boolean downloadable) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "课程不存在");
+            return MaterialResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
         }
         String error = validateFile(file);
         if (error != null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, error);
+            return MaterialResponseCodes.error(error);
         }
         String normalizedName = name == null ? "" : name.trim();
         String normalizedVisibility = visibility == null ? "" : visibility.trim().toUpperCase();
         if (normalizedName.isBlank() || normalizedName.length() > 255) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料名称不能为空且不能超过 255 个字符");
+            return MaterialResponseCodes.error("资料名称不能为空且不能超过 255 个字符");
         }
         if (!List.of(ALL_MEMBERS, TEACHER_ONLY).contains(normalizedVisibility) || downloadable == null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料可见范围或下载设置无效");
+            return MaterialResponseCodes.error("资料可见范围或下载设置无效");
         }
         String key = UUID.randomUUID().toString();
         Path target = resolveStoragePath(key);
@@ -160,40 +161,40 @@ public class MaterialServiceImpl implements MaterialService {
     }
 
     @Override
-    public SaResult update(String materialId, MaterialUpdate request) {
+    public SaResult update(String materialId, Material request) {
         Material material = materialMapper.selectById(materialId);
         if (material == null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料不存在");
+            return MaterialResponseCodes.error("资料不存在");
         }
         if (!canManage(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
-        if (request == null || request.name() == null || request.name().isBlank()
-                || request.name().trim().length() > 255
-                || request.visibility() == null
-                || !List.of(ALL_MEMBERS, TEACHER_ONLY).contains(request.visibility().trim().toUpperCase())
-                || request.downloadable() == null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料名称、可见范围或下载设置无效");
+        if (request == null || request.getName() == null || request.getName().isBlank()
+                || request.getName().trim().length() > 255
+                || request.getVisibility() == null
+                || !List.of(ALL_MEMBERS, TEACHER_ONLY).contains(request.getVisibility().trim().toUpperCase())
+                || request.getDownloadable() == null) {
+            return MaterialResponseCodes.error("资料名称、可见范围或下载设置无效");
         }
-        material.setName(request.name().trim());
-        material.setVisibility(request.visibility().trim().toUpperCase());
-        material.setDownloadable(request.downloadable());
+        material.setName(request.getName().trim());
+        material.setVisibility(request.getVisibility().trim().toUpperCase());
+        material.setDownloadable(request.getDownloadable());
         return materialMapper.updateById(material) == 1
-                ? SaResult.data(toDto(material)) : ResponseCodes.error(ResponseCodes.Module.MATERIAL, "更新资料失败");
+                ? SaResult.data(toDto(material)) : MaterialResponseCodes.error("更新资料失败");
     }
 
     @Override
     public SaResult replace(String materialId, MultipartFile file) {
         Material material = materialMapper.selectById(materialId);
         if (material == null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料不存在");
+            return MaterialResponseCodes.error("资料不存在");
         }
         if (!canManage(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
         String error = validateFile(file);
         if (error != null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, error);
+            return MaterialResponseCodes.error(error);
         }
         String newKey = UUID.randomUUID().toString();
         Path newPath = resolveStoragePath(newKey);
@@ -223,13 +224,13 @@ public class MaterialServiceImpl implements MaterialService {
     public SaResult delete(String materialId) {
         Material material = materialMapper.selectById(materialId);
         if (material == null) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "资料不存在");
+            return MaterialResponseCodes.error("资料不存在");
         }
         if (!canManage(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
         if (materialMapper.deleteById(materialId) != 1) {
-            return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "删除资料失败");
+            return MaterialResponseCodes.error("删除资料失败");
         }
         deleteStoredFile(resolveStoragePath(material.getStorageKey()));
         return SaResult.ok();
@@ -444,6 +445,6 @@ public class MaterialServiceImpl implements MaterialService {
     }
 
     private SaResult forbidden() {
-        return ResponseCodes.error(ResponseCodes.Module.MATERIAL, "无权执行此操作");
+        return MaterialResponseCodes.error("无权执行此操作");
     }
 }

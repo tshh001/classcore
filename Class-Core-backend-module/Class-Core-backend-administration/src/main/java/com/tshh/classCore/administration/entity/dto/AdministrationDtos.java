@@ -24,19 +24,10 @@ public final class AdministrationDtos {
     public record UserCreate(String account, String name, String initialPassword, List<String> roles) {
     }
 
-    public record UserUpdate(String name, String department, String title, String className, String contact) {
-    }
-
-    public record UserStatus(Integer status) {
-    }
-
     public record PasswordReset(String newPassword) {
     }
 
     public record CatalogItem(String id, String name, Integer status, Integer sort) {
-    }
-
-    public record CatalogInput(String name, Integer status, Integer sort) {
     }
 
     public record Course(String id,
@@ -48,9 +39,6 @@ public final class AdministrationDtos {
                          String teacherId,
                          String status,
                          LocalDateTime createdAt) {
-    }
-
-    public record Review(String decision, String reason) {
     }
 
     public record Option(String id, String content) {
@@ -77,14 +65,6 @@ public final class AdministrationDtos {
                                LocalDateTime endsAt) {
     }
 
-    public record AnnouncementInput(String title,
-                                    String content,
-                                    String type,
-                                    Boolean pinned,
-                                    LocalDateTime startsAt,
-                                    LocalDateTime endsAt) {
-    }
-
     public record Feedback(String id,
                            String submitterId,
                            String category,
@@ -92,9 +72,6 @@ public final class AdministrationDtos {
                            String status,
                            String reply,
                            LocalDateTime createdAt) {
-    }
-
-    public record FeedbackUpdate(String status, String reply) {
     }
 
     public record Activity(String id, String courseId, String type, String title, String status) {
@@ -110,9 +87,6 @@ public final class AdministrationDtos {
                                 String status,
                                 LocalDateTime createdAt,
                                 String context) {
-    }
-
-    public record Resolution(String action, String reason) {
     }
 
     public record StoragePolicy(Long maxFileBytes, List<String> allowedExtensions, Integer retentionDays) {

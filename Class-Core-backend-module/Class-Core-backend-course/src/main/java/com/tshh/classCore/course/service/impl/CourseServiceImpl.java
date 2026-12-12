@@ -1,8 +1,9 @@
 package com.tshh.classCore.course.service.impl;
 
+import com.tshh.classCore.course.result.CourseResponseCodes;
+
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
-import com.tshh.classCore.common.result.ResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -59,7 +60,7 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public SaResult courses(Long pageNum, Long pageSize, String keyword, String semester, String categoryId) {
         if (!isValidPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "分页参数无效");
+            return CourseResponseCodes.error("分页参数无效");
         }
         String userId = StpUtil.getLoginIdAsString();
         QueryWrapper<Course> query = new QueryWrapper<Course>()
@@ -84,26 +85,26 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
-    public SaResult create(CourseInput request) {
+    public SaResult create(Course request) {
         if (!isTeacherOrAdmin()) {
             return forbidden();
         }
-        String validationError = validateCourseInput(request);
+        String validationError = validateCourse(request);
         if (validationError != null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, validationError);
+            return CourseResponseCodes.error(validationError);
         }
-        if (!validCatalogItem(request.departmentId(), "DEPARTMENT")
-                || !validCatalogItem(request.categoryId(), "CATEGORY")) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "院系或课程分类无效");
+        if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
+                || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
+            return CourseResponseCodes.error("院系或课程分类无效");
         }
         LocalDateTime now = LocalDateTime.now();
         Course course = new Course();
         course.setId(UUID.randomUUID().toString());
-        course.setName(request.name().trim());
-        course.setSemester(request.semester().trim());
-        course.setDepartmentId(blankToNull(request.departmentId()));
-        course.setCategoryId(blankToNull(request.categoryId()));
-        course.setAssessmentMethod(blankToNull(request.assessmentMethod()));
+        course.setName(request.getName().trim());
+        course.setSemester(request.getSemester().trim());
+        course.setDepartmentId(blankToNull(request.getDepartmentId()));
+        course.setCategoryId(blankToNull(request.getCategoryId()));
+        course.setAssessmentMethod(blankToNull(request.getAssessmentMethod()));
         course.setTeacherId(StpUtil.getLoginIdAsString());
         course.setStatus("DRAFT");
         course.setCreatedAt(now);
@@ -118,7 +119,7 @@ public class CourseServiceImpl implements CourseService {
     public SaResult detail(String courseId) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!PUBLISHED.equals(course.getStatus()) && !canManage(course)) {
             return forbidden();
@@ -127,35 +128,35 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
-    public SaResult update(String courseId, CourseInput request) {
+    public SaResult update(String courseId, Course request) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
         }
         if (!List.of("DRAFT", "REJECTED").contains(course.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "只有草稿或已驳回的课程可以编辑");
+            return CourseResponseCodes.error("只有草稿或已驳回的课程可以编辑");
         }
-        String validationError = validateCourseInput(request);
+        String validationError = validateCourse(request);
         if (validationError != null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, validationError);
+            return CourseResponseCodes.error(validationError);
         }
-        if (!validCatalogItem(request.departmentId(), "DEPARTMENT")
-                || !validCatalogItem(request.categoryId(), "CATEGORY")) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "院系或课程分类无效");
+        if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
+                || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
+            return CourseResponseCodes.error("院系或课程分类无效");
         }
-        course.setName(request.name().trim());
-        course.setSemester(request.semester().trim());
-        course.setDepartmentId(blankToNull(request.departmentId()));
-        course.setCategoryId(blankToNull(request.categoryId()));
-        course.setAssessmentMethod(blankToNull(request.assessmentMethod()));
+        course.setName(request.getName().trim());
+        course.setSemester(request.getSemester().trim());
+        course.setDepartmentId(blankToNull(request.getDepartmentId()));
+        course.setCategoryId(blankToNull(request.getCategoryId()));
+        course.setAssessmentMethod(blankToNull(request.getAssessmentMethod()));
         course.setStatus("DRAFT");
         course.setUpdatedAt(LocalDateTime.now());
         course.setReviewReason(null);
         if (courseMapper.updateById(course) != 1) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程更新失败");
+            return CourseResponseCodes.error("课程更新失败");
         }
         return SaResult.data(toCourseDto(course));
     }
@@ -164,19 +165,19 @@ public class CourseServiceImpl implements CourseService {
     public SaResult submitReview(String courseId) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!isOwner(course)) {
             return forbidden();
         }
         if (!List.of("DRAFT", "REJECTED").contains(course.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "当前课程状态不能提交审核");
+            return CourseResponseCodes.error("当前课程状态不能提交审核");
         }
         course.setStatus("PENDING_REVIEW");
         course.setReviewReason(null);
         course.setUpdatedAt(LocalDateTime.now());
         if (courseMapper.updateById(course) != 1) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程提交审核失败");
+            return CourseResponseCodes.error("课程提交审核失败");
         }
         return SaResult.data(toCourseDto(course));
     }
@@ -185,23 +186,23 @@ public class CourseServiceImpl implements CourseService {
     public SaResult updateJoinCode(String courseId, JoinCode request) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!isOwner(course)) {
             return forbidden();
         }
         String joinCode = request == null ? null : request.joinCode();
         if (isBlank(joinCode) || joinCode.trim().length() < 6 || joinCode.trim().length() > 100) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程码长度必须为 6 到 100 个字符");
+            return CourseResponseCodes.error("课程码长度必须为 6 到 100 个字符");
         }
         course.setJoinCode(joinCode.trim());
         course.setUpdatedAt(LocalDateTime.now());
         try {
             if (courseMapper.updateById(course) != 1) {
-                return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程码更新失败");
+                return CourseResponseCodes.error("课程码更新失败");
             }
         } catch (DuplicateKeyException exception) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程码已被使用");
+            return CourseResponseCodes.error("课程码已被使用");
         }
         return SaResult.ok();
     }
@@ -213,23 +214,23 @@ public class CourseServiceImpl implements CourseService {
             return forbidden();
         }
         if (request == null || isBlank(request.joinCode())) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程码不能为空");
+            return CourseResponseCodes.error("课程码不能为空");
         }
         Course course = courseMapper.selectOne(new QueryWrapper<Course>()
                 .eq("join_code", request.joinCode().trim())
                 .eq("status", PUBLISHED));
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程码无效或课程未开放");
+            return CourseResponseCodes.error("课程码无效或课程未开放");
         }
         String userId = StpUtil.getLoginIdAsString();
         if (course.getTeacherId().equals(userId)) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程负责人不能申请加入自己的课程");
+            return CourseResponseCodes.error("课程负责人不能申请加入自己的课程");
         }
         CourseMember member = memberMapper.selectOne(new QueryWrapper<CourseMember>()
                 .eq("course_id", course.getId())
                 .eq("user_id", userId));
         if (member != null && ACTIVE_MEMBER.equals(member.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "你已是课程成员");
+            return CourseResponseCodes.error("你已是课程成员");
         }
         CourseJoinApplication pending = applicationMapper.selectOne(new QueryWrapper<CourseJoinApplication>()
                 .eq("course_id", course.getId())
@@ -238,7 +239,7 @@ public class CourseServiceImpl implements CourseService {
                 .orderByDesc("created_at")
                 .last("LIMIT 1"));
         if (pending != null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "已有待审核的加入申请");
+            return CourseResponseCodes.error("已有待审核的加入申请");
         }
         CourseJoinApplication previous = applicationMapper.selectOne(new QueryWrapper<CourseJoinApplication>()
                 .eq("course_id", course.getId())
@@ -270,7 +271,7 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public SaResult myApplications(Long pageNum, Long pageSize) {
         if (!isValidPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "分页参数无效");
+            return CourseResponseCodes.error("分页参数无效");
         }
         IPage<CourseJoinApplication> result = applicationMapper.selectPage(
                 new Page<>(pageNum, pageSize),
@@ -295,18 +296,18 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public SaResult applications(String courseId, Long pageNum, Long pageSize, String status) {
         if (!isValidPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "分页参数无效");
+            return CourseResponseCodes.error("分页参数无效");
         }
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
         }
         if (!isBlank(status) && !List.of(PENDING_APPLICATION, APPROVED_APPLICATION, REJECTED_APPLICATION)
                 .contains(status.trim().toUpperCase())) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "申请状态无效");
+            return CourseResponseCodes.error("申请状态无效");
         }
         QueryWrapper<CourseJoinApplication> query = new QueryWrapper<CourseJoinApplication>()
                 .eq("course_id", courseId)
@@ -331,10 +332,10 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional
-    public SaResult reviewApplication(String courseId, String applicationId, Review request) {
+    public SaResult reviewApplication(String courseId, String applicationId, CourseJoinApplication request) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
@@ -343,15 +344,15 @@ public class CourseServiceImpl implements CourseService {
                 .eq("id", applicationId)
                 .eq("course_id", courseId));
         if (application == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "加入申请不存在");
+            return CourseResponseCodes.error("加入申请不存在");
         }
         if (!PENDING_APPLICATION.equals(application.getStatus())) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "该申请已处理");
+            return CourseResponseCodes.error("该申请已处理");
         }
-        String decision = request == null || request.decision() == null
-                ? "" : request.decision().trim().toUpperCase();
+        String decision = request == null || request.getStatus() == null
+                ? "" : request.getStatus().trim().toUpperCase();
         if (!List.of("APPROVE", "APPROVED", "REJECT", "REJECTED").contains(decision)) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "审核决定必须为 APPROVE 或 REJECT");
+            return CourseResponseCodes.error("审核决定必须为 APPROVE 或 REJECT");
         }
         boolean approved = decision.startsWith("APPROV");
         LocalDateTime now = LocalDateTime.now();
@@ -359,7 +360,7 @@ public class CourseServiceImpl implements CourseService {
         application.setReviewedAt(now);
         application.setReviewerId(StpUtil.getLoginIdAsString());
         if (applicationMapper.updateById(application) != 1) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "加入申请审核失败");
+            return CourseResponseCodes.error("加入申请审核失败");
         }
         if (approved) {
             CourseMember member = memberMapper.selectOne(new QueryWrapper<CourseMember>()
@@ -390,11 +391,11 @@ public class CourseServiceImpl implements CourseService {
     @Override
     public SaResult members(String courseId, Long pageNum, Long pageSize, String keyword) {
         if (!isValidPage(pageNum, pageSize)) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "分页参数无效");
+            return CourseResponseCodes.error("分页参数无效");
         }
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!canManage(course)) {
             return forbidden();
@@ -429,13 +430,13 @@ public class CourseServiceImpl implements CourseService {
     public SaResult importMembers(String courseId, MultipartFile file) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!isOwner(course)) {
             return forbidden();
         }
         if (file == null || file.isEmpty() || file.getSize() > MAX_IMPORT_BYTES) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "请上传不超过 10 MB 的 UTF-8 CSV 文件");
+            return CourseResponseCodes.error("请上传不超过 10 MB 的 UTF-8 CSV 文件");
         }
         String csv;
         try {
@@ -445,7 +446,7 @@ public class CourseServiceImpl implements CourseService {
                     .decode(ByteBuffer.wrap(file.getBytes())).toString();
         } catch (IOException exception) {
             log.warn("Member CSV import rejected: invalid UTF-8, courseId={}", courseId);
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "CSV 文件不是有效的 UTF-8 编码");
+            return CourseResponseCodes.error("CSV 文件不是有效的 UTF-8 编码");
         }
         if (!csv.isEmpty() && csv.charAt(0) == '\uFEFF') {
             csv = csv.substring(1);
@@ -456,7 +457,7 @@ public class CourseServiceImpl implements CourseService {
         } catch (CsvRecords.CsvParseException exception) {
             log.warn("Member CSV import rejected: malformed CSV, courseId={}, line={}",
                     courseId, exception.lineNumber());
-            return ResponseCodes.error(ResponseCodes.Module.COURSE,
+            return CourseResponseCodes.error(
                     "CSV 第 " + exception.lineNumber() + " 行格式错误");
         }
         boolean hasHeader = !rows.isEmpty() && !rows.get(0).fields().isEmpty()
@@ -464,7 +465,7 @@ public class CourseServiceImpl implements CourseService {
         long nonEmptyDataRows = rows.stream().skip(hasHeader ? 1 : 0)
                 .filter(row -> !row.fields().isEmpty() && !row.fields().get(0).isBlank()).count();
         if (nonEmptyDataRows > MAX_IMPORT_ROWS) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "单次最多导入 500 行");
+            return CourseResponseCodes.error("单次最多导入 500 行");
         }
         List<ImportError> errors = new ArrayList<>();
         int successCount = 0;
@@ -523,20 +524,20 @@ public class CourseServiceImpl implements CourseService {
     public SaResult removeMember(String courseId, String userId) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "课程不存在");
+            return CourseResponseCodes.error("课程不存在");
         }
         if (!isOwner(course)) {
             return forbidden();
         }
         if (course.getTeacherId().equals(userId)) {
-            return ResponseCodes.error(ResponseCodes.Module.COURSE, "不能移除课程负责人");
+            return CourseResponseCodes.error("不能移除课程负责人");
         }
         int affected = memberMapper.update(null, new UpdateWrapper<CourseMember>()
                 .eq("course_id", courseId)
                 .eq("user_id", userId)
                 .eq("status", ACTIVE_MEMBER)
                 .set("status", REMOVED_MEMBER));
-        return affected == 1 ? SaResult.ok() : ResponseCodes.error(ResponseCodes.Module.COURSE, "有效课程成员不存在");
+        return affected == 1 ? SaResult.ok() : CourseResponseCodes.error("有效课程成员不存在");
     }
 
     private boolean validCatalogItem(String id, String kind) {
@@ -550,12 +551,12 @@ public class CourseServiceImpl implements CourseService {
         return item != null;
     }
 
-    private String validateCourseInput(CourseInput request) {
-        if (request == null || isBlank(request.name()) || isBlank(request.semester())) {
+    private String validateCourse(Course request) {
+        if (request == null || isBlank(request.getName()) || isBlank(request.getSemester())) {
             return "课程名称和学期不能为空";
         }
-        if (request.name().trim().length() > 200 || request.semester().trim().length() > 50
-                || exceedsLength(request.assessmentMethod(), 100)) {
+        if (request.getName().trim().length() > 200 || request.getSemester().trim().length() > 50
+                || exceedsLength(request.getAssessmentMethod(), 100)) {
             return "课程字段超出长度限制";
         }
         return null;
@@ -578,7 +579,7 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private SaResult forbidden() {
-        return ResponseCodes.error(ResponseCodes.Module.COURSE, "无权执行此操作");
+        return CourseResponseCodes.error("无权执行此操作");
     }
 
     private com.tshh.classCore.course.entity.dto.CourseDtos.Course toCourseDto(Course course) {

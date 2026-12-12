@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import com.tshh.classCore.material.entity.dto.MaterialDtos.*;
+import com.tshh.classCore.material.entity.Material;
 
 /**
  * 课程资料上传、访问、下载和删除业务。
@@ -17,7 +18,7 @@ public interface MaterialService {
 
     SaResult upload(String courseId, MultipartFile file, String name, String visibility, Boolean downloadable);
 
-    SaResult update(String materialId, MaterialUpdate request);
+    SaResult update(String materialId, Material request);
 
     SaResult replace(String materialId, MultipartFile file);
 

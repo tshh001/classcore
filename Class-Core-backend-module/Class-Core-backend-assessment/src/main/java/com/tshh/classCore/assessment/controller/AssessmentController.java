@@ -3,6 +3,8 @@ package com.tshh.classCore.assessment.controller;
 
 import org.springframework.http.MediaType;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.*;
+import com.tshh.classCore.assessment.entity.KnowledgePoint;
+import com.tshh.classCore.assessment.entity.Quiz;
 import com.tshh.classCore.assessment.service.AssessmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,9 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tshh.classCore.common.entity.PageEntity;
 import cn.dev33.satoken.util.SaResult;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -37,23 +41,23 @@ public class AssessmentController {
     }
 
     @PostMapping(value = "/courses/{courseId}/knowledge-points", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult createKnowledgePoint(@PathVariable("courseId") String courseId, @RequestBody KnowledgePointInput request) {
+    public SaResult createKnowledgePoint(@PathVariable("courseId") String courseId, @RequestBody KnowledgePoint request) {
         return assessmentService.createKnowledgePoint(courseId, request);
     }
 
     @PutMapping(value = "/knowledge-points/{pointId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult updateKnowledgePoint(@PathVariable("pointId") String pointId, @RequestBody KnowledgePointInput request) {
+    public SaResult updateKnowledgePoint(@PathVariable("pointId") String pointId, @RequestBody KnowledgePoint request) {
         return assessmentService.updateKnowledgePoint(pointId, request);
     }
 
     @GetMapping("/questions")
-    public SaResult questions(@RequestParam("pageNum") Long pageNum,
-                                           @RequestParam("pageSize") Long pageSize,
+    public SaResult questions(@Valid @ModelAttribute PageEntity<?> pageBean,
                                            @RequestParam(value = "courseId", required = false) String courseId,
                                            @RequestParam(value = "type", required = false) String type,
                                            @RequestParam(value = "knowledgePointId", required = false) String knowledgePointId,
                                            @RequestParam(value = "scope", required = false) String scope) {
-        return assessmentService.questions(pageNum, pageSize, courseId, type, knowledgePointId, scope);
+        return assessmentService.questions(pageBean.getPageNum(), pageBean.getPageSize(),
+                courseId, type, knowledgePointId, scope);
     }
 
     @PostMapping(value = "/questions", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -82,10 +86,9 @@ public class AssessmentController {
     }
 
     @GetMapping("/papers")
-    public SaResult papers(@RequestParam("pageNum") Long pageNum,
-                                     @RequestParam("pageSize") Long pageSize,
+    public SaResult papers(@Valid @ModelAttribute PageEntity<?> pageBean,
                                      @RequestParam(value = "keyword", required = false) String keyword) {
-        return assessmentService.papers(pageNum, pageSize, keyword);
+        return assessmentService.papers(pageBean.getPageNum(), pageBean.getPageSize(), keyword);
     }
 
     @PostMapping(value = "/papers", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -110,14 +113,13 @@ public class AssessmentController {
 
     @GetMapping("/courses/{courseId}/quizzes")
     public SaResult quizzes(@PathVariable("courseId") String courseId,
-                                     @RequestParam("pageNum") Long pageNum,
-                                     @RequestParam("pageSize") Long pageSize,
+                                     @Valid @ModelAttribute PageEntity<?> pageBean,
                                      @RequestParam(value = "status", required = false) String status) {
-        return assessmentService.quizzes(courseId, pageNum, pageSize, status);
+        return assessmentService.quizzes(courseId, pageBean.getPageNum(), pageBean.getPageSize(), status);
     }
 
     @PostMapping(value = "/courses/{courseId}/quizzes", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult createQuiz(@PathVariable("courseId") String courseId, @RequestBody QuizInput request) {
+    public SaResult createQuiz(@PathVariable("courseId") String courseId, @RequestBody Quiz request) {
         return assessmentService.createQuiz(courseId, request);
     }
 
@@ -127,7 +129,7 @@ public class AssessmentController {
     }
 
     @PutMapping(value = "/quizzes/{quizId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult updateQuiz(@PathVariable("quizId") String quizId, @RequestBody QuizInput request) {
+    public SaResult updateQuiz(@PathVariable("quizId") String quizId, @RequestBody Quiz request) {
         return assessmentService.updateQuiz(quizId, request);
     }
 
@@ -163,11 +165,10 @@ public class AssessmentController {
 
     @GetMapping("/quizzes/{quizId}/attempts")
     public SaResult attempts(@PathVariable("quizId") String quizId,
-                                               @RequestParam("pageNum") Long pageNum,
-                                               @RequestParam("pageSize") Long pageSize,
+                                               @Valid @ModelAttribute PageEntity<?> pageBean,
                                                @RequestParam(value = "status", required = false) String status,
                                                @RequestParam(value = "studentId", required = false) String studentId) {
-        return assessmentService.attempts(quizId, pageNum, pageSize, status, studentId);
+        return assessmentService.attempts(quizId, pageBean.getPageNum(), pageBean.getPageSize(), status, studentId);
     }
 
     @GetMapping("/teacher/quiz-attempts/{attemptId}")
@@ -192,10 +193,10 @@ public class AssessmentController {
 
     @GetMapping("/courses/{courseId}/wrong-questions/mine")
     public SaResult wrongQuestions(@PathVariable("courseId") String courseId,
-                                                     @RequestParam("pageNum") Long pageNum,
-                                                     @RequestParam("pageSize") Long pageSize,
+                                                     @Valid @ModelAttribute PageEntity<?> pageBean,
                                                      @RequestParam(value = "quizId", required = false) String quizId,
                                                      @RequestParam(value = "knowledgePointId", required = false) String knowledgePointId) {
-        return assessmentService.wrongQuestions(courseId, pageNum, pageSize, quizId, knowledgePointId);
+        return assessmentService.wrongQuestions(courseId, pageBean.getPageNum(), pageBean.getPageSize(),
+                quizId, knowledgePointId);
     }
 }

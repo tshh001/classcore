@@ -7,11 +7,6 @@ public final class CourseDtos {
     private CourseDtos() {}
 
     public record Id(String id) {}
-    public record CourseInput(String name,
-                              String semester,
-                              String departmentId,
-                              String categoryId,
-                              String assessmentMethod) {}
     public record Course(String id,
                          String name,
                          String semester,
@@ -30,7 +25,6 @@ public final class CourseDtos {
                                   String reason,
                                   LocalDateTime createdAt,
                                   LocalDateTime reviewedAt) {}
-    public record Review(String decision, String reason) {}
     public record Member(String userId, String name, LocalDateTime joinedAt, String status) {}
     public record ImportError(int row, String account, String reason) {}
     public record ImportResult(int successCount, List<ImportError> failed) {}

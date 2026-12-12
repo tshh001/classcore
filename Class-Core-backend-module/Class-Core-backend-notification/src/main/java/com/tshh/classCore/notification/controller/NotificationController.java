@@ -3,6 +3,7 @@ package com.tshh.classCore.notification.controller;
 
 import org.springframework.http.MediaType;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.*;
+import com.tshh.classCore.notification.entity.Feedback;
 import com.tshh.classCore.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,8 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tshh.classCore.common.entity.PageEntity;
 import cn.dev33.satoken.util.SaResult;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,10 +32,9 @@ public class NotificationController {
 
 
     @GetMapping("/notifications")
-    public SaResult notifications(@RequestParam("pageNum") Long pageNum,
-                                                    @RequestParam("pageSize") Long pageSize,
+    public SaResult notifications(@Valid @ModelAttribute PageEntity<?> pageBean,
                                                     @RequestParam(value = "read", required = false) Boolean read) {
-        return notificationService.notifications(pageNum, pageSize, read);
+        return notificationService.notifications(pageBean.getPageNum(), pageBean.getPageSize(), read);
     }
 
     @PutMapping("/notifications/{notificationId}/read")
@@ -46,19 +48,17 @@ public class NotificationController {
     }
 
     @GetMapping("/announcements")
-    public SaResult announcements(@RequestParam("pageNum") Long pageNum,
-                                                    @RequestParam("pageSize") Long pageSize) {
-        return notificationService.announcements(pageNum, pageSize);
+    public SaResult announcements(@Valid @ModelAttribute PageEntity<?> pageBean) {
+        return notificationService.announcements(pageBean.getPageNum(), pageBean.getPageSize());
     }
 
     @PostMapping(value = "/feedback", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult submitFeedback(@RequestBody FeedbackInput request) {
+    public SaResult submitFeedback(@RequestBody Feedback request) {
         return notificationService.submitFeedback(request);
     }
 
     @GetMapping("/feedback/mine")
-    public SaResult myFeedback(@RequestParam("pageNum") Long pageNum,
-                                            @RequestParam("pageSize") Long pageSize) {
-        return notificationService.myFeedback(pageNum, pageSize);
+    public SaResult myFeedback(@Valid @ModelAttribute PageEntity<?> pageBean) {
+        return notificationService.myFeedback(pageBean.getPageNum(), pageBean.getPageSize());
     }
 }

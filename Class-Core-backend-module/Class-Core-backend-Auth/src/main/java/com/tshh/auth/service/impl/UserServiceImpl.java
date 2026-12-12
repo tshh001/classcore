@@ -1,5 +1,6 @@
 package com.tshh.auth.service.impl;
 
+import com.tshh.auth.result.AuthResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.mapper.SysUserMapper;
@@ -8,7 +9,6 @@ import com.tshh.auth.entity.vo.CaptchaVO;
 import com.tshh.auth.service.CaptchaService;
 import com.tshh.auth.service.UserService;
 import com.tshh.classCore.common.exception.BusinessException;
-import com.tshh.classCore.common.result.ResponseCodes;
 import org.springframework.dao.DuplicateKeyException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -78,7 +78,7 @@ public class UserServiceImpl implements UserService {
     }
 
     private BusinessException authError(String message) {
-        return new BusinessException(ResponseCodes.Module.AUTH.errorCode(), message);
+        return new BusinessException(AuthResponseCodes.BUSINESS_ERROR, message);
     }
 
     private boolean isBlank(String value) {
