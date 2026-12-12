@@ -1,0 +1,77 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${CLASSCORE_DB_NAME:-class_core}
+      MYSQL_USER: ${CLASSCORE_DB_USER:-classcore}
+      MYSQL_PASSWORD: ${CLASSCORE_DB_PASSWORD:?Set CLASSCORE_DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${CLASSCORE_DB_ROOT_PASSWORD:?Set CLASSCORE_DB_ROOT_PASSWORD in .env}
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./Class-Core-backend-boot/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$CLASSCORE_REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      CLASSCORE_REDIS_PASSWORD: ${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env}
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${CLASSCORE_DB_NAME:-class_core}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${CLASSCORE_DB_USER:-classcore}
+      SPRING_DATASOURCE_PASSWORD: ${CLASSCORE_DB_PASSWORD:?Set CLASSCORE_DB_PASSWORD in .env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env}
+      CLASSCORE_WECHAT_APP_ID: ${CLASSCORE_WECHAT_APP_ID:-}
+      CLASSCORE_WECHAT_APP_SECRET: ${CLASSCORE_WECHAT_APP_SECRET:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      CLASSCORE_BACKUP_DIR: /app/data/backups
+      CLASSCORE_BACKUP_SCHEDULE_POLL_INTERVAL_MS: ${CLASSCORE_BACKUP_SCHEDULE_POLL_INTERVAL_MS:-30000}
+      CLASSCORE_BACKUP_SCHEDULE_INITIAL_DELAY_MS: ${CLASSCORE_BACKUP_SCHEDULE_INITIAL_DELAY_MS:-10000}
+      CLASSCORE_BACKUP_RETENTION_POLL_INTERVAL_MS: ${CLASSCORE_BACKUP_RETENTION_POLL_INTERVAL_MS:-3600000}
+      CLASSCORE_BACKUP_RETENTION_INITIAL_DELAY_MS: ${CLASSCORE_BACKUP_RETENTION_INITIAL_DELAY_MS:-120000}
+      CLASSCORE_MATERIAL_STORAGE_DIR: /app/data/materials
+      TZ: Asia/Shanghai
+    ports:
+      - "${CLASSCORE_API_PORT:-8085}:8085"
+    volumes:
+      - backend-data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "status=$$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8085/core/auth/me); [ \"$$status\" != \"000\" ]"]
+      interval: 20s
+      timeout: 10s
+      retries: 12
+      start_period: 90s
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:
+  backend-data:
