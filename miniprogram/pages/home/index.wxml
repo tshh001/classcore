@@ -1,0 +1,63 @@
+<view class="page-shell home-page">
+  <view class="home-top">
+    <view>
+      <text class="eyebrow">YOUR LEARNING SPACE</text>
+      <text class="welcome">{{greeting}}，{{user.name || user.account || '同学'}}</text>
+    </view>
+    <view class="avatar">{{initial}}</view>
+  </view>
+
+  <view class="hero-card">
+    <view class="hero-orbit"></view>
+    <text class="hero-label">今天也向前一点</text>
+    <text class="hero-title">把好奇心，<text>变成能力。</text></text>
+    <text class="hero-copy">课程与进度都在这里，慢慢来，持续就好。</text>
+    <button class="hero-action" bindtap="openCourses">浏览我的课程 <text>↗</text></button>
+    <view class="hero-index">01 <text>/ 03</text></view>
+  </view>
+
+  <view class="status-row">
+    <view class="status-card surface">
+      <view class="status-icon pulse"></view>
+      <view>
+        <text class="status-value">{{connectionState}}</text>
+        <text class="status-label">学习空间在线</text>
+      </view>
+    </view>
+    <view class="status-card surface">
+      <view class="notice-number">{{pendingCount}}</view>
+      <view>
+        <text class="status-value">待查看</text>
+        <text class="status-label">条新通知</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="section-head">
+    <view>
+      <text class="eyebrow">WHAT'S NEW</text>
+      <text class="section-title">最近公告</text>
+    </view>
+    <text class="section-arrow">↗</text>
+  </view>
+
+  <view wx:if="{{announcements.length}}" class="announcement-list">
+    <view wx:for="{{announcements}}" wx:key="id" class="announcement surface">
+      <view class="announcement-mark"></view>
+      <view class="announcement-body">
+        <text class="announcement-title">{{item.title}}</text>
+        <text class="announcement-copy">{{item.content}}</text>
+      </view>
+      <text wx:if="{{item.pinned}}" class="pin-label">置顶</text>
+    </view>
+  </view>
+  <view wx:else class="empty-note surface">
+    <text class="empty-title">暂时没有新公告</text>
+    <text class="muted">有重要消息时，它会出现在这里。</text>
+  </view>
+
+  <view class="home-footnote">
+    <text>一堂课，一点进步。</text>
+    <text>知序 · CLASSCORE</text>
+  </view>
+</view>

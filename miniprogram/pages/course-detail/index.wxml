@@ -1,0 +1,24 @@
+<view class="page-shell detail-page">
+  <view wx:if="{{loading}}" class="loading-note">正在打开课程…</view>
+  <view wx:elif="{{course}}">
+    <view class="eyebrow">COURSE OVERVIEW</view>
+    <view class="detail-hero">
+      <text class="detail-kicker">{{course.semester || '学习空间'}}</text>
+      <text class="detail-name">{{course.name}}</text>
+      <text class="detail-status">{{course.statusLabel}}</text>
+      <view class="detail-decoration">C</view>
+    </view>
+
+    <view class="eyebrow detail-section-label">COURSE NOTES</view>
+    <view class="detail-list surface">
+      <view class="detail-line">
+        <text class="detail-label">考核方式</text>
+        <text class="detail-value">{{course.assessmentMethod || '未设置'}}</text>
+      </view>
+      <view class="detail-line">
+        <text class="detail-label">创建时间</text>
+        <text class="detail-value">{{course.createdAt || '未记录'}}</text>
+      </view>
+    </view>
+  </view>
+</view>
