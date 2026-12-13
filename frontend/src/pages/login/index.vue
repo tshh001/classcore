@@ -1,0 +1,183 @@
+<script setup>
+import { onLoad } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { api } from '../../services/api'
+import { notifyError } from '../../services/format'
+import { startHeartbeat } from '../../services/session'
+
+const mode = ref('account')
+const busy = ref(false)
+const captcha = reactive({ captchaKey: '', captchaImg: '' })
+const form = reactive({ account: '', password: '', captchaCode: '' })
+
+onLoad(() => {
+  // #ifdef MP-WEIXIN
+  mode.value = 'wechat'
+  // #endif
+  if (uni.getStorageSync('tokenValue')) {
+    uni.switchTab({ url: '/pages/home/index' })
+    return
+  }
+  refreshCaptcha()
+})
+
+async function refreshCaptcha() {
+  try {
+    Object.assign(captcha, await api.get('/user/captcha'))
+    form.captchaCode = ''
+  } catch (error) {
+    notifyError(error)
+  }
+}
+
+async function submitAccount(register = false) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const body = {
+      account: form.account.trim(),
+      password: form.password,
+      captchaKey: captcha.captchaKey,
+      captchaCode: form.captchaCode.trim()
+    }
+    if (register) {
+      await api.post('/user/register', body)
+      mode.value = 'account'
+      uni.showToast({ title: '账号已创建，请登录', icon: 'none' })
+      await refreshCaptcha()
+      return
+    }
+    enter(await api.post('/auth/login', body), false)
+  } catch (error) {
+    notifyError(error)
+    await refreshCaptcha()
+  } finally {
+    busy.value = false
+  }
+}
+
+// #ifdef MP-WEIXIN
+async function submitWechat() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const login = await uni.login({ provider: 'weixin' })
+    if (!login.code) throw new Error('暂时无法获取微信授权码')
+    const result = await api.post('/auth/wechat/login', {
+      code: login.code,
+      captchaKey: captcha.captchaKey,
+      captchaCode: form.captchaCode.trim()
+    })
+    enter(result, true)
+  } catch (error) {
+    notifyError(error)
+    await refreshCaptcha()
+  } finally {
+    busy.value = false
+  }
+}
+// #endif
+
+function enter(result, wechatBound) {
+  uni.setStorageSync('tokenName', result.tokenName)
+  uni.setStorageSync('tokenValue', result.tokenValue)
+  uni.setStorageSync('currentUser', result.user)
+  uni.setStorageSync('wechatBound', wechatBound)
+  startHeartbeat()
+  uni.switchTab({ url: '/pages/home/index' })
+}
+</script>
+
+<template>
+  <view class="login-shell">
+    <view class="brand">
+      <view class="brand-mark"><view /><view /><view /></view>
+      <text class="brand-name">知序</text>
+      <text class="brand-caption">CLASSCORE · LEARNING SPACE</text>
+    </view>
+    <view class="hero-copy">
+      <text class="eyebrow">A QUIETER WAY TO LEARN</text>
+      <text class="hero-title">让每一次学习，<text>都有迹可循。</text></text>
+      <text class="hero-subtitle">课程、练习与成长，都在一个清晰的空间。</text>
+    </view>
+
+    <view class="login-card surface">
+      <view class="mode-tabs">
+        <!-- #ifdef MP-WEIXIN -->
+        <text :class="{ active: mode === 'wechat' }" @tap="mode = 'wechat'">微信登录</text>
+        <!-- #endif -->
+        <text :class="{ active: mode === 'account' }" @tap="mode = 'account'">账号登录</text>
+        <text :class="{ active: mode === 'register' }" @tap="mode = 'register'">创建账号</text>
+      </view>
+
+      <text class="card-title">{{ mode === 'wechat' ? '微信继续' : mode === 'register' ? '创建你的账号' : '欢迎回来' }}</text>
+      <text class="card-subtitle">用一个账号，连接你的全部课程</text>
+
+      <template v-if="mode !== 'wechat'">
+        <text class="field-label">账号</text>
+        <input v-model="form.account" class="form-input" placeholder="请输入账号" maxlength="100" />
+        <text class="field-label">密码</text>
+        <input v-model="form.password" class="form-input" password placeholder="至少 8 位" maxlength="72" />
+      </template>
+
+      <text v-else class="wechat-hint">使用已绑定的微信账号进入学习空间</text>
+      <view class="captcha-row">
+        <input v-model="form.captchaCode" class="form-input captcha-field" placeholder="输入图形验证码" maxlength="8" />
+        <image class="captcha-image" :src="captcha.captchaImg" mode="aspectFill" @tap="refreshCaptcha" />
+      </view>
+
+      <button v-if="mode === 'wechat'" class="primary-button wechat-button" :loading="busy" :disabled="busy" @tap="submitWechat">
+        <text class="wechat-glyph">W</text> 使用微信登录
+      </button>
+      <button v-else class="primary-button" :loading="busy" :disabled="busy" @tap="submitAccount(mode === 'register')">
+        {{ mode === 'register' ? '创建账号' : '登录' }}
+      </button>
+      <text class="hint" @tap="refreshCaptcha">验证码看不清？轻触图片刷新</text>
+      <!-- #ifdef MP-WEIXIN -->
+      <text v-if="mode === 'wechat'" class="hint">首次使用微信，请先账号登录后绑定</text>
+      <!-- #endif -->
+    </view>
+    <view class="login-footer"><text>一堂课，一点进步。</text><text>微信小程序 · H5 · iOS · Android</text></view>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.login-shell {
+  min-height: 100vh;
+  padding: 46rpx 34rpx 50rpx;
+  box-sizing: border-box;
+  background: radial-gradient(ellipse at 92% 3%, rgba(201, 111, 76, .15), transparent 34%), var(--paper);
+}
+.brand { display: flex; align-items: center; position: relative; height: 66rpx; }
+.brand-mark { display: flex; align-items: flex-end; gap: 5rpx; width: 40rpx; height: 36rpx; margin-right: 12rpx; }
+.brand-mark view { width: 8rpx; border-radius: 8rpx; background: var(--clay); }
+.brand-mark view:nth-child(1) { height: 17rpx; }
+.brand-mark view:nth-child(2) { height: 28rpx; background: var(--forest); }
+.brand-mark view:nth-child(3) { height: 23rpx; background: #87907e; }
+.brand-name { color: var(--forest); font: 700 34rpx Georgia, serif; letter-spacing: 2rpx; }
+.brand-caption { position: absolute; right: 0; color: #97988f; font-size: 15rpx; letter-spacing: 2rpx; }
+.hero-copy { display: flex; flex-direction: column; margin: 84rpx 0 42rpx; }
+.hero-title { margin-top: 21rpx; color: var(--ink); font: 500 46rpx/1.45 Georgia, serif; }
+.hero-title text { color: var(--clay); }
+.hero-subtitle { margin-top: 17rpx; color: #777b74; font-size: 23rpx; }
+.login-card { padding: 10rpx 28rpx 32rpx; }
+.mode-tabs { display: flex; justify-content: space-between; padding: 20rpx 0 24rpx; border-bottom: 1rpx solid #ecebe4; }
+.mode-tabs text { position: relative; padding: 8rpx 2rpx; color: #999b93; font-size: 22rpx; }
+.mode-tabs .active { color: var(--forest); font-weight: 700; }
+.mode-tabs .active::after { position: absolute; right: 0; bottom: -25rpx; left: 0; height: 4rpx; border-radius: 4rpx; background: var(--clay); content: ""; }
+.card-title { display: block; margin-top: 30rpx; color: var(--forest); font: 500 36rpx Georgia, serif; }
+.card-subtitle, .wechat-hint { display: block; margin: 10rpx 0 26rpx; color: #898c84; font-size: 21rpx; }
+.field-label { display: block; color: #6d726b; font-size: 20rpx; }
+.captcha-row { display: flex; gap: 14rpx; align-items: center; margin: 22rpx 0; }
+.captcha-field { flex: 1; min-width: 0; margin: 0; }
+.captcha-image { width: 220rpx; height: 84rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: white; }
+.wechat-button { background: #315a46; }
+.wechat-glyph { margin-right: 16rpx; color: #c7df8c; font: 700 32rpx Georgia, serif; }
+.hint { display: block; margin-top: 18rpx; color: #8c8f87; font-size: 20rpx; text-align: center; }
+.login-footer { display: flex; justify-content: space-between; margin-top: 34rpx; color: #a0a097; font-size: 17rpx; letter-spacing: 1rpx; }
+@media screen and (min-width: 768px) {
+  .login-shell { max-width: 620px; margin: 0 auto; padding-top: 8vh; }
+  .hero-copy { margin-top: 80px; }
+  .login-card { padding: 16px 28px 30px; }
+}
+</style>

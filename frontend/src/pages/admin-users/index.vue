@@ -1,0 +1,215 @@
+<script setup>
+import { onShow } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { api } from '../../services/api'
+import { isAdmin, notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
+
+const userPage = usePagedList()
+const users = userPage.items
+const hasMoreUsers = userPage.hasMore
+const loadingUsers = userPage.loading
+const userTotal = userPage.total
+const roles = ref([])
+const permissions = ref([])
+const selectedRoleId = ref('')
+const selectedPermissions = ref([])
+const activeTab = ref('users')
+const keyword = ref('')
+const creating = ref(false)
+const form = reactive({ account: '', name: '', initialPassword: '', roles: [] })
+const busy = ref(false)
+
+onShow(load)
+
+async function load(reset = true) {
+  if (!requireSession()) return
+  if (!isAdmin()) {
+    uni.showToast({ title: '当前账号没有管理权限', icon: 'none' })
+    uni.navigateBack()
+    return
+  }
+  try {
+    const [_, roleList] = await Promise.all([
+      userPage.load((pageNum, pageSize) => api.get(pagedUrl('/admin/users', pageNum, pageSize, {
+        account: keyword.value.trim()
+      })), reset),
+      roles.value.length ? Promise.resolve(roles.value) : api.get('/admin/roles')
+    ])
+    roles.value = Array.isArray(roleList) ? roleList : []
+    if (!selectedRoleId.value && roles.value.length) selectedRoleId.value = roles.value[0].id
+    if (activeTab.value === 'permissions') await loadRolePermissions()
+  } catch (error) { notifyError(error) }
+}
+
+async function switchTab(tab) {
+  activeTab.value = tab
+  if (tab === 'permissions') await loadRolePermissions()
+}
+
+async function loadRolePermissions() {
+  if (!roles.value.length) {
+    try { roles.value = await api.get('/admin/roles') }
+    catch (error) { notifyError(error); return }
+  }
+  if (!permissions.value.length) {
+    try { permissions.value = await api.get('/admin/permissions') }
+    catch (error) { notifyError(error); return }
+  }
+  if (!selectedRoleId.value && roles.value.length) selectedRoleId.value = roles.value[0].id
+  if (!selectedRoleId.value) return
+  try { selectedPermissions.value = await api.get(`/admin/roles/${encodeURIComponent(selectedRoleId.value)}/permissions`) }
+  catch (error) { notifyError(error) }
+}
+
+async function changeRole(roleId) {
+  selectedRoleId.value = roleId
+  await loadRolePermissions()
+}
+
+function togglePermission(permissionId) {
+  selectedPermissions.value = selectedPermissions.value.includes(permissionId)
+    ? selectedPermissions.value.filter(id => id !== permissionId)
+    : [...selectedPermissions.value, permissionId]
+}
+
+async function savePermissions() {
+  try {
+    await api.put(`/admin/roles/${encodeURIComponent(selectedRoleId.value)}/permissions`, {
+      permissionIds: selectedPermissions.value
+    })
+    uni.showToast({ title: '角色权限已更新', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function toggleStatus(user) {
+  const status = user.status === 1 ? 0 : 1
+  try {
+    await api.put(`/admin/users/${encodeURIComponent(user.id)}/status`, { status })
+    user.status = status
+    uni.showToast({ title: status === 1 ? '账号已启用' : '账号已停用', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function toggleRole(user, role) {
+  const currentRoleIds = roles.value.filter(item => user.roles?.includes(item.code)).map(item => item.id)
+  const roleIds = currentRoleIds.includes(role.id)
+    ? currentRoleIds.filter(id => id !== role.id)
+    : [...currentRoleIds, role.id]
+  try {
+    await api.put(`/admin/users/${encodeURIComponent(user.id)}/roles`, { roleIds })
+    user.roles = roles.value.filter(item => roleIds.includes(item.id)).map(item => item.code)
+  } catch (error) { notifyError(error) }
+}
+
+async function createUser() {
+  if (!form.account.trim() || !form.name.trim() || form.initialPassword.length < 8) {
+    return uni.showToast({ title: '账号、姓名必填，初始密码至少 8 位', icon: 'none' })
+  }
+  busy.value = true
+  try {
+    await api.post('/admin/users', {
+      account: form.account.trim(),
+      name: form.name.trim(),
+      initialPassword: form.initialPassword,
+      roles: form.roles.map(id => roles.value.find(item => item.id === id)?.code).filter(Boolean)
+    })
+    Object.assign(form, { account: '', name: '', initialPassword: '', roles: [] })
+    creating.value = false
+    await load()
+  } catch (error) { notifyError(error) }
+  finally { busy.value = false }
+}
+
+function toggleCreateRole(role) {
+  form.roles = form.roles.includes(role.id)
+    ? form.roles.filter(id => id !== role.id)
+    : [...form.roles, role.id]
+}
+</script>
+
+<template>
+  <view class="app-shell users-page">
+    <view class="eyebrow">ACCOUNT & ACCESS</view>
+    <text class="display-title">每个账号，都有位置。</text>
+    <view class="row-between action-row">
+      <input v-model="keyword" class="form-input search-input" placeholder="搜索账号" confirm-type="search" @confirm="load" />
+      <button class="secondary-button search-button" @tap="load">搜索</button>
+    </view>
+    <view class="tabs">
+      <text :class="{ active: activeTab === 'users' }" @tap="switchTab('users')">用户管理</text>
+      <text :class="{ active: activeTab === 'permissions' }" @tap="switchTab('permissions')">角色权限</text>
+    </view>
+    <template v-if="activeTab === 'users'">
+    <button class="primary-button create-toggle" @tap="creating = !creating">＋ 创建用户</button>
+    <view v-if="creating" class="surface create-card">
+      <text class="form-title">新增账号</text>
+      <input v-model="form.account" class="form-input" placeholder="登录账号" maxlength="100" />
+      <input v-model="form.name" class="form-input" placeholder="用户姓名" maxlength="100" />
+      <input v-model="form.initialPassword" class="form-input" password placeholder="初始密码（至少 8 位）" maxlength="72" />
+      <view class="role-options"><text v-for="role in roles" :key="role.id" :class="['role-chip', { selected: form.roles.includes(role.id) }]" @tap="toggleCreateRole(role)">{{ role.name }}</text></view>
+      <button class="primary-button" :loading="busy" @tap="createUser">创建账号</button>
+    </view>
+    <view class="row-between list-summary"><text>用户</text><text>{{ users.length }} / {{ userTotal }}</text></view>
+    <view v-for="user in users" :key="user.id" class="surface user-card">
+      <view class="row-between"><view><text class="user-name">{{ user.name }}</text><text class="account">{{ user.account }}</text></view>
+        <text :class="['status', { disabled: user.status !== 1 }]">{{ user.status === 1 ? '正常' : '已停用' }}</text>
+      </view>
+      <view class="role-options">
+        <text v-for="role in roles" :key="role.id" :class="['role-chip', { selected: user.roles?.includes(role.code) }]" @tap="toggleRole(user, role)">{{ role.name }}</text>
+      </view>
+      <view class="row-between user-bottom"><text class="muted">{{ user.department || user.className || '未填写组织信息' }}</text><text class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view>
+    </view>
+    <view v-if="!users.length" class="surface empty">没有匹配的用户。</view>
+    <view class="pagination-control">
+      <button v-if="hasMoreUsers" class="secondary-button" :loading="loadingUsers" @tap="load(false)">加载更多用户</button>
+      <text v-else>已显示 {{ users.length }} / {{ userTotal }} 位用户</text>
+    </view>
+    </template>
+    <template v-else>
+      <picker :range="roles" range-key="name" :value="Math.max(0, roles.findIndex(role => role.id === selectedRoleId))" @change="changeRole(roles[Number($event.detail.value)]?.id)">
+        <view class="surface role-picker">为角色配置权限：{{ roles.find(role => role.id === selectedRoleId)?.name || '选择角色' }}⌄</view>
+      </picker>
+      <view class="permission-list">
+        <view v-for="permission in permissions" :key="permission.id" :class="['surface', 'permission-row', { selected: selectedPermissions.includes(permission.id) }]" @tap="togglePermission(permission.id)">
+          <view><text class="permission-name">{{ permission.name }}</text><text class="permission-code">{{ permission.code }}</text></view>
+          <text class="permission-check">{{ selectedPermissions.includes(permission.id) ? '✓' : '+' }}</text>
+        </view>
+      </view>
+      <button class="primary-button save-permissions" @tap="savePermissions">保存角色权限</button>
+    </template>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.users-page { padding-top: 42rpx; padding-bottom: 40rpx; }
+.action-row { gap: 10rpx; align-items: center; }
+.search-input { flex: 1; margin: 12rpx 0; }
+.search-button { width: 125rpx; min-height: 70rpx; flex: 0 0 125rpx; padding: 0; font-size: 18rpx; }
+.create-toggle { margin: 8rpx 0 16rpx; }
+.create-card, .user-card { margin-bottom: 12rpx; padding: 18rpx; }
+.form-title { display: block; margin-bottom: 11rpx; color: var(--forest); font-size: 23rpx; font-weight: 600; }
+.role-options { display: flex; flex-wrap: wrap; gap: 9rpx; margin: 14rpx 0; }
+.role-chip { padding: 9rpx 14rpx; border: 1rpx solid #e2e1d8; border-radius: 30rpx; color: #858981; font-size: 17rpx; }
+.role-chip.selected { border-color: #9bab98; background: #edf1e9; color: #526954; }
+.user-name { display: block; color: #354139; font-size: 22rpx; font-weight: 600; }
+.account { display: block; margin-top: 5rpx; color: #999b93; font-size: 17rpx; }
+.status { color: #648067; font-size: 17rpx; }
+.status.disabled { color: #b2634c; }
+.user-bottom { border-top: 1rpx solid #efeee8; padding-top: 12rpx; }
+.muted { color: #989a92; font-size: 17rpx; }
+.text-action { color: #a45e49; font-size: 18rpx; }
+.empty { padding: 35rpx; color: #92958d; text-align: center; }
+.tabs { display: flex; gap: 25rpx; margin: 14rpx 0; border-bottom: 1rpx solid #e8e5dc; }
+.tabs text { padding: 12rpx 1rpx; color: #999b93; font-size: 19rpx; }
+.tabs .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
+.role-picker { margin: 14rpx 0; padding: 18rpx; color: #5e695f; font-size: 20rpx; }
+.permission-list { display: flex; flex-direction: column; gap: 9rpx; }
+.permission-row { display: flex; align-items: center; justify-content: space-between; padding: 14rpx; }
+.permission-row.selected { border-color: #9bab98; background: #f0f3eb; }
+.permission-name, .permission-code { display: block; }
+.permission-name { color: #424d43; font-size: 19rpx; }
+.permission-code { margin-top: 5rpx; color: #9a9c94; font-size: 15rpx; }
+.permission-check { color: var(--clay); font-size: 23rpx; }
+.save-permissions { margin-top: 17rpx; }
+</style>

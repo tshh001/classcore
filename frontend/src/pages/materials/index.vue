@@ -1,0 +1,152 @@
+<script setup>
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { api, download, upload } from '../../services/api'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
+
+const courseId = ref('')
+const course = ref(null)
+const materialPage = usePagedList()
+const materials = materialPage.items
+const hasMore = materialPage.hasMore
+const loading = materialPage.loading
+const total = materialPage.total
+const busy = ref(false)
+const visibility = ref('ALL_MEMBERS')
+const downloadable = ref(true)
+const canManage = computed(() => {
+  const user = uni.getStorageSync('currentUser') || {}
+  return (user.roles || []).includes('admin') || course.value?.teacherId === user.id
+})
+
+onLoad(options => { courseId.value = options.courseId || '' })
+onShow(load)
+
+async function load(reset = true) {
+  if (!courseId.value || !requireSession()) return
+  try {
+    const [_, courseInfo] = await Promise.all([
+      materialPage.load((pageNum, pageSize) => api.get(pagedUrl(
+        `/courses/${encodeURIComponent(courseId.value)}/materials`,
+        pageNum,
+        pageSize
+      )), reset),
+      api.get(`/courses/${encodeURIComponent(courseId.value)}`)
+    ])
+    course.value = courseInfo
+  } catch (error) { notifyError(error) }
+}
+
+function chooseFile() {
+  if (busy.value) return
+  const options = {
+    count: 1,
+    success: async result => {
+      const file = (result.tempFiles || [])[0]
+      const path = file?.path || file?.tempFilePath
+      if (!file || !path) return uni.showToast({ title: '无法读取所选文件', icon: 'none' })
+      const name = file.name || file.namePath?.split('/').pop() || '课程资料'
+      busy.value = true
+      try {
+        await upload(`/courses/${encodeURIComponent(courseId.value)}/materials`, path, {
+          name,
+          visibility: visibility.value,
+          downloadable: String(downloadable.value)
+        })
+        await load()
+        uni.showToast({ title: '资料上传完成', icon: 'success' })
+      } catch (error) { notifyError(error) }
+      finally { busy.value = false }
+    },
+    fail: error => {
+      if (!String(error?.errMsg || '').toLowerCase().includes('cancel')) notifyError(error)
+    }
+  }
+  // #ifdef MP-WEIXIN
+  uni.chooseMessageFile(options)
+  // #endif
+  // #ifndef MP-WEIXIN
+  uni.chooseFile(options)
+  // #endif
+}
+
+async function openMaterial(material) {
+  try {
+    await download(`/materials/${encodeURIComponent(material.id)}/download`, material.name)
+  } catch (error) { notifyError(error) }
+}
+
+async function removeMaterial(material) {
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title: '删除课程资料',
+    content: `确认删除“${material.name}”？`,
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    await api.delete(`/materials/${encodeURIComponent(material.id)}`)
+    materials.value = materials.value.filter(item => item.id !== material.id)
+    total.value = Math.max(0, total.value - 1)
+  } catch (error) { notifyError(error) }
+}
+
+function sizeLabel(size) {
+  if (!size) return '文件'
+  return size < 1048576 ? `${Math.max(1, Math.round(size / 1024))} KB` : `${(size / 1048576).toFixed(1)} MB`
+}
+</script>
+
+<template>
+  <view class="app-shell materials-page">
+    <view class="eyebrow">COURSE MATERIALS</view>
+    <text class="display-title">让资料，各得其所。</text>
+    <text class="subtitle">课程文件统一存放，随时回到学习现场。</text>
+    <view v-if="canManage" class="surface upload-card">
+      <text class="upload-title">添加课程资料</text>
+      <view class="options-row">
+        <picker :range="['ALL_MEMBERS', 'TEACHER_ONLY']" @change="visibility = ['ALL_MEMBERS', 'TEACHER_ONLY'][Number($event.detail.value)]">
+          <text class="setting-chip">可见范围：{{ visibility === 'ALL_MEMBERS' ? '全体成员' : '仅教师' }}⌄</text>
+        </picker>
+        <label class="setting-chip"><switch :checked="downloadable" color="#57705d" @change="downloadable = $event.detail.value" />允许下载</label>
+      </view>
+      <button class="primary-button" :loading="busy" @tap="chooseFile">选择文件并上传</button>
+    </view>
+    <view class="material-list">
+      <view v-for="material in materials" :key="material.id" class="surface material-card">
+        <view class="file-mark">▤</view>
+        <view class="file-copy">
+          <text class="file-name">{{ material.name }}</text>
+          <text class="file-meta">{{ sizeLabel(material.size) }} · {{ material.createdAt || '课程资料' }}</text>
+        </view>
+        <text class="open-action" @tap="openMaterial(material)">打开</text>
+        <text v-if="canManage" class="remove-action" @tap="removeMaterial(material)">删除</text>
+      </view>
+    </view>
+    <view v-if="!materials.length" class="surface empty">还没有分享给课程的资料。</view>
+    <view class="pagination-control">
+      <button v-if="hasMore" class="secondary-button" :loading="loading" @tap="load(false)">加载更多资料</button>
+      <text v-else>已显示 {{ materials.length }} / {{ total }} 份资料</text>
+    </view>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.materials-page { padding-top: 42rpx; }
+.subtitle { display: block; margin-top: -12rpx; color: var(--muted); font-size: 21rpx; }
+.upload-card { margin-top: 22rpx; padding: 18rpx; }
+.upload-title { display: block; margin-bottom: 12rpx; color: var(--forest); font-size: 22rpx; font-weight: 600; }
+.options-row { display: flex; flex-wrap: wrap; gap: 10rpx; margin-bottom: 14rpx; }
+.setting-chip { display: flex; min-height: 54rpx; align-items: center; padding: 5rpx 12rpx; border-radius: 12rpx; background: #f3f2ec; color: #777b74; font-size: 17rpx; }
+.setting-chip switch { margin-left: -10rpx; transform: scale(.7); }
+.material-list { display: flex; flex-direction: column; gap: 12rpx; margin-top: 18rpx; }
+.material-card { display: flex; align-items: center; padding: 17rpx; }
+.file-mark { display: flex; width: 58rpx; height: 66rpx; align-items: center; justify-content: center; margin-right: 14rpx; border-radius: 12rpx; background: #e9eee5; color: #637a65; font-size: 28rpx; }
+.file-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+.file-name { overflow: hidden; color: #39433b; font-size: 20rpx; text-overflow: ellipsis; white-space: nowrap; }
+.file-meta { margin-top: 7rpx; color: #999b93; font-size: 16rpx; }
+.open-action, .remove-action { margin-left: 12rpx; color: var(--clay); font-size: 18rpx; }
+.remove-action { color: #b86048; }
+.empty { margin-top: 20rpx; padding: 36rpx; color: #91958d; text-align: center; }
+</style>

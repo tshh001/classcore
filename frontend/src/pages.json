@@ -1,0 +1,41 @@
+{
+  "pages": [
+    { "path": "pages/login/index", "style": { "navigationBarTitleText": "欢迎来到知序" } },
+    { "path": "pages/home/index", "style": { "navigationBarTitleText": "学习概览" } },
+    { "path": "pages/courses/index", "style": { "navigationBarTitleText": "课程" } },
+    { "path": "pages/course-detail/index", "style": { "navigationBarTitleText": "课程空间" } },
+    { "path": "pages/course-members/index", "style": { "navigationBarTitleText": "课程成员" } },
+    { "path": "pages/course-applications/index", "style": { "navigationBarTitleText": "加入申请" } },
+    { "path": "pages/quiz-list/index", "style": { "navigationBarTitleText": "测验" } },
+    { "path": "pages/quiz-attempt/index", "style": { "navigationBarTitleText": "开始测验", "navigationBarBackButton": false } },
+    { "path": "pages/question-bank/index", "style": { "navigationBarTitleText": "题库" } },
+    { "path": "pages/discussion-list/index", "style": { "navigationBarTitleText": "课程讨论" } },
+    { "path": "pages/discussion-detail/index", "style": { "navigationBarTitleText": "研讨空间" } },
+    { "path": "pages/vote-list/index", "style": { "navigationBarTitleText": "课程投票" } },
+    { "path": "pages/vote-detail/index", "style": { "navigationBarTitleText": "参与投票" } },
+    { "path": "pages/materials/index", "style": { "navigationBarTitleText": "课程资料" } },
+    { "path": "pages/notifications/index", "style": { "navigationBarTitleText": "通知中心" } },
+    { "path": "pages/profile/index", "style": { "navigationBarTitleText": "我的空间" } },
+    { "path": "pages/admin/index", "style": { "navigationBarTitleText": "管理工作台" } },
+    { "path": "pages/admin-users/index", "style": { "navigationBarTitleText": "用户与角色" } },
+    { "path": "pages/admin-tools/index", "style": { "navigationBarTitleText": "审核与系统管理" } }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#f5f2eb",
+    "backgroundColor": "#f5f2eb",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#85857f",
+    "selectedColor": "#bd5c3d",
+    "backgroundColor": "#fbfaf7",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "概览" },
+      { "pagePath": "pages/courses/index", "text": "课程" },
+      { "pagePath": "pages/notifications/index", "text": "消息" },
+      { "pagePath": "pages/profile/index", "text": "我的" }
+    ]
+  }
+}
