@@ -2,11 +2,16 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError, pageData, requireSession } from '../../services/format'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
 const course = ref(null)
-const discussions = ref([])
+const discussionPage = usePagedList()
+const discussions = discussionPage.items
+const hasMore = discussionPage.hasMore
+const loading = discussionPage.loading
+const total = discussionPage.total
 const creating = ref(false)
 const form = reactive({ title: '', requirement: '', anonymousEnabled: false })
 const canManage = computed(() => {
@@ -17,14 +22,17 @@ const canManage = computed(() => {
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)
 
-async function load() {
+async function load(reset = true) {
   if (!courseId.value || !requireSession()) return
   try {
-    const [page, courseInfo] = await Promise.all([
-      api.get(`/courses/${encodeURIComponent(courseId.value)}/discussions?pageNum=1&pageSize=50`),
+    const [_, courseInfo] = await Promise.all([
+      discussionPage.load((pageNum, pageSize) => api.get(pagedUrl(
+        `/courses/${encodeURIComponent(courseId.value)}/discussions`,
+        pageNum,
+        pageSize
+      )), reset),
       api.get(`/courses/${encodeURIComponent(courseId.value)}`)
     ])
-    discussions.value = pageData(page)
     course.value = courseInfo
   } catch (error) { notifyError(error) }
 }
@@ -71,6 +79,10 @@ async function closeDiscussion(item) {
       </view>
     </view>
     <view v-if="!discussions.length" class="surface empty">还没有发布的研讨主题。</view>
+    <view class="pagination-control">
+      <button v-if="hasMore" class="secondary-button" :loading="loading" @tap="load(false)">加载更多研讨</button>
+      <text v-else>已显示 {{ discussions.length }} / {{ total }} 条</text>
+    </view>
     <button v-if="canManage" class="primary-button create-button" @tap="creating = !creating">＋ 发起研讨</button>
     <view v-if="creating" class="surface create-card">
       <text class="form-title">新的研讨主题</text>

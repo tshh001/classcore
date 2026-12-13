@@ -2,11 +2,20 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError, pageData, queryString, requireSession } from '../../services/format'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
-const questions = ref([])
-const loading = ref(false)
+const questionPage = usePagedList()
+const paperPage = usePagedList()
+const questions = questionPage.items
+const questionHasMore = questionPage.hasMore
+const questionLoading = questionPage.loading
+const questionTotal = questionPage.total
+const papers = paperPage.items
+const paperHasMore = paperPage.hasMore
+const paperLoading = paperPage.loading
+const paperTotal = paperPage.total
 const activeTab = ref('questions')
 const creating = ref(false)
 const saving = ref(false)
@@ -22,14 +31,13 @@ const canManage = computed(() => {
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)
 
-async function load() {
+async function load(reset = true) {
   if (!requireSession()) return
-  loading.value = true
   try {
-    const query = queryString({ pageNum: '1', pageSize: '50', courseId: courseId.value })
-    questions.value = pageData(await api.get(`/questions?${query}`))
+    await questionPage.load((pageNum, pageSize) => api.get(pagedUrl('/questions', pageNum, pageSize, {
+      courseId: courseId.value
+    })), reset)
   } catch (error) { notifyError(error) }
-  finally { loading.value = false }
 }
 
 function optionList() {
@@ -96,20 +104,19 @@ async function createPaper() {
   } catch (error) { notifyError(error) }
 }
 
-async function loadPapers() {
-  try {
-    const page = await api.get('/papers?pageNum=1&pageSize=50')
-    return pageData(page)
-  } catch (error) {
-    notifyError(error)
-    return []
+async function switchTab(tab) {
+  activeTab.value = tab
+  if (tab === 'papers') {
+    try {
+      await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)), true)
+    } catch (error) { notifyError(error) }
   }
 }
 
-const papers = ref([])
-async function switchTab(tab) {
-  activeTab.value = tab
-  if (tab === 'papers') papers.value = await loadPapers()
+async function loadMorePapers() {
+  try {
+    await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)))
+  } catch (error) { notifyError(error) }
 }
 
 function questionType(type) {
@@ -133,6 +140,10 @@ function questionType(type) {
         <text class="muted">{{ question.scope }} · {{ question.reviewStatus || '未共享' }}</text>
       </view>
       <view v-if="!questions.length" class="surface empty">还没有题目记录。</view>
+      <view class="pagination-control">
+        <button v-if="questionHasMore" class="secondary-button" :loading="questionLoading" @tap="load(false)">加载更多题目</button>
+        <text v-else>已显示 {{ questions.length }} / {{ questionTotal }} 道题目</text>
+      </view>
       <button v-if="canManage" class="primary-button action-button" @tap="creating = !creating">＋ 新建题目</button>
       <view v-if="creating" class="surface create-card">
         <text class="form-title">编写一道题目</text>
@@ -159,8 +170,12 @@ function questionType(type) {
         <text class="paper-name">{{ paper.name }}</text><text class="muted">{{ paper.questions?.length || 0 }} 道题 · {{ paper.totalScore }} 分</text>
       </view>
       <view v-if="!papers.length" class="surface empty">还没有试卷。先从题库中选择题目创建试卷。</view>
+      <view class="pagination-control">
+        <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
+        <text v-else>已显示 {{ papers.length }} / {{ paperTotal }} 份试卷</text>
+      </view>
     </template>
-    <text v-if="loading" class="loading">正在载入…</text>
+    <text v-if="questionLoading" class="loading">正在载入…</text>
   </view>
 </template>
 

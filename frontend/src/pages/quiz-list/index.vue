@@ -1,16 +1,31 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError, pageData, requireSession, userRoles } from '../../services/format'
+import { notifyError, requireSession, userRoles } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
-const availableCourses = ref([])
-const quizzes = ref([])
-const attemptsByQuiz = ref({})
-const wrongQuestions = ref([])
+const availableCoursePage = usePagedList()
+const quizPage = usePagedList()
+const wrongQuestionPage = usePagedList()
+const paperPage = usePagedList()
+const availableCourses = availableCoursePage.items
+const courseHasMore = availableCoursePage.hasMore
+const courseLoading = availableCoursePage.loading
+const courseTotal = availableCoursePage.total
+const quizzes = quizPage.items
+const quizHasMore = quizPage.hasMore
+const quizLoading = quizPage.loading
+const quizTotal = quizPage.total
+const attemptPages = reactive({})
+const wrongQuestions = wrongQuestionPage.items
+const wrongHasMore = wrongQuestionPage.hasMore
+const wrongLoading = wrongQuestionPage.loading
 const showWrongQuestions = ref(false)
-const papers = ref([])
+const papers = paperPage.items
+const paperHasMore = paperPage.hasMore
+const paperLoading = paperPage.loading
 const course = ref(null)
 const creating = ref(false)
 const title = ref('')
@@ -27,10 +42,10 @@ onLoad(options => {
 })
 onShow(load)
 
-async function loadCourses() {
+async function loadCourses(reset = true) {
   if (!requireSession()) return
   try {
-    availableCourses.value = pageData(await api.get('/courses?pageNum=1&pageSize=50'))
+    await availableCoursePage.load((pageNum, pageSize) => api.get(pagedUrl('/courses', pageNum, pageSize)), reset)
   } catch (error) { notifyError(error) }
 }
 
@@ -40,19 +55,26 @@ async function toggleWrongQuestions() {
     return
   }
   try {
-    wrongQuestions.value = pageData(await api.get(`/courses/${encodeURIComponent(courseId.value)}/wrong-questions/mine?pageNum=1&pageSize=50`))
+    await wrongQuestionPage.load((pageNum, pageSize) => api.get(pagedUrl(
+      `/courses/${encodeURIComponent(courseId.value)}/wrong-questions/mine`,
+      pageNum,
+      pageSize
+    )), true)
     showWrongQuestions.value = true
   } catch (error) { notifyError(error) }
 }
 
-async function load() {
+async function load(reset = true) {
   if (!courseId.value || !requireSession()) return
   try {
-    const [quizPage, courseInfo] = await Promise.all([
-      api.get(`/courses/${encodeURIComponent(courseId.value)}/quizzes?pageNum=1&pageSize=50`),
+    const [_, courseInfo] = await Promise.all([
+      quizPage.load((pageNum, pageSize) => api.get(pagedUrl(
+        `/courses/${encodeURIComponent(courseId.value)}/quizzes`,
+        pageNum,
+        pageSize
+      )), reset),
       api.get(`/courses/${encodeURIComponent(courseId.value)}`)
     ])
-    quizzes.value = pageData(quizPage)
     course.value = courseInfo
   } catch (error) { notifyError(error) }
 }
@@ -61,7 +83,23 @@ async function beginCreate() {
   creating.value = !creating.value
   if (!creating.value || papers.value.length) return
   try {
-    papers.value = pageData(await api.get('/papers?pageNum=1&pageSize=50'))
+    await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)), true)
+  } catch (error) { notifyError(error) }
+}
+
+async function loadMoreWrongQuestions() {
+  try {
+    await wrongQuestionPage.load((pageNum, pageSize) => api.get(pagedUrl(
+      `/courses/${encodeURIComponent(courseId.value)}/wrong-questions/mine`,
+      pageNum,
+      pageSize
+    )))
+  } catch (error) { notifyError(error) }
+}
+
+async function loadMorePapers() {
+  try {
+    await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)))
   } catch (error) { notifyError(error) }
 }
 
@@ -110,14 +148,27 @@ async function publishResults(quiz) {
 }
 
 async function toggleAttempts(quiz) {
-  if (attemptsByQuiz.value[quiz.id]) {
-    delete attemptsByQuiz.value[quiz.id]
+  if (attemptPages[quiz.id]) {
+    delete attemptPages[quiz.id]
     return
   }
+  attemptPages[quiz.id] = { items: [], pageNum: 0, total: 0, loading: false }
+  await loadAttempts(quiz)
+}
+
+async function loadAttempts(quiz) {
+  const pageState = attemptPages[quiz.id]
+  if (!pageState || pageState.loading || (pageState.pageNum > 0 && pageState.pageNum * 20 >= pageState.total)) return
+  const nextPage = pageState.pageNum + 1
+  pageState.loading = true
   try {
-    const page = await api.get(`/quizzes/${encodeURIComponent(quiz.id)}/attempts?pageNum=1&pageSize=50`)
-    attemptsByQuiz.value[quiz.id] = pageData(page)
+    const result = await api.get(pagedUrl(`/quizzes/${encodeURIComponent(quiz.id)}/attempts`, nextPage, 20))
+    const items = Array.isArray(result?.data) ? result.data : []
+    pageState.items = pageState.pageNum ? pageState.items.concat(items) : items
+    pageState.total = Number.isFinite(Number(result?.total)) ? Number(result.total) : pageState.items.length
+    pageState.pageNum = nextPage
   } catch (error) { notifyError(error) }
+  finally { pageState.loading = false }
 }
 
 function openGrading(quiz, attempt) {
@@ -156,6 +207,10 @@ function label(status) {
         <view><text class="bank-title">{{ course.name }}</text><text class="muted">{{ course.semester }}</text></view><text class="arrow">↗</text>
       </view>
       <view v-if="!availableCourses.length" class="surface empty">还没有可用课程。</view>
+      <view class="pagination-control">
+        <button v-if="courseHasMore" class="secondary-button" :loading="courseLoading" @tap="loadCourses(false)">加载更多课程</button>
+        <text v-else>已显示 {{ availableCourses.length }} / {{ courseTotal }} 门课程</text>
+      </view>
     </template>
     <template v-else>
     <view v-if="isManager" class="bank-link surface" @tap="uni.navigateTo({ url: `/pages/question-bank/index?courseId=${courseId}` })">
@@ -170,20 +225,28 @@ function label(status) {
           <button v-if="isManager && quiz.status === 'DRAFT'" class="primary-button" @tap="publish(quiz)">发布测验</button>
           <button v-else-if="!isManager && (quiz.status === 'PUBLISHED' || quiz.status === 'IN_PROGRESS')" class="primary-button" @tap="start(quiz)">进入测验</button>
           <button v-if="isManager && quiz.status === 'IN_PROGRESS'" class="secondary-button" @tap="endQuiz(quiz)">结束测验</button>
-          <button v-if="isManager && quiz.status === 'ENDED'" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptsByQuiz[quiz.id] ? '收起作答' : '查看作答' }}</button>
+          <button v-if="isManager && quiz.status === 'ENDED'" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptPages[quiz.id] ? '收起作答' : '查看作答' }}</button>
           <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="publishResults(quiz)">公布成绩</button>
           <button v-if="!isManager && quiz.status === 'ENDED' && quiz.resultsPublished" class="secondary-button" @tap="openResults(quiz)">查看成绩</button>
         </view>
-        <view v-if="attemptsByQuiz[quiz.id]" class="attempt-list">
-          <view v-for="attempt in attemptsByQuiz[quiz.id]" :key="attempt.id" class="attempt-row">
+        <view v-if="attemptPages[quiz.id]" class="attempt-list">
+          <view v-for="attempt in attemptPages[quiz.id].items" :key="attempt.id" class="attempt-row">
             <view><text class="attempt-name">{{ attempt.userId || '学生' }}</text><text class="attempt-meta">第 {{ attempt.attemptNo }} 次 · {{ attempt.status }}</text></view>
             <text v-if="['SUBMITTED', 'PENDING_GRADING', 'GRADED'].includes(attempt.status)" class="grade-action" @tap="openGrading(quiz, attempt)">查看 / 批改</text>
           </view>
-          <text v-if="!attemptsByQuiz[quiz.id].length" class="muted">目前没有作答记录。</text>
+          <text v-if="!attemptPages[quiz.id].items.length && !attemptPages[quiz.id].loading" class="muted">目前没有作答记录。</text>
+          <view class="pagination-control">
+            <button v-if="attemptPages[quiz.id].pageNum * 20 < attemptPages[quiz.id].total" class="secondary-button" :loading="attemptPages[quiz.id].loading" @tap="loadAttempts(quiz)">加载更多作答</button>
+            <text v-else>已显示 {{ attemptPages[quiz.id].items.length }} / {{ attemptPages[quiz.id].total }} 条</text>
+          </view>
         </view>
       </view>
     </view>
     <view v-if="!quizzes.length" class="empty surface">还没有测验安排。</view>
+    <view class="pagination-control">
+      <button v-if="quizHasMore" class="secondary-button" :loading="quizLoading" @tap="load(false)">加载更多测验</button>
+      <text v-else>已显示 {{ quizzes.length }} / {{ quizTotal }} 场测验</text>
+    </view>
     <button v-if="!isManager" class="secondary-button wrong-toggle" @tap="toggleWrongQuestions">{{ showWrongQuestions ? '收起错题' : '错题回顾' }}</button>
     <view v-if="showWrongQuestions" class="wrong-list">
       <view v-for="(question, index) in wrongQuestions" :key="question.questionId" class="surface wrong-card">
@@ -193,6 +256,9 @@ function label(status) {
         <text v-if="question.analysis" class="wrong-answer">解析：{{ question.analysis }}</text>
       </view>
       <view v-if="!wrongQuestions.length" class="surface empty">还没有错题，继续保持。</view>
+      <view class="pagination-control">
+        <button v-if="wrongHasMore" class="secondary-button" :loading="wrongLoading" @tap="loadMoreWrongQuestions">加载更多错题</button>
+      </view>
     </view>
 
     <button v-if="isManager" class="primary-button create-toggle" @tap="beginCreate">{{ creating ? '收起' : '＋ 创建测验' }}</button>
@@ -202,6 +268,9 @@ function label(status) {
       <picker :range="papers" range-key="name" @change="paperIndex = Number($event.detail.value)">
         <view class="form-input picker-value">{{ paperIndex >= 0 ? papers[paperIndex]?.name : '选择一份试卷' }}</view>
       </picker>
+      <view class="pagination-control">
+        <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
+      </view>
       <input v-model="duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
       <button class="primary-button" @tap="createQuiz">保存草稿</button>
       <text v-if="!papers.length" class="muted">没有可用试卷，请先在题库中创建试卷。</text>
