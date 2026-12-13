@@ -2,9 +2,14 @@
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { isAdmin, notifyError, pageData, requireSession } from '../../services/format'
+import { isAdmin, notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
-const users = ref([])
+const userPage = usePagedList()
+const users = userPage.items
+const hasMoreUsers = userPage.hasMore
+const loadingUsers = userPage.loading
+const userTotal = userPage.total
 const roles = ref([])
 const permissions = ref([])
 const selectedRoleId = ref('')
@@ -17,7 +22,7 @@ const busy = ref(false)
 
 onShow(load)
 
-async function load() {
+async function load(reset = true) {
   if (!requireSession()) return
   if (!isAdmin()) {
     uni.showToast({ title: '当前账号没有管理权限', icon: 'none' })
@@ -25,11 +30,12 @@ async function load() {
     return
   }
   try {
-    const [page, roleList] = await Promise.all([
-      api.get(`/admin/users?pageNum=1&pageSize=50&account=${encodeURIComponent(keyword.value.trim())}`),
-      api.get('/admin/roles')
+    const [_, roleList] = await Promise.all([
+      userPage.load((pageNum, pageSize) => api.get(pagedUrl('/admin/users', pageNum, pageSize, {
+        account: keyword.value.trim()
+      })), reset),
+      roles.value.length ? Promise.resolve(roles.value) : api.get('/admin/roles')
     ])
-    users.value = pageData(page)
     roles.value = Array.isArray(roleList) ? roleList : []
     if (!selectedRoleId.value && roles.value.length) selectedRoleId.value = roles.value[0].id
     if (activeTab.value === 'permissions') await loadRolePermissions()
@@ -144,6 +150,7 @@ function toggleCreateRole(role) {
       <view class="role-options"><text v-for="role in roles" :key="role.id" :class="['role-chip', { selected: form.roles.includes(role.id) }]" @tap="toggleCreateRole(role)">{{ role.name }}</text></view>
       <button class="primary-button" :loading="busy" @tap="createUser">创建账号</button>
     </view>
+    <view class="row-between list-summary"><text>用户</text><text>{{ users.length }} / {{ userTotal }}</text></view>
     <view v-for="user in users" :key="user.id" class="surface user-card">
       <view class="row-between"><view><text class="user-name">{{ user.name }}</text><text class="account">{{ user.account }}</text></view>
         <text :class="['status', { disabled: user.status !== 1 }]">{{ user.status === 1 ? '正常' : '已停用' }}</text>
@@ -154,6 +161,10 @@ function toggleCreateRole(role) {
       <view class="row-between user-bottom"><text class="muted">{{ user.department || user.className || '未填写组织信息' }}</text><text class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view>
     </view>
     <view v-if="!users.length" class="surface empty">没有匹配的用户。</view>
+    <view class="pagination-control">
+      <button v-if="hasMoreUsers" class="secondary-button" :loading="loadingUsers" @tap="load(false)">加载更多用户</button>
+      <text v-else>已显示 {{ users.length }} / {{ userTotal }} 位用户</text>
+    </view>
     </template>
     <template v-else>
       <picker :range="roles" range-key="name" :value="Math.max(0, roles.findIndex(role => role.id === selectedRoleId))" @change="changeRole(roles[Number($event.detail.value)]?.id)">

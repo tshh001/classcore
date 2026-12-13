@@ -2,11 +2,16 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { api, download, upload } from '../../services/api'
-import { notifyError, pageData, requireSession } from '../../services/format'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
 const course = ref(null)
-const materials = ref([])
+const materialPage = usePagedList()
+const materials = materialPage.items
+const hasMore = materialPage.hasMore
+const loading = materialPage.loading
+const total = materialPage.total
 const busy = ref(false)
 const visibility = ref('ALL_MEMBERS')
 const downloadable = ref(true)
@@ -18,14 +23,17 @@ const canManage = computed(() => {
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)
 
-async function load() {
+async function load(reset = true) {
   if (!courseId.value || !requireSession()) return
   try {
-    const [page, courseInfo] = await Promise.all([
-      api.get(`/courses/${encodeURIComponent(courseId.value)}/materials?pageNum=1&pageSize=50`),
+    const [_, courseInfo] = await Promise.all([
+      materialPage.load((pageNum, pageSize) => api.get(pagedUrl(
+        `/courses/${encodeURIComponent(courseId.value)}/materials`,
+        pageNum,
+        pageSize
+      )), reset),
       api.get(`/courses/${encodeURIComponent(courseId.value)}`)
     ])
-    materials.value = pageData(page)
     course.value = courseInfo
   } catch (error) { notifyError(error) }
 }
@@ -80,6 +88,7 @@ async function removeMaterial(material) {
   try {
     await api.delete(`/materials/${encodeURIComponent(material.id)}`)
     materials.value = materials.value.filter(item => item.id !== material.id)
+    total.value = Math.max(0, total.value - 1)
   } catch (error) { notifyError(error) }
 }
 
@@ -116,6 +125,10 @@ function sizeLabel(size) {
       </view>
     </view>
     <view v-if="!materials.length" class="surface empty">还没有分享给课程的资料。</view>
+    <view class="pagination-control">
+      <button v-if="hasMore" class="secondary-button" :loading="loading" @tap="load(false)">加载更多资料</button>
+      <text v-else>已显示 {{ materials.length }} / {{ total }} 份资料</text>
+    </view>
   </view>
 </template>
 

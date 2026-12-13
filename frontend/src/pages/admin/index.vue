@@ -2,12 +2,25 @@
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { isAdmin, notifyError, pageData, requireSession } from '../../services/format'
+import { isAdmin, notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const activeTab = ref('overview')
-const courseReviews = ref([])
-const announcements = ref([])
-const backups = ref([])
+const courseReviewPage = usePagedList()
+const announcementPage = usePagedList()
+const backupPage = usePagedList()
+const courseReviews = courseReviewPage.items
+const reviewHasMore = courseReviewPage.hasMore
+const reviewLoading = courseReviewPage.loading
+const reviewTotal = courseReviewPage.total
+const announcements = announcementPage.items
+const announcementHasMore = announcementPage.hasMore
+const announcementLoading = announcementPage.loading
+const announcementTotal = announcementPage.total
+const backups = backupPage.items
+const backupHasMore = backupPage.hasMore
+const backupLoading = backupPage.loading
+const backupTotal = backupPage.total
 const operation = ref(null)
 const backupPolicy = reactive({ enabled: false, cron: '0 0 2 * * *', retentionCount: 7 })
 const announcementForm = reactive({ title: '', content: '', type: 'SYSTEM', pinned: false })
@@ -23,24 +36,27 @@ onShow(() => {
     uni.switchTab({ url: '/pages/home/index' })
     return
   }
-  load()
+  load(true)
 })
 
-async function load() {
+async function load(reset = true) {
   if (activeTab.value === 'review') {
-    try { courseReviews.value = pageData(await api.get('/admin/courses/reviews?pageNum=1&pageSize=50&status=PENDING_REVIEW')) }
+    try {
+      await courseReviewPage.load((pageNum, pageSize) => api.get(pagedUrl('/admin/courses/reviews', pageNum, pageSize, {
+        status: 'PENDING_REVIEW'
+      })), reset)
+    }
     catch (error) { notifyError(error) }
   } else if (activeTab.value === 'announcements') {
-    try { announcements.value = pageData(await api.get('/admin/announcements?pageNum=1&pageSize=50')) }
+    try {
+      await announcementPage.load((pageNum, pageSize) => api.get(pagedUrl('/admin/announcements', pageNum, pageSize)), reset)
+    }
     catch (error) { notifyError(error) }
   } else if (activeTab.value === 'backups') {
     try {
-      const [page, policy] = await Promise.all([
-        api.get('/admin/backups?pageNum=1&pageSize=50'),
-        api.get('/admin/backup-policy')
-      ])
-      backups.value = pageData(page)
-      Object.assign(backupPolicy, policy)
+      const tasks = [backupPage.load((pageNum, pageSize) => api.get(pagedUrl('/admin/backups', pageNum, pageSize)), reset)]
+      if (reset) tasks.push(api.get('/admin/backup-policy').then(policy => Object.assign(backupPolicy, policy)))
+      await Promise.all(tasks)
     } catch (error) { notifyError(error) }
   }
 }
@@ -56,6 +72,7 @@ async function reviewCourse(course, status) {
   try {
     await api.post(`/admin/courses/${encodeURIComponent(course.id)}/review`, { status, reviewReason: reason })
     courseReviews.value = courseReviews.value.filter(item => item.id !== course.id)
+    reviewTotal.value = Math.max(0, reviewTotal.value - 1)
     rejectReason.value = ''
     uni.showToast({ title: status === 'PUBLISHED' ? '课程已通过' : '已驳回课程', icon: 'success' })
   } catch (error) { notifyError(error) }
@@ -84,6 +101,7 @@ async function deleteAnnouncement(item) {
   try {
     await api.delete(`/admin/announcements/${encodeURIComponent(item.id)}`)
     announcements.value = announcements.value.filter(row => row.id !== item.id)
+    announcementTotal.value = Math.max(0, announcementTotal.value - 1)
   } catch (error) { notifyError(error) }
 }
 
@@ -143,6 +161,9 @@ async function restoreBackup(backup) {
       <view class="surface admin-link" @tap="uni.navigateTo({ url: '/pages/admin-users/index' })">
         <view><text class="link-title">用户与角色</text><text class="muted">账号、状态与访问角色</text></view><text class="arrow">↗</text>
       </view>
+      <view class="surface admin-link" @tap="uni.navigateTo({ url: '/pages/admin-tools/index' })">
+        <view><text class="link-title">审核与系统管理</text><text class="muted">题目、反馈、举报、目录、策略与审计</text></view><text class="arrow">↗</text>
+      </view>
       <view v-for="item in [{ tab: 'review', title: '课程审核', copy: '查看新提交的课程' }, { tab: 'announcements', title: '公告管理', copy: '发布重要平台消息' }, { tab: 'backups', title: '本地备份', copy: '配置保留策略与恢复任务' }]" :key="item.tab" class="surface admin-link" @tap="selectTab(item.tab)">
         <view><text class="link-title">{{ item.title }}</text><text class="muted">{{ item.copy }}</text></view><text class="arrow">↗</text>
       </view>
@@ -158,6 +179,10 @@ async function restoreBackup(backup) {
         </view>
       </view>
       <view v-if="!courseReviews.length" class="surface empty">目前没有待审核课程。</view>
+      <view class="pagination-control">
+        <button v-if="reviewHasMore" class="secondary-button" :loading="reviewLoading" @tap="load(false)">加载更多课程</button>
+        <text v-else>已显示 {{ courseReviews.length }} / {{ reviewTotal }} 门</text>
+      </view>
     </template>
 
     <template v-else-if="activeTab === 'announcements'">
@@ -172,6 +197,10 @@ async function restoreBackup(backup) {
       <view v-for="item in announcements" :key="item.id" class="surface announcement-item">
         <view><text class="review-title">{{ item.title }}</text><text class="muted">{{ item.type }}</text></view>
         <text class="delete-link" @tap="deleteAnnouncement(item)">删除</text>
+      </view>
+      <view class="pagination-control">
+        <button v-if="announcementHasMore" class="secondary-button" :loading="announcementLoading" @tap="load(false)">加载更多公告</button>
+        <text v-else>已显示 {{ announcements.length }} / {{ announcementTotal }} 条</text>
       </view>
     </template>
 
@@ -199,6 +228,10 @@ async function restoreBackup(backup) {
         </view>
       </view>
       <view v-if="!backups.length" class="surface empty">还没有备份记录。</view>
+      <view class="pagination-control">
+        <button v-if="backupHasMore" class="secondary-button" :loading="backupLoading" @tap="load(false)">加载更多备份</button>
+        <text v-else>已显示 {{ backups.length }} / {{ backupTotal }} 条</text>
+      </view>
     </template>
   </view>
 </template>

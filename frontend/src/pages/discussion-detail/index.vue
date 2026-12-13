@@ -2,11 +2,16 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError, pageData, requireSession } from '../../services/format'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const discussionId = ref('')
 const discussion = ref(null)
-const posts = ref([])
+const postPage = usePagedList()
+const posts = postPage.items
+const postHasMore = postPage.hasMore
+const postLoading = postPage.loading
+const postTotal = postPage.total
 const content = ref('')
 const anonymous = ref(false)
 const sending = ref(false)
@@ -14,15 +19,28 @@ const sending = ref(false)
 onLoad(options => { discussionId.value = options.discussionId || '' })
 onShow(load)
 
-async function load() {
+async function load(reset = true) {
   if (!discussionId.value || !requireSession()) return
   try {
-    const [detail, page] = await Promise.all([
+    const [detail] = await Promise.all([
       api.get(`/discussions/${encodeURIComponent(discussionId.value)}`),
-      api.get(`/discussions/${encodeURIComponent(discussionId.value)}/posts?pageNum=1&pageSize=100`)
+      postPage.load((pageNum, pageSize) => api.get(pagedUrl(
+        `/discussions/${encodeURIComponent(discussionId.value)}/posts`,
+        pageNum,
+        pageSize
+      )), reset)
     ])
     discussion.value = detail
-    posts.value = pageData(page)
+  } catch (error) { notifyError(error) }
+}
+
+async function loadMorePosts() {
+  try {
+    await postPage.load((pageNum, pageSize) => api.get(pagedUrl(
+      `/discussions/${encodeURIComponent(discussionId.value)}/posts`,
+      pageNum,
+      pageSize
+    )))
   } catch (error) { notifyError(error) }
 }
 
@@ -55,13 +73,17 @@ async function toggleLike(post) {
       <view class="eyebrow">OPEN DISCUSSION</view>
       <text class="display-title">{{ discussion.title }}</text>
       <view class="surface prompt"><text class="prompt-label">研讨说明</text><text class="prompt-copy">{{ discussion.requirement || '分享你的观察、问题与思考。' }}</text></view>
-      <view class="row-between post-heading"><text class="section-title">同学们的想法</text><text class="muted">{{ posts.length }} 条发言</text></view>
+      <view class="row-between post-heading"><text class="section-title">同学们的想法</text><text class="muted">{{ postTotal }} 条发言</text></view>
       <view v-for="post in posts" :key="post.id" class="surface post-card">
         <view class="row-between"><text class="display-name">{{ post.displayName || '课程成员' }}</text><text class="post-date">{{ post.createdAt }}</text></view>
         <text class="post-copy">{{ post.content }}</text>
         <text class="like-action" @tap="toggleLike(post)">{{ post.liked ? '♥' : '♡' }} {{ post.likeCount || 0 }} 赞同</text>
       </view>
       <view v-if="!posts.length" class="surface empty">做第一个分享想法的人。</view>
+      <view class="pagination-control">
+        <button v-if="postHasMore" class="secondary-button" :loading="postLoading" @tap="loadMorePosts">加载更多发言</button>
+        <text v-else>已显示 {{ posts.length }} / {{ postTotal }} 条</text>
+      </view>
       <view v-if="discussion.status !== 'CLOSED'" class="surface composer">
         <textarea v-model="content" class="text-area" placeholder="写下你的想法…" maxlength="5000" />
         <view class="row-between composer-actions">

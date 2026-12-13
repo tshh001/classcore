@@ -1,0 +1,445 @@
+<script setup>
+import { onShow } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { api } from '../../services/api'
+import { isAdmin, notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
+
+const activeTab = ref('statistics')
+const tabs = [
+  { id: 'statistics', label: '统计' },
+  { id: 'catalog', label: '目录' },
+  { id: 'questions', label: '题目审核' },
+  { id: 'feedback', label: '反馈' },
+  { id: 'reports', label: '举报' },
+  { id: 'activities', label: '活动' },
+  { id: 'storage', label: '存储策略' },
+  { id: 'settings', label: '系统设置' },
+  { id: 'audit', label: '审计日志' }
+]
+
+const overview = ref(null)
+const statisticsFilter = reactive({ semester: '', departmentId: '' })
+const catalogKind = ref('DEPARTMENT')
+const catalogItems = ref([])
+const catalogForm = reactive({ id: '', name: '', status: 1, sort: 0 })
+const questionFilter = reactive({ status: 'PENDING' })
+const feedbackFilter = reactive({ status: 'PENDING', category: '' })
+const activityFilter = reactive({ type: '', status: '' })
+const auditFilter = reactive({ userId: '', type: '', from: '', to: '' })
+const storagePolicy = reactive({ maxFileBytes: 104857600, allowedExtensionsText: '', retentionDays: '' })
+const settings = reactive({ defaultActivityMinutes: '', reminderMinutesBefore: '' })
+const questionReasons = reactive({})
+const feedbackReplies = reactive({})
+const busy = ref(false)
+
+const questionPage = usePagedList()
+const feedbackPage = usePagedList()
+const reportPage = usePagedList()
+const activityPage = usePagedList()
+const auditPage = usePagedList()
+const questions = questionPage.items
+const questionHasMore = questionPage.hasMore
+const questionLoading = questionPage.loading
+const questionTotal = questionPage.total
+const feedback = feedbackPage.items
+const feedbackHasMore = feedbackPage.hasMore
+const feedbackLoading = feedbackPage.loading
+const feedbackTotal = feedbackPage.total
+const reports = reportPage.items
+const reportHasMore = reportPage.hasMore
+const reportLoading = reportPage.loading
+const reportTotal = reportPage.total
+const activities = activityPage.items
+const activityHasMore = activityPage.hasMore
+const activityLoading = activityPage.loading
+const activityTotal = activityPage.total
+const auditLogs = auditPage.items
+const auditHasMore = auditPage.hasMore
+const auditLoading = auditPage.loading
+const auditTotal = auditPage.total
+
+onShow(() => {
+  if (!requireSession()) return
+  if (!isAdmin()) {
+    uni.showToast({ title: '当前账号没有管理权限', icon: 'none' })
+    uni.navigateBack()
+    return
+  }
+  loadTab(true)
+})
+
+async function selectTab(tab) {
+  activeTab.value = tab
+  await loadTab(true)
+}
+
+async function loadPage(list, path, params, reset) {
+  return list.load((pageNum, pageSize) => api.get(pagedUrl(path, pageNum, pageSize, params)), reset)
+}
+
+async function loadTab(reset = true) {
+  try {
+    if (activeTab.value === 'statistics') {
+      overview.value = await api.get(`/admin/statistics/overview${query(statisticsFilter)}`)
+    } else if (activeTab.value === 'catalog') {
+      const result = await api.get(`/catalog/${catalogKind.value}`)
+      catalogItems.value = Array.isArray(result) ? result : []
+    } else if (activeTab.value === 'questions') {
+      await loadPage(questionPage, '/admin/question-reviews', questionFilter, reset)
+    } else if (activeTab.value === 'feedback') {
+      await loadPage(feedbackPage, '/admin/feedback', feedbackFilter, reset)
+    } else if (activeTab.value === 'reports') {
+      await loadPage(reportPage, '/admin/content-reports', {}, reset)
+    } else if (activeTab.value === 'activities') {
+      await loadPage(activityPage, '/admin/activities', activityFilter, reset)
+    } else if (activeTab.value === 'storage') {
+      const policy = await api.get('/admin/storage-policy')
+      Object.assign(storagePolicy, {
+        maxFileBytes: policy.maxFileBytes,
+        allowedExtensionsText: (policy.allowedExtensions || []).join(', '),
+        retentionDays: policy.retentionDays ?? ''
+      })
+    } else if (activeTab.value === 'settings') {
+      Object.assign(settings, await api.get('/admin/settings'))
+    } else if (activeTab.value === 'audit') {
+      await loadPage(auditPage, '/admin/audit-logs', auditFilter, reset)
+    }
+  } catch (error) {
+    notifyError(error)
+  }
+}
+
+function query(params) {
+  const search = Object.entries(params)
+    .filter(([, value]) => value !== '' && value !== null && value !== undefined)
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join('&')
+  return search ? `?${search}` : ''
+}
+
+function changeCatalogKind(kind) {
+  catalogKind.value = kind
+  Object.assign(catalogForm, { id: '', name: '', status: 1, sort: 0 })
+  loadTab(true)
+}
+
+function editCatalog(item) {
+  Object.assign(catalogForm, { id: item.id, name: item.name, status: item.status, sort: item.sort })
+}
+
+async function saveCatalog() {
+  if (!catalogForm.name.trim()) return uni.showToast({ title: '请填写名称', icon: 'none' })
+  busy.value = true
+  try {
+    const body = { name: catalogForm.name.trim(), status: Number(catalogForm.status), sortOrder: Number(catalogForm.sort) || 0 }
+    if (catalogForm.id) {
+      await api.put(`/admin/catalog/${catalogKind.value}/${encodeURIComponent(catalogForm.id)}`, body)
+    } else {
+      await api.post(`/admin/catalog/${catalogKind.value}`, body)
+    }
+    Object.assign(catalogForm, { id: '', name: '', status: 1, sort: 0 })
+    await loadTab(true)
+    uni.showToast({ title: '目录已保存', icon: 'success' })
+  } catch (error) { notifyError(error) }
+  finally { busy.value = false }
+}
+
+async function reviewQuestion(item, reviewStatus) {
+  const reason = String(questionReasons[item.id] || '').trim()
+  if (reviewStatus === 'REJECTED' && !reason) return uni.showToast({ title: '驳回时请填写原因', icon: 'none' })
+  try {
+    await api.post(`/admin/questions/${encodeURIComponent(item.id)}/review`, { reviewStatus, reviewReason: reason || null })
+    questions.value = questions.value.filter(question => question.id !== item.id)
+    questionTotal.value = Math.max(0, questionTotal.value - 1)
+  } catch (error) { notifyError(error) }
+}
+
+async function updateFeedback(item, status) {
+  const reply = String(feedbackReplies[item.id] || '').trim()
+  if (status === 'REPLIED' && !reply) return uni.showToast({ title: '填写回复后才能标记已回复', icon: 'none' })
+  try {
+    await api.put(`/admin/feedback/${encodeURIComponent(item.id)}`, { status, reply: reply || null })
+    item.status = status
+    item.reply = reply || null
+    uni.showToast({ title: '反馈状态已更新', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function resolveReport(item, resolutionAction) {
+  const title = resolutionAction === 'REMOVE_CONTENT' ? '移除被举报内容' : '驳回举报'
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title,
+    content: `确认处理举报 ${item.id}？`,
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    await api.post(`/admin/content-reports/${encodeURIComponent(item.id)}/resolve`, {
+      resolutionAction,
+      resolutionReason: ''
+    })
+    item.status = resolutionAction === 'DISMISS' ? 'DISMISSED' : 'RESOLVED'
+  } catch (error) { notifyError(error) }
+}
+
+async function closeActivity(item) {
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title: '结束活动',
+    content: `确认结束“${item.title}”？`,
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    await api.post(`/admin/activities/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}/close`, { reason: '' })
+    item.status = item.type === 'QUIZ' ? 'ENDED' : 'CLOSED'
+  } catch (error) { notifyError(error) }
+}
+
+async function saveStoragePolicy() {
+  const maxFileBytes = Number(storagePolicy.maxFileBytes)
+  const retentionDays = storagePolicy.retentionDays === '' ? null : Number(storagePolicy.retentionDays)
+  if (!Number.isFinite(maxFileBytes) || maxFileBytes < 1 || maxFileBytes > 1073741824
+      || (retentionDays !== null && (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 3650))) {
+    return uni.showToast({ title: '请检查文件大小和保留天数', icon: 'none' })
+  }
+  const allowedExtensions = storagePolicy.allowedExtensionsText
+    .split(',').map(extension => extension.trim().replace(/^\./, '').toLowerCase()).filter(Boolean)
+  if (allowedExtensions.some(extension => !/^[a-z0-9]{1,10}$/.test(extension))) {
+    return uni.showToast({ title: '文件扩展名只能使用字母和数字', icon: 'none' })
+  }
+  try {
+    await api.put('/admin/storage-policy', { maxFileBytes, allowedExtensions, retentionDays })
+    uni.showToast({ title: '存储策略已保存', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function saveSettings() {
+  const defaultActivityMinutes = Number(settings.defaultActivityMinutes)
+  const reminderMinutesBefore = Number(settings.reminderMinutesBefore)
+  if (!Number.isInteger(defaultActivityMinutes) || defaultActivityMinutes < 1 || defaultActivityMinutes > 10080
+      || !Number.isInteger(reminderMinutesBefore) || reminderMinutesBefore < 0 || reminderMinutesBefore > 10080) {
+    return uni.showToast({ title: '请检查活动时长和提醒时间', icon: 'none' })
+  }
+  try {
+    await api.put('/admin/settings', { defaultActivityMinutes, reminderMinutesBefore })
+    uni.showToast({ title: '系统设置已保存', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+function loadMore() {
+  loadTab(false)
+}
+</script>
+
+<template>
+  <view class="app-shell admin-tools-page">
+    <view class="eyebrow">CLASSCORE · CONTROL ROOM</view>
+    <text class="display-title">让每项管理，都有依据。</text>
+    <scroll-view class="tool-tabs" scroll-x>
+      <text v-for="tab in tabs" :key="tab.id" :class="{ active: activeTab === tab.id }" @tap="selectTab(tab.id)">{{ tab.label }}</text>
+    </scroll-view>
+
+    <template v-if="activeTab === 'statistics'">
+      <view class="surface tool-card">
+        <text class="section-title">平台概览</text>
+        <view class="filter-row">
+          <input v-model="statisticsFilter.semester" class="form-input" placeholder="学期（可选）" />
+          <input v-model="statisticsFilter.departmentId" class="form-input" placeholder="院系 ID（可选）" />
+        </view>
+        <button class="secondary-button" @tap="loadTab(true)">更新统计</button>
+      </view>
+      <view v-if="overview" class="stat-grid">
+        <view class="surface stat-card"><text>课程</text><strong>{{ overview.courseCount ?? 0 }}</strong></view>
+        <view class="surface stat-card"><text>活动</text><strong>{{ overview.activityCount ?? 0 }}</strong></view>
+        <view class="surface stat-card"><text>参与人次</text><strong>{{ overview.participantCount ?? 0 }}</strong></view>
+        <view class="surface stat-card"><text>参与率</text><strong>{{ overview.participationRate ?? 0 }}%</strong></view>
+      </view>
+    </template>
+
+    <template v-else-if="activeTab === 'catalog'">
+      <view class="kind-tabs">
+        <text :class="{ active: catalogKind === 'DEPARTMENT' }" @tap="changeCatalogKind('DEPARTMENT')">院系</text>
+        <text :class="{ active: catalogKind === 'CATEGORY' }" @tap="changeCatalogKind('CATEGORY')">课程分类</text>
+      </view>
+      <view class="surface tool-card">
+        <text class="section-title">{{ catalogForm.id ? '编辑目录项' : '新增目录项' }}</text>
+        <input v-model="catalogForm.name" class="form-input" placeholder="名称" maxlength="100" />
+        <view class="filter-row">
+          <picker :range="['启用', '停用']" @change="catalogForm.status = Number($event.detail.value) === 0 ? 1 : 0">
+            <view class="form-input picker-value">状态：{{ catalogForm.status === 1 ? '启用' : '停用' }}⌄</view>
+          </picker>
+          <input v-model.number="catalogForm.sort" class="form-input" type="number" placeholder="排序（数值越小越靠前）" />
+        </view>
+        <view class="form-actions">
+          <button v-if="catalogForm.id" class="secondary-button" @tap="Object.assign(catalogForm, { id: '', name: '', status: 1, sort: 0 })">取消</button>
+          <button class="primary-button" :loading="busy" @tap="saveCatalog">保存</button>
+        </view>
+      </view>
+      <view v-for="item in catalogItems" :key="item.id" class="surface tool-row">
+        <view><text class="row-title">{{ item.name }}</text><text class="muted">排序 {{ item.sort }} · {{ item.status === 1 ? '启用' : '停用' }}</text></view>
+        <text class="action-link" @tap="editCatalog(item)">编辑</text>
+      </view>
+      <view v-if="!catalogItems.length" class="surface empty">还没有目录项。</view>
+    </template>
+
+    <template v-else-if="activeTab === 'questions'">
+      <picker :range="['PENDING', 'APPROVED', 'REJECTED']" @change="questionFilter.status = ['PENDING', 'APPROVED', 'REJECTED'][Number($event.detail.value)]; loadTab(true)">
+        <view class="surface filter-chip">题目状态：{{ questionFilter.status }}⌄</view>
+      </picker>
+      <view v-for="item in questions" :key="item.id" class="surface tool-card">
+        <view class="row-between"><text class="row-title">{{ item.type }} · {{ item.reviewStatus }}</text><text class="muted">提交者 {{ item.ownerId }}</text></view>
+        <text class="body-copy">{{ item.stem }}</text>
+        <text v-for="option in item.options || []" :key="option.id" class="muted">{{ option.id }}. {{ option.content }}</text>
+        <text class="muted">参考答案：{{ (item.answer || []).join(', ') }}</text>
+        <textarea v-if="item.reviewStatus === 'PENDING'" v-model="questionReasons[item.id]" class="text-area" placeholder="驳回原因（驳回时必填）" maxlength="500" />
+        <view v-if="item.reviewStatus === 'PENDING'" class="form-actions">
+          <button class="secondary-button" @tap="reviewQuestion(item, 'REJECTED')">驳回</button>
+          <button class="primary-button" @tap="reviewQuestion(item, 'APPROVED')">通过</button>
+        </view>
+      </view>
+      <view v-if="!questions.length" class="surface empty">没有符合条件的共享题目。</view>
+      <view class="pagination-control">
+        <button v-if="questionHasMore" class="secondary-button" :loading="questionLoading" @tap="loadMore">加载更多</button>
+        <text v-else>已显示 {{ questions.length }} / {{ questionTotal }} 条</text>
+      </view>
+    </template>
+
+    <template v-else-if="activeTab === 'feedback'">
+      <view class="filter-row">
+        <picker :range="['PENDING', 'IN_PROGRESS', 'REPLIED', 'CLOSED']" @change="feedbackFilter.status = ['PENDING', 'IN_PROGRESS', 'REPLIED', 'CLOSED'][Number($event.detail.value)]; loadTab(true)">
+          <view class="surface filter-chip">状态：{{ feedbackFilter.status }}⌄</view>
+        </picker>
+        <input v-model="feedbackFilter.category" class="form-input" placeholder="类别筛选（可选）" confirm-type="search" @confirm="loadTab(true)" />
+      </view>
+      <view v-for="item in feedback" :key="item.id" class="surface tool-card">
+        <view class="row-between"><text class="row-title">{{ item.category }} · {{ item.status }}</text><text class="muted">{{ item.createdAt }}</text></view>
+        <text class="body-copy">{{ item.content }}</text>
+        <textarea v-model="feedbackReplies[item.id]" class="text-area" :placeholder="item.reply || '填写处理回复'" maxlength="10000" />
+        <view class="form-actions">
+          <button class="secondary-button" @tap="updateFeedback(item, 'IN_PROGRESS')">处理中</button>
+          <button class="primary-button" @tap="updateFeedback(item, 'REPLIED')">回复并完成</button>
+          <button class="secondary-button" @tap="updateFeedback(item, 'CLOSED')">关闭</button>
+        </view>
+      </view>
+      <view v-if="!feedback.length" class="surface empty">没有符合条件的反馈。</view>
+      <view class="pagination-control">
+        <button v-if="feedbackHasMore" class="secondary-button" :loading="feedbackLoading" @tap="loadMore">加载更多</button>
+        <text v-else>已显示 {{ feedback.length }} / {{ feedbackTotal }} 条</text>
+      </view>
+    </template>
+
+    <template v-else-if="activeTab === 'reports'">
+      <view v-for="item in reports" :key="item.id" class="surface tool-card">
+        <view class="row-between"><text class="row-title">{{ item.targetType }} · {{ item.status }}</text><text class="muted">{{ item.createdAt }}</text></view>
+        <text class="body-copy">举报原因：{{ item.reason }}</text>
+        <text class="muted">目标：{{ item.targetId }}</text>
+        <text v-if="item.context" class="report-context">{{ item.context }}</text>
+        <view v-if="item.status === 'PENDING'" class="form-actions">
+          <button class="secondary-button" @tap="resolveReport(item, 'DISMISS')">驳回举报</button>
+          <button class="primary-button" @tap="resolveReport(item, 'REMOVE_CONTENT')">移除内容</button>
+        </view>
+      </view>
+      <view v-if="!reports.length" class="surface empty">目前没有内容举报。</view>
+      <view class="pagination-control">
+        <button v-if="reportHasMore" class="secondary-button" :loading="reportLoading" @tap="loadMore">加载更多</button>
+        <text v-else>已显示 {{ reports.length }} / {{ reportTotal }} 条</text>
+      </view>
+    </template>
+
+    <template v-else-if="activeTab === 'activities'">
+      <view class="filter-row">
+        <picker :range="['全部', 'DISCUSSION', 'VOTE', 'QUIZ']" @change="activityFilter.type = ['', 'DISCUSSION', 'VOTE', 'QUIZ'][Number($event.detail.value)]; loadTab(true)">
+          <view class="surface filter-chip">类型：{{ activityFilter.type || '全部' }}⌄</view>
+        </picker>
+        <picker :range="['全部', 'PUBLISHED', 'OPEN', 'IN_PROGRESS', 'CLOSED', 'ENDED']" @change="activityFilter.status = ['', 'PUBLISHED', 'OPEN', 'IN_PROGRESS', 'CLOSED', 'ENDED'][Number($event.detail.value)]; loadTab(true)">
+          <view class="surface filter-chip">状态：{{ activityFilter.status || '全部' }}⌄</view>
+        </picker>
+      </view>
+      <view v-for="item in activities" :key="`${item.type}-${item.id}`" class="surface tool-row">
+        <view class="activity-copy"><text class="row-title">{{ item.title }}</text><text class="muted">{{ item.type }} · {{ item.status }} · {{ item.courseId }}</text></view>
+        <text v-if="['PUBLISHED', 'OPEN', 'IN_PROGRESS'].includes(item.status)" class="action-link" @tap="closeActivity(item)">结束</text>
+      </view>
+      <view v-if="!activities.length" class="surface empty">没有符合条件的活动。</view>
+      <view class="pagination-control">
+        <button v-if="activityHasMore" class="secondary-button" :loading="activityLoading" @tap="loadMore">加载更多</button>
+        <text v-else>已显示 {{ activities.length }} / {{ activityTotal }} 条</text>
+      </view>
+    </template>
+
+    <template v-else-if="activeTab === 'storage'">
+      <view class="surface tool-card">
+        <text class="section-title">资料存储策略</text>
+        <text class="muted">文件大小上限（字节，最大 1 GiB）</text>
+        <input v-model.number="storagePolicy.maxFileBytes" class="form-input" type="number" />
+        <text class="muted">允许的扩展名，逗号分隔；留空表示不按扩展名限制</text>
+        <input v-model="storagePolicy.allowedExtensionsText" class="form-input" placeholder="例如 pdf, docx, png" />
+        <text class="muted">保留天数，留空表示不按天清理</text>
+        <input v-model="storagePolicy.retentionDays" class="form-input" type="number" placeholder="可选" />
+        <button class="primary-button" @tap="saveStoragePolicy">保存存储策略</button>
+      </view>
+    </template>
+
+    <template v-else-if="activeTab === 'settings'">
+      <view class="surface tool-card">
+        <text class="section-title">平台默认设置</text>
+        <text class="muted">活动默认时长（分钟，1–10080）</text>
+        <input v-model="settings.defaultActivityMinutes" class="form-input" type="number" />
+        <text class="muted">开始前提醒（分钟，0–10080）</text>
+        <input v-model="settings.reminderMinutesBefore" class="form-input" type="number" />
+        <button class="primary-button" @tap="saveSettings">保存设置</button>
+      </view>
+    </template>
+
+    <template v-else>
+      <view class="surface tool-card">
+        <text class="section-title">审计筛选</text>
+        <input v-model="auditFilter.userId" class="form-input" placeholder="用户 ID（可选）" />
+        <input v-model="auditFilter.type" class="form-input" placeholder="操作类型（可选）" />
+        <input v-model="auditFilter.from" class="form-input" placeholder="起始时间 ISO，例如 2026-01-01T00:00:00" />
+        <input v-model="auditFilter.to" class="form-input" placeholder="结束时间 ISO（可选）" />
+        <button class="secondary-button" @tap="loadTab(true)">筛选日志</button>
+      </view>
+      <view v-for="item in auditLogs" :key="item.id" class="surface tool-card audit-card">
+        <view class="row-between"><text class="row-title">{{ item.type }}</text><text class="muted">{{ item.createdAt }}</text></view>
+        <text class="muted">用户 {{ item.userId }} · {{ item.result }}</text>
+        <text class="muted">{{ item.targetType }} / {{ item.targetId }}</text>
+      </view>
+      <view v-if="!auditLogs.length" class="surface empty">没有符合条件的审计记录。</view>
+      <view class="pagination-control">
+        <button v-if="auditHasMore" class="secondary-button" :loading="auditLoading" @tap="loadMore">加载更多</button>
+        <text v-else>已显示 {{ auditLogs.length }} / {{ auditTotal }} 条</text>
+      </view>
+    </template>
+  </view>
+</template>
+
+<style lang="scss" scoped>
+.admin-tools-page { padding-top: 42rpx; }
+.tool-tabs, .kind-tabs { display: flex; gap: 20rpx; overflow-x: auto; margin: 20rpx 0; border-bottom: 1rpx solid #e8e5dc; white-space: nowrap; }
+.tool-tabs text, .kind-tabs text { padding: 12rpx 2rpx; color: #999b93; font-size: 19rpx; }
+.tool-tabs .active, .kind-tabs .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
+.tool-card { margin-bottom: 13rpx; padding: 19rpx; }
+.tool-row { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; margin-bottom: 11rpx; padding: 17rpx; }
+.row-title { display: block; color: #39443b; font-size: 21rpx; font-weight: 600; }
+.section-title { display: block; margin-bottom: 13rpx; color: var(--forest); font: 500 24rpx Georgia, serif; }
+.body-copy { display: block; margin: 12rpx 0; color: #697067; font-size: 19rpx; line-height: 1.5; }
+.muted { display: block; margin-top: 6rpx; color: #96988f; font-size: 16rpx; }
+.action-link { color: var(--clay); font-size: 18rpx; }
+.filter-row, .form-actions { display: flex; align-items: center; gap: 10rpx; }
+.filter-row > *, .form-actions button { min-width: 0; flex: 1; }
+.filter-row .form-input { padding: 0 12rpx; font-size: 17rpx; }
+.form-actions button { min-height: 62rpx; font-size: 17rpx; }
+.picker-value, .filter-chip { display: flex; align-items: center; min-height: 72rpx; margin: 10rpx 0; padding: 0 16rpx; color: #70766e; font-size: 18rpx; }
+.filter-chip { margin-bottom: 12rpx; }
+.text-area { width: auto; min-height: 96rpx; margin: 10rpx 0; padding: 13rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: #fcfbf7; font-size: 18rpx; }
+.empty { padding: 34rpx; color: #92958d; text-align: center; }
+.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12rpx; }
+.stat-card { display: flex; flex-direction: column; padding: 20rpx; color: #858981; font-size: 18rpx; }
+.stat-card strong { margin-top: 8rpx; color: var(--forest); font: 500 30rpx Georgia, serif; }
+.report-context { display: block; margin-top: 10rpx; padding: 12rpx; border-radius: 10rpx; background: #f5f2eb; color: #697067; font-size: 17rpx; }
+.activity-copy { min-width: 0; flex: 1; }
+.audit-card .muted { overflow-wrap: anywhere; }
+</style>

@@ -2,10 +2,15 @@
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import { api, clearSession } from '../../services/api'
-import { notifyError, pageData, requireSession } from '../../services/format'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const user = ref(uni.getStorageSync('currentUser') || {})
-const feedback = ref([])
+const feedbackPage = usePagedList(10)
+const feedback = feedbackPage.items
+const feedbackHasMore = feedbackPage.hasMore
+const feedbackLoading = feedbackPage.loading
+const feedbackTotal = feedbackPage.total
 const feedbackOpen = ref(false)
 const saving = ref(false)
 const profile = reactive({ name: '', department: '', title: '', className: '', contact: '' })
@@ -17,9 +22,9 @@ onShow(load)
 async function load() {
   if (!requireSession()) return
   try {
-    const [profileData, feedbackPage] = await Promise.all([
+    const [profileData] = await Promise.all([
       api.get('/users/me'),
-      api.get('/feedback/mine?pageNum=1&pageSize=10')
+      loadFeedback(true)
     ])
     user.value = profileData
     uni.setStorageSync('currentUser', profileData)
@@ -30,8 +35,16 @@ async function load() {
       className: profileData.className || '',
       contact: profileData.contact || ''
     })
-    feedback.value = pageData(feedbackPage)
   } catch (error) { notifyError(error) }
+}
+
+function loadFeedback(reset = false) {
+  return feedbackPage.load((pageNum, pageSize) => api.get(pagedUrl('/feedback/mine', pageNum, pageSize)), reset)
+}
+
+async function loadMoreFeedback() {
+  try { await loadFeedback() }
+  catch (error) { notifyError(error) }
 }
 
 async function saveProfile() {
@@ -130,6 +143,10 @@ async function logout() {
       <view v-for="item in feedback" :key="item.id" class="feedback-item">
         <text class="feedback-status">{{ item.status || '已收到' }}</text><text class="feedback-copy">{{ item.content }}</text>
         <text v-if="item.reply" class="feedback-reply">回复：{{ item.reply }}</text>
+      </view>
+      <view class="pagination-control">
+        <button v-if="feedbackHasMore" class="secondary-button" :loading="feedbackLoading" @tap="loadMoreFeedback">加载更多反馈</button>
+        <text v-else>已显示 {{ feedback.length }} / {{ feedbackTotal }} 条</text>
       </view>
     </view>
     <button class="logout-button" @tap="logout">退出当前账号</button>

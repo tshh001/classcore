@@ -2,10 +2,19 @@
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError, pageData, requireSession } from '../../services/format'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
-const notifications = ref([])
-const announcements = ref([])
+const notificationPage = usePagedList()
+const announcementPage = usePagedList()
+const notifications = notificationPage.items
+const announcements = announcementPage.items
+const notificationHasMore = notificationPage.hasMore
+const notificationLoading = notificationPage.loading
+const notificationTotal = notificationPage.total
+const announcementHasMore = announcementPage.hasMore
+const announcementLoading = announcementPage.loading
+const announcementTotal = announcementPage.total
 const selectedTab = ref('notifications')
 
 onShow(load)
@@ -13,13 +22,19 @@ onShow(load)
 async function load() {
   if (!requireSession()) return
   try {
-    const [notificationPage, announcementPage] = await Promise.all([
-      api.get('/notifications?pageNum=1&pageSize=50'),
-      api.get('/announcements?pageNum=1&pageSize=20')
+    await Promise.all([
+      loadNotifications(true),
+      loadAnnouncements(true)
     ])
-    notifications.value = pageData(notificationPage)
-    announcements.value = pageData(announcementPage)
   } catch (error) { notifyError(error) }
+}
+
+function loadNotifications(reset = false) {
+  return notificationPage.load((pageNum, pageSize) => api.get(pagedUrl('/notifications', pageNum, pageSize)), reset)
+}
+
+function loadAnnouncements(reset = false) {
+  return announcementPage.load((pageNum, pageSize) => api.get(pagedUrl('/announcements', pageNum, pageSize)), reset)
 }
 
 async function markRead(item) {
@@ -51,6 +66,10 @@ function follow(item) {
         <view class="notice-copy"><text class="notice-title">{{ item.title }}</text><text class="notice-content">{{ item.content }}</text><text class="notice-date">{{ item.createdAt }}</text></view>
       </view>
       <view v-if="!notifications.length" class="surface empty">目前没有新消息。</view>
+      <view class="pagination-control">
+        <button v-if="notificationHasMore" class="secondary-button" :loading="notificationLoading" @tap="loadNotifications()">加载更多消息</button>
+        <text v-else>已显示 {{ notifications.length }} / {{ notificationTotal }} 条</text>
+      </view>
     </template>
     <template v-else>
       <view v-for="item in announcements" :key="item.id" class="surface announcement-card">
@@ -60,6 +79,10 @@ function follow(item) {
         <text class="notice-date">{{ item.startsAt || '' }}</text>
       </view>
       <view v-if="!announcements.length" class="surface empty">目前没有公告。</view>
+      <view class="pagination-control">
+        <button v-if="announcementHasMore" class="secondary-button" :loading="announcementLoading" @tap="loadAnnouncements()">加载更多公告</button>
+        <text v-else>已显示 {{ announcements.length }} / {{ announcementTotal }} 条</text>
+      </view>
     </template>
   </view>
 </template>

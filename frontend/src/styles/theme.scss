@@ -97,6 +97,23 @@ page {
   gap: 16rpx;
 }
 
+.pagination-control {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 74rpx;
+  margin: 14rpx 0;
+  color: var(--muted);
+  font-size: 18rpx;
+}
+
+.pagination-control button {
+  min-width: 220rpx;
+  min-height: 62rpx;
+  margin: 0;
+  font-size: 18rpx;
+}
+
 @media screen and (min-width: 768px) {
   .app-shell {
     padding-right: 56rpx;

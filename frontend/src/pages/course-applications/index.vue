@@ -2,19 +2,28 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError, pageData, requireSession } from '../../services/format'
+import { notifyError, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
-const applications = ref([])
+const applicationPage = usePagedList()
+const applications = applicationPage.items
+const hasMore = applicationPage.hasMore
+const loading = applicationPage.loading
+const total = applicationPage.total
 
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)
 
-async function load() {
+async function load(reset = true) {
   if (!courseId.value || !requireSession()) return
   try {
-    const result = await api.get(`/courses/${encodeURIComponent(courseId.value)}/join-applications?pageNum=1&pageSize=50&status=PENDING`)
-    applications.value = pageData(result)
+    await applicationPage.load((pageNum, pageSize) => api.get(pagedUrl(
+      `/courses/${encodeURIComponent(courseId.value)}/join-applications`,
+      pageNum,
+      pageSize,
+      { status: 'PENDING' }
+    )), reset)
   } catch (error) { notifyError(error) }
 }
 
@@ -22,6 +31,7 @@ async function review(application, decision) {
   try {
     await api.post(`/courses/${encodeURIComponent(courseId.value)}/join-applications/${encodeURIComponent(application.id)}/review`, { status: decision })
     applications.value = applications.value.filter(item => item.id !== application.id)
+    total.value = Math.max(0, total.value - 1)
     uni.showToast({ title: decision === 'APPROVE' ? '已批准加入' : '已拒绝申请', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
@@ -41,6 +51,10 @@ async function review(application, decision) {
       </view>
     </view>
     <view v-if="!applications.length" class="surface empty">目前没有待审核的申请。</view>
+    <view class="pagination-control">
+      <button v-if="hasMore" class="secondary-button" :loading="loading" @tap="load(false)">加载更多申请</button>
+      <text v-else>已显示 {{ applications.length }} / {{ total }} 条</text>
+    </view>
   </view>
 </template>
 

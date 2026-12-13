@@ -17,7 +17,8 @@
     { "path": "pages/notifications/index", "style": { "navigationBarTitleText": "通知中心" } },
     { "path": "pages/profile/index", "style": { "navigationBarTitleText": "我的空间" } },
     { "path": "pages/admin/index", "style": { "navigationBarTitleText": "管理工作台" } },
-    { "path": "pages/admin-users/index", "style": { "navigationBarTitleText": "用户与角色" } }
+    { "path": "pages/admin-users/index", "style": { "navigationBarTitleText": "用户与角色" } },
+    { "path": "pages/admin-tools/index", "style": { "navigationBarTitleText": "审核与系统管理" } }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",

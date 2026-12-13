@@ -3,9 +3,14 @@ import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
 import { isTeacherOrAdmin, notifyError, pageData, queryString, requireSession } from '../../services/format'
+import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courses = ref([])
-const applications = ref([])
+const applicationPage = usePagedList(10)
+const applications = applicationPage.items
+const applicationHasMore = applicationPage.hasMore
+const applicationLoading = applicationPage.loading
+const applicationTotal = applicationPage.total
 const loading = ref(false)
 const keyword = ref('')
 const joinCode = ref('')
@@ -15,7 +20,11 @@ const courseForm = reactive({ name: '', semester: '', assessmentMethod: '' })
 const pageNum = ref(1)
 const total = ref(0)
 
-onShow(() => loadCourses(true))
+onShow(() => {
+  if (!requireSession()) return
+  loadCourses(true)
+  loadApplications(true)
+})
 
 async function loadCourses(reset = true) {
   if (!requireSession() || loading.value) return
@@ -27,12 +36,8 @@ async function loadCourses(reset = true) {
       pageSize: '20',
       keyword: keyword.value.trim()
     })
-    const [result, applicationPage] = await Promise.all([
-      api.get(`/courses?${query}`),
-      api.get('/course-join-applications/mine?pageNum=1&pageSize=10')
-    ])
+    const result = await api.get(`/courses?${query}`)
     courses.value = reset ? pageData(result) : courses.value.concat(pageData(result))
-    applications.value = pageData(applicationPage)
     pageNum.value = nextPage
     total.value = result.total || 0
   } catch (error) {
@@ -40,6 +45,13 @@ async function loadCourses(reset = true) {
   } finally {
     loading.value = false
   }
+}
+
+async function loadApplications(reset = false) {
+  if (!requireSession()) return
+  try {
+    await applicationPage.load((pageNum, pageSize) => api.get(pagedUrl('/course-join-applications/mine', pageNum, pageSize)), reset)
+  } catch (error) { notifyError(error) }
 }
 
 function openCourse(course) {
@@ -52,7 +64,7 @@ async function applyWithCode() {
     await api.post('/course-join-applications', { joinCode: joinCode.value.trim() })
     joinCode.value = ''
     uni.showToast({ title: '加入申请已提交', icon: 'success' })
-    loadCourses(true)
+    await Promise.all([loadCourses(true), loadApplications(true)])
   } catch (error) {
     notifyError(error)
   }
@@ -113,10 +125,14 @@ function statusLabel(status) {
       <text class="muted">课程发布后，会出现在这个空间里。</text>
     </view>
     <view v-if="applications.length" class="applications">
-      <view class="row-between course-heading"><text>加入申请</text><text>{{ applications.length }} 条</text></view>
+      <view class="row-between course-heading"><text>加入申请</text><text>{{ applicationTotal }} 条</text></view>
       <view v-for="application in applications" :key="application.id" class="surface application-row">
         <view><text class="application-title">{{ application.courseName || application.courseId }}</text><text class="muted">{{ application.createdAt }}</text></view>
         <text :class="['application-status', { approved: application.status === 'APPROVED' }]">{{ application.status === 'PENDING' ? '待审核' : application.status === 'APPROVED' ? '已通过' : application.status === 'REJECTED' ? '未通过' : application.status }}</text>
+      </view>
+      <view class="pagination-control">
+        <button v-if="applicationHasMore" class="secondary-button" :loading="applicationLoading" @tap="loadApplications()">加载更多申请</button>
+        <text v-else>已显示 {{ applications.length }} / {{ applicationTotal }} 条</text>
       </view>
     </view>
 
