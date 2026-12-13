@@ -15,6 +15,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import com.tshh.auth.result.AuthResponseCodes;
+import com.tshh.auth.service.AuthRateLimitService;
+import java.time.Duration;
 
 import java.util.List;
 
@@ -25,10 +29,18 @@ import java.util.List;
 @RequiredArgsConstructor
 public class IdentityController {
     private final IdentityService identityService;
-
+    private final AuthRateLimitService rateLimitService;
 
     @PostMapping(value = "/auth/login", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult login(@Valid @RequestBody LoginRequest request) {
+    public SaResult login(@Valid @RequestBody LoginRequest request, HttpServletRequest servletRequest) {
+        String clientAddress = servletRequest.getRemoteAddr();
+        String account = request == null || request.account() == null ? "" : request.account().trim();
+        if (!rateLimitService.allow("login-ip", clientAddress, 60, Duration.ofMinutes(10))
+                || !rateLimitService.allow("login-account",
+                clientAddress + ":" + account,
+                10, Duration.ofMinutes(10))) {
+            return AuthResponseCodes.error("登录请求过于频繁，请稍后重试");
+        }
         return identityService.login(request);
     }
 
