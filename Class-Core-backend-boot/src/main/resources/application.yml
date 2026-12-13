@@ -1,6 +1,6 @@
 server:
   # 端口
-  port: 8085
+  port: ${CLASSCORE_SERVER_PORT:8085}
   # 项目上下文路径
   servlet:
     context-path: /core
@@ -21,12 +21,12 @@ spring:
   servlet:
     multipart:
       # 单个文件最大大小
-      max-file-size: 10MB
+      max-file-size: ${CLASSCORE_MAX_FILE_SIZE:10MB}
       # 单次请求所有文件最大大小
-      max-request-size: 50MB
+      max-request-size: ${CLASSCORE_MAX_REQUEST_SIZE:50MB}
   jackson:
     # 时区配置
-    time-zone: Asia/Shanghai
+    time-zone: ${CLASSCORE_TIME_ZONE:Asia/Shanghai}
     # 全局日期格式
     date-format: yyyy-MM-dd HH:mm:ss
   web:
@@ -34,7 +34,25 @@ spring:
       # 关闭静态资源兜底映射，避免无效请求被静态资源处理器拦截
       add-mappings: false
 classcore:
+  web:
+    cors:
+      allowed-origins: ${CLASSCORE_CORS_ALLOWED_ORIGINS:}
+  wechat:
+    app-id: ${CLASSCORE_WECHAT_APP_ID:}
+    app-secret: ${CLASSCORE_WECHAT_APP_SECRET:}
+  captcha:
+    ttl-seconds: ${CLASSCORE_CAPTCHA_TTL_SECONDS:120}
+  assessment:
+    timeout-scan-delay-ms: ${CLASSCORE_ASSESSMENT_TIMEOUT_SCAN_DELAY_MS:60000}
+  material:
+    storage-dir: ${CLASSCORE_MATERIAL_STORAGE_DIR:./data/materials}
+    cleanup-delay-ms: ${CLASSCORE_MATERIAL_CLEANUP_DELAY_MS:3600000}
+    cleanup-initial-delay-ms: ${CLASSCORE_MATERIAL_CLEANUP_INITIAL_DELAY_MS:60000}
   backup:
     storage-dir: ${CLASSCORE_BACKUP_DIR:./data/backups}
     mysql-client: ${CLASSCORE_MYSQL_CLIENT:mysql}
     mysqldump-client: ${CLASSCORE_MYSQLDUMP_CLIENT:mysqldump}
+    schedule-poll-interval-ms: ${CLASSCORE_BACKUP_SCHEDULE_POLL_INTERVAL_MS:30000}
+    schedule-initial-delay-ms: ${CLASSCORE_BACKUP_SCHEDULE_INITIAL_DELAY_MS:10000}
+    retention-poll-interval-ms: ${CLASSCORE_BACKUP_RETENTION_POLL_INTERVAL_MS:3600000}
+    retention-initial-delay-ms: ${CLASSCORE_BACKUP_RETENTION_INITIAL_DELAY_MS:120000}
