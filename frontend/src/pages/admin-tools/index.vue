@@ -429,7 +429,7 @@ function loadMore() {
 .muted { display: block; margin-top: 6rpx; color: #96988f; font-size: 16rpx; }
 .action-link { color: var(--clay); font-size: 18rpx; }
 .filter-row, .form-actions { display: flex; align-items: center; gap: 10rpx; }
-.filter-row > *, .form-actions button { min-width: 0; flex: 1; }
+.filter-row > .form-input, .filter-row > picker, .form-actions button { min-width: 0; flex: 1; }
 .filter-row .form-input { padding: 0 12rpx; font-size: 17rpx; }
 .form-actions button { min-height: 62rpx; font-size: 17rpx; }
 .picker-value, .filter-chip { display: flex; align-items: center; min-height: 72rpx; margin: 10rpx 0; padding: 0 16rpx; color: #70766e; font-size: 18rpx; }
