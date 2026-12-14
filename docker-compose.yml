@@ -19,6 +19,8 @@ services:
 
   redis:
     image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6381:6379"
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env}"]
     volumes:
       - redis-data:/data
@@ -38,6 +40,7 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+        restart: true
       redis:
         condition: service_healthy
     environment:

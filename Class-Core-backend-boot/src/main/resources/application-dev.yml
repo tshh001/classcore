@@ -1,13 +1,15 @@
 spring:
+  config:
+    import: "optional:file:./.env[.properties]"
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3309/class_core?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
+    url: ${CLASSCORE_DB_URL:jdbc:mysql://127.0.0.1:3306/class_core?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${CLASSCORE_DB_USERNAME:root}
     password: ${CLASSCORE_DB_ROOT_PASSWORD}
   data:
     redis:
-      host: localhost
-      port: 6380
+      host: ${CLASSCORE_REDIS_HOST:127.0.0.1}
+      port: ${CLASSCORE_REDIS_PORT:6379}
       password: ${CLASSCORE_REDIS_PASSWORD:}
       database: 0
       lettuce:
