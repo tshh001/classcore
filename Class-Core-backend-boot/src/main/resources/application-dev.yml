@@ -1,6 +1,4 @@
 spring:
-  config:
-    import: "optional:file:./.env[.properties]"
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: ${CLASSCORE_DB_URL:jdbc:mysql://127.0.0.1:3306/class_core?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
