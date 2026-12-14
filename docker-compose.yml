@@ -39,6 +39,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    env_file:
+      - .env
     depends_on:
       mysql:
         condition: service_healthy
@@ -56,15 +58,15 @@ services:
       sa-token.jwt-secret-key: ${CLASSCORE_SATOKEN_JWT_SECRET:-}
       classcore.wechat.app-id: ${CLASSCORE_WECHAT_APP_ID:-}
       classcore.wechat.app-secret: ${CLASSCORE_WECHAT_APP_SECRET:-}
-      SERVER_PORT: "8085"
-      SERVER_SERVLET_CONTEXT_PATH: /core
+      SERVER_PORT: ${SERVER_PORT:-8085}
+      SERVER_SERVLET_CONTEXT_PATH: ${SERVER_SERVLET_CONTEXT_PATH:-/core}
       TZ: Asia/Shanghai
     ports:
-      - "${CLASSCORE_API_HOST_PORT:-8085}:8085"
+      - "${CLASSCORE_API_HOST_PORT:-8085}:${SERVER_PORT:-8085}"
     volumes:
       - backend-data:/app/data
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8085/core/health"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:${SERVER_PORT:-8085}${SERVER_SERVLET_CONTEXT_PATH:-/core}/health"]
       interval: 20s
       timeout: 10s
       retries: 12

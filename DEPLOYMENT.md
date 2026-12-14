@@ -2,11 +2,11 @@
 
 ## Docker with a prebuilt JAR
 
-From the repository root, copy `.env.example` to `.env` only if it does not exist. Replace the database and Redis passwords and, for the backend, the JWT secret. Set the WeChat values for WeChat login. Never package credentials in the JAR: overriding a Spring setting does not remove the original bytes. Compose reads `.env`; Java itself does not.
+From the repository root, run `.\start-dependencies.ps1`. It creates or preserves the Git-ignored `.env`, generates MySQL and Redis passwords when missing, and starts just those two services. You do not need to configure database/cache environment variables by hand. Keep the `.env` file: it contains the credentials for the persistent databases. The script does not reset existing volumes or replace already configured credentials. Set `CLASSCORE_SATOKEN_JWT_SECRET` and WeChat AppID/secret in `.env` when starting the backend. Put other Spring settings in `.env`; the optional containerized backend passes the file through. For a JAR running directly on the host, configure the same settings in the process environment or IDE run configuration. Compose reads `.env`; Java itself does not.
 
-**Dependencies only:** `docker compose up -d --wait` runs MySQL and Redis, not Java. Match `CLASSCORE_MYSQL_HOST_PORT` (3309), `CLASSCORE_REDIS_HOST_PORT` (6381) and `CLASSCORE_DB_NAME` (class_core) to your local JAR. Set the Java process environment separately as described below. To override literal YAML in a local JAR, set `SPRING_DATASOURCE_URL` (full JDBC URL), `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT` and `SPRING_DATA_REDIS_PASSWORD` in the process environment. A JAR with Java constants instead of Spring properties must be rebuilt to change those constants.
+**Dependencies only:** run the script above (or `docker compose up -d --wait` after `.env` exists); MySQL and Redis start, not Java. Other backend settings—including the JWT signing secret and optional WeChat credentials—remain in `.env`. When Java runs directly on the host, configure its datasource and Redis Spring variables in the process environment to use host ports 3309 and 6381, and use the generated passwords from `.env`.
 
-**Containerized JAR:** place exactly one executable Spring Boot JAR in `Class-Core-backend-boot/target/`. No Maven build runs inside Docker. Stop any other backend on the API port first.
+**Containerized JAR:** place exactly one executable Spring Boot JAR in `Class-Core-backend-boot/target/`. No Maven build runs inside Docker. Stop any other backend on the API port first. Run the dependency script first, then set the backend-only JWT and optional WeChat values in `.env`.
 
 ```powershell
 docker compose --profile jar up -d --build --wait
@@ -14,7 +14,7 @@ docker compose --profile jar ps
 Invoke-RestMethod http://127.0.0.1:8085/core/health
 ```
 
-Use `docker compose --profile jar stop backend` before switching to a host JAR. Rebuild after replacing the JAR. `CLASSCORE_API_HOST_PORT` defaults to 8085 to preserve the frontend URL. The container uses the Compose services `mysql:3306` and `redis:6379`, not the standalone Java defaults. Keep `schema.sql` beside the deployment at its repository path for first startup. Flyway applies the identity migration from the JAR. Database name and root password initialize **new** volumes only. Reuse the original project name and credentials for existing volumes; do not delete them to change settings.
+Use `docker compose --profile jar stop backend` before switching to a host JAR. Rebuild after replacing the JAR. `CLASSCORE_API_HOST_PORT` defaults to 8085 to preserve the frontend URL. The container uses the Compose services `mysql:3306` and `redis:6379`, not the standalone Java defaults. Keep `schema.sql` beside the deployment at its repository path for first startup. Flyway applies the identity migration from the JAR. Database name and root password initialize **new** volumes only. Reuse the original project name and `.env` for existing volumes; do not delete them to change settings.
 
 ## Backend services
 
