@@ -6,6 +6,8 @@ The Compose stack runs MySQL 8.4, Redis 7, and the Spring Boot API. It creates n
 
 Copy `.env.example` to `.env` and replace its placeholders before starting the stack. `.env` is ignored by Git. Set `CLASSCORE_DB_ROOT_PASSWORD`, `CLASSCORE_REDIS_PASSWORD`, and a unique random `CLASSCORE_SATOKEN_JWT_SECRET` (at least 32 characters). Set `CLASSCORE_WECHAT_APP_ID` and `CLASSCORE_WECHAT_APP_SECRET` for real WeChat code exchange. The backend port, CORS origins, token/CAPTCHA lifetimes, upload limits, storage paths, and cleanup/backup intervals are fixed in the project configuration. The default CORS origins are localhost H5 development origins; update `classcore.web.cors.allowed-origins` in `application.yml` if hosting H5 elsewhere.
 
+When running the backend directly from an IDE with the `dev` profile, set `CLASSCORE_DB_ROOT_PASSWORD` in the run configuration; Spring does not automatically load the Compose `.env` file. The local development datasource connects to the Compose MySQL through `127.0.0.1:3309` (database `class_core`, user `root`).
+
 Start the services from the repository root:
 
 ```sh

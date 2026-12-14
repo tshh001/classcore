@@ -5,6 +5,8 @@ services:
       MYSQL_DATABASE: class_core
       MYSQL_ROOT_PASSWORD: ${CLASSCORE_DB_ROOT_PASSWORD:?Set CLASSCORE_DB_ROOT_PASSWORD in .env}
       TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3309:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./Class-Core-backend-boot/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
@@ -55,7 +57,7 @@ services:
     volumes:
       - backend-data:/app/data
     healthcheck:
-      test: ["CMD-SHELL", "status=$$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8085/core/auth/me); [ \"$$status\" != \"000\" ]"]
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8085/core/health"]
       interval: 20s
       timeout: 10s
       retries: 12

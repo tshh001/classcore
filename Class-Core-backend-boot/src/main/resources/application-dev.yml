@@ -1,9 +1,9 @@
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/class_core
+    url: jdbc:mysql://localhost:3309/class_core?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
-    password: ${CLASSCORE_DB_ROOT_PASSWORD:}
+    password: ${CLASSCORE_DB_ROOT_PASSWORD}
   data:
     redis:
       host: localhost
