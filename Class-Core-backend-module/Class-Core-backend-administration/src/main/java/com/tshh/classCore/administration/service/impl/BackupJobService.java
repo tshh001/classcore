@@ -41,10 +41,10 @@ public class BackupJobService {
 
     public BackupJobService(BackupMapper backupMapper, SystemOperationMapper operationMapper,
                             Environment environment,
-                            @Value("${classcore.backup.storage-dir:./data/backups}") String backupDirectory,
-                            @Value("${classcore.material.storage-dir:./data/materials}") String materialDirectory,
-                            @Value("${classcore.backup.mysql-client:mysql}") String mysqlClient,
-                            @Value("${classcore.backup.mysqldump-client:mysqldump}") String dumpClient) {
+                            @Value("./data/backups") String backupDirectory,
+                            @Value("./data/materials") String materialDirectory,
+                            @Value("mysql") String mysqlClient,
+                            @Value("mysqldump") String dumpClient) {
         this.backupMapper = backupMapper;
         this.operationMapper = operationMapper;
         this.environment = environment;

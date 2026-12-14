@@ -17,7 +17,7 @@ public class LocalMaterialStorageService {
     private final Path storageRoot;
 
     public LocalMaterialStorageService(
-            @Value("${classcore.material.storage-dir:./data/materials}") String storageDirectory) {
+            @Value("./data/materials") String storageDirectory) {
         this.storageRoot = Path.of(storageDirectory).toAbsolutePath().normalize();
     }
 

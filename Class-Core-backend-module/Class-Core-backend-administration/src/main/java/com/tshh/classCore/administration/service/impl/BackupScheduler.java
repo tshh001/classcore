@@ -46,8 +46,7 @@ public class BackupScheduler {
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
 
-    @Scheduled(fixedDelayString = "${classcore.backup.schedule-poll-interval-ms:30000}",
-            initialDelayString = "${classcore.backup.schedule-initial-delay-ms:10000}")
+    @Scheduled(fixedDelayString = "30000", initialDelayString = "10000")
     public void scheduleBackupIfDue() {
         withLock(SCHEDULER_LOCK, () -> {
             BackupPolicy policy = readPolicy();
@@ -100,8 +99,7 @@ public class BackupScheduler {
         });
     }
 
-    @Scheduled(fixedDelayString = "${classcore.backup.retention-poll-interval-ms:3600000}",
-            initialDelayString = "${classcore.backup.retention-initial-delay-ms:120000}")
+    @Scheduled(fixedDelayString = "3600000", initialDelayString = "120000")
     public void removeBackupsBeyondRetention() {
         withLock(RETENTION_LOCK, () -> {
             BackupPolicy policy = readPolicy();

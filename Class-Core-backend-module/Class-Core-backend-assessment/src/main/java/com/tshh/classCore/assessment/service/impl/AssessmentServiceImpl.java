@@ -78,8 +78,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
 
-    @Scheduled(fixedDelayString = "${classcore.assessment.timeout-scan-delay-ms:60000}",
-            initialDelayString = "${classcore.assessment.timeout-scan-initial-delay-ms:30000}")
+    @Scheduled(fixedDelayString = "60000", initialDelayString = "30000")
     @Transactional
     public void submitTimedOutAttempts() {
         jdbcTemplate.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
