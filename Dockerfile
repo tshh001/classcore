@@ -1,11 +1,3 @@
-# syntax=docker/dockerfile:1.7
-FROM maven:3.9-eclipse-temurin-17 AS build
-
-WORKDIR /workspace
-COPY . .
-RUN --mount=type=cache,target=/root/.m2/repository \
-    mvn -B -Dmaven.test.skip=true -pl Class-Core-backend-boot -am package
-
 FROM eclipse-temurin:17-jre-jammy
 
 RUN apt-get update \
@@ -17,7 +9,7 @@ RUN apt-get update \
     && chown -R app:app /app
 
 WORKDIR /app
-COPY --from=build /workspace/Class-Core-backend-boot/target/Class-Core-backend-boot-1.0-SNAPSHOT.jar /app/app.jar
+COPY Class-Core-backend-boot/target/*.jar /app/app.jar
 
 ENV TZ=Asia/Shanghai
 ENV JAVA_TOOL_OPTIONS="-Duser.timezone=Asia/Shanghai"

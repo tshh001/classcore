@@ -1,7 +1,2 @@
-.git
-.idea
-.vscode
-.env
-**/target
-**/build
-data
+**
+!Class-Core-backend-boot/target/*.jar
