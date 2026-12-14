@@ -6,11 +6,10 @@ The existing Auth module owns account registration/login, CAPTCHA challenges, an
 
 Set WeChat credentials through the environment:
 
-- `CLASSCORE_WECHAT_APPID` (`classcore.wechat.app-id`)
-- `CLASSCORE_WECHAT_APPSECRET` (`classcore.wechat.app-secret`)
-- Optional CAPTCHA lifetime: `CLASSCORE_CAPTCHA_TTLSECONDS` (seconds; default 120)
+- `CLASSCORE_WECHAT_APP_ID` (`classcore.wechat.app-id`)
+- `CLASSCORE_WECHAT_APP_SECRET` (`classcore.wechat.app-secret`)
 
-The configured MySQL schema must be initialized from the existing `db/schema.sql` before startup. Flyway then applies the Auth module migration that adds the WeChat-to-user identity mapping. Start the existing MySQL and Redis containers before starting the application.
+The CAPTCHA lifetime is fixed at 120 seconds. The configured MySQL schema must be initialized from the existing `db/schema.sql` before startup. Flyway then applies the Auth module migration that adds the WeChat-to-user identity mapping. Start MySQL and Redis before starting the application.
 
 ## Flow
 

@@ -326,8 +326,7 @@ public class MaterialServiceImpl implements MaterialService {
     private record StoragePolicy(long maxFileBytes, List<String> allowedExtensions, Integer retentionDays) {
     }
 
-    @Scheduled(fixedDelayString = "${classcore.material.cleanup-delay-ms:3600000}",
-            initialDelayString = "${classcore.material.cleanup-initial-delay-ms:60000}")
+    @Scheduled(fixedDelayString = "3600000", initialDelayString = "60000")
     @Transactional
     public void cleanupExpiredMaterials() {
         jdbcTemplate.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {

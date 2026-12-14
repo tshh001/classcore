@@ -2,9 +2,9 @@
 
 ## Backend services
 
-The Compose stack runs MySQL 8.4, Redis 7, and the Spring Boot API. It creates named persistent volumes for database data, Redis data, and local course materials/backups. MySQL initializes the checked-in `schema.sql` on first volume creation; Compose disables Flyway for this stack because the repository has no Flyway migration scripts. Database, Redis, token-signing, and browser-origin settings are provided through environment variables rather than committed credentials.
+The Compose stack runs MySQL 8.4, Redis 7, and the Spring Boot API. It creates named persistent volumes for database data, Redis data, and local course materials/backups. MySQL initializes the checked-in `schema.sql` on first volume creation; Compose disables Flyway for this stack because the repository has no Flyway migration scripts. The backend connects to MySQL as `root`; database, Redis, token-signing, and browser-origin settings are provided through environment variables rather than committed credentials. For production, create a restricted application DB user instead of using root.
 
-Copy `.env.example` to `.env` and replace its placeholders before starting the stack. `.env` is ignored by Git. Use a unique random `CLASSCORE_SATOKEN_JWT_SECRET` and set `CLASSCORE_CORS_ALLOWED_ORIGINS` to the exact H5 origins you serve; do not use `*`. Set `CLASSCORE_WECHAT_APP_ID` and `CLASSCORE_WECHAT_APP_SECRET` for real WeChat code exchange. `DEEPSEEK_API_KEY` is optional. The same file lists the API port, token and CAPTCHA lifetimes, upload limits, storage paths, timezone, and background cleanup/backup intervals.
+Copy `.env.example` to `.env` and replace its placeholders before starting the stack. `.env` is ignored by Git. Set `CLASSCORE_DB_ROOT_PASSWORD`, `CLASSCORE_REDIS_PASSWORD`, and a unique random `CLASSCORE_SATOKEN_JWT_SECRET` (at least 32 characters). Set `CLASSCORE_WECHAT_APP_ID` and `CLASSCORE_WECHAT_APP_SECRET` for real WeChat code exchange. The backend port, CORS origins, token/CAPTCHA lifetimes, upload limits, storage paths, and cleanup/backup intervals are fixed in the project configuration. The default CORS origins are localhost H5 development origins; update `classcore.web.cors.allowed-origins` in `application.yml` if hosting H5 elsewhere.
 
 Start the services from the repository root:
 
@@ -26,7 +26,7 @@ npm install
 npm run dev:h5
 ```
 
-Set `VITE_API_BASE_URL` to the reachable API base including `/core` (for example, `http://127.0.0.1:8085/core` for local browser development). Production builds fail when this value is missing, to prevent packaging a client that silently calls localhost. The H5 origin must also be listed in `CLASSCORE_CORS_ALLOWED_ORIGINS` before starting the backend. On a phone, `127.0.0.1` points to the phone itself; use a reachable HTTPS address and register it in the platform's request-domain allowlist.
+Set `VITE_API_BASE_URL` to the reachable API base including `/core` (for example, `http://127.0.0.1:8085/core` for local browser development). Production builds fail when this value is missing, to prevent packaging a client that silently calls localhost. For a hosted H5 deployment, add its origin to the fixed backend CORS allowlist in `application.yml`. On a phone, `127.0.0.1` points to the phone itself; use a reachable HTTPS address and register it in the platform's request-domain allowlist.
 
 For local development, copy `frontend/.env.example` to `frontend/.env.local` and adjust the API URL; that file is Git-ignored.
 
@@ -42,4 +42,4 @@ The admin API can enable scheduled backups with `PUT /core/admin/backup-policy` 
 }
 ```
 
-`cron` uses Spring's six-field cron syntax; retention must be 1–100 successful backups. Scheduling checks persisted settings every 30 seconds, coordinates instances with a MySQL advisory lock, and does not enqueue a backlog after downtime. The daily cleanup retains the newest configured number of successful backups, removes expired backup records and local ZIP files, preserves operation logs, and defers while a restore is running. The cleanup policy defaults to seven even before an automatic schedule is enabled. Keep the mounted data volume available and periodically verify a restore.
+`cron` uses Spring's six-field cron syntax; retention must be 1–100 successful backups. Scheduling checks persisted settings every 30 seconds, coordinates instances with a MySQL advisory lock, and does not enqueue a backlog after downtime. The hourly cleanup retains the newest configured number of successful backups, removes expired backup records and local ZIP files, preserves operation logs, and defers while a restore is running. The cleanup policy defaults to seven even before an automatic schedule is enabled. Keep the mounted data volume available and periodically verify a restore.
