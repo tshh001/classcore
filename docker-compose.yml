@@ -1,0 +1,79 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${CLASSCORE_DB_NAME:-class_core}
+      MYSQL_ROOT_PASSWORD: ${CLASSCORE_DB_ROOT_PASSWORD:?Set CLASSCORE_DB_ROOT_PASSWORD in .env}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${CLASSCORE_MYSQL_HOST_PORT:-3309}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./Class-Core-backend-boot/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysql -h 127.0.0.1 -uroot \"$$MYSQL_DATABASE\" -e 'SELECT 1 FROM sys_user LIMIT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${CLASSCORE_REDIS_HOST_PORT:-6381}:6379"
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$CLASSCORE_REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      CLASSCORE_REDIS_PASSWORD: ${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env}
+    restart: unless-stopped
+
+  backend:
+    profiles: [jar]
+    image: classcore-backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    depends_on:
+      mysql:
+        condition: service_healthy
+        restart: true
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_FLYWAY_ENABLED: "true"
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${CLASSCORE_DB_NAME:-class_core}?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${CLASSCORE_DB_ROOT_PASSWORD:?Set CLASSCORE_DB_ROOT_PASSWORD in .env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env}
+      sa-token.jwt-secret-key: ${CLASSCORE_SATOKEN_JWT_SECRET:-}
+      classcore.wechat.app-id: ${CLASSCORE_WECHAT_APP_ID:-}
+      classcore.wechat.app-secret: ${CLASSCORE_WECHAT_APP_SECRET:-}
+      SERVER_PORT: ${SERVER_PORT:-8085}
+      SERVER_SERVLET_CONTEXT_PATH: ${SERVER_SERVLET_CONTEXT_PATH:-/core}
+      TZ: Asia/Shanghai
+    ports:
+      - "${CLASSCORE_API_HOST_PORT:-8085}:${SERVER_PORT:-8085}"
+    volumes:
+      - backend-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:${SERVER_PORT:-8085}${SERVER_SERVLET_CONTEXT_PATH:-/core}/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 12
+      start_period: 90s
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:
+  backend-data:
