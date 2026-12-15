@@ -4,7 +4,9 @@ import { ref } from 'vue'
 import { api } from '../../services/api'
 import { notifyError, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
+import { usePageTransition } from '../../services/page-transition'
 
+const pageEntering = usePageTransition()
 const notificationPage = usePagedList()
 const announcementPage = usePagedList()
 const notifications = notificationPage.items
@@ -53,7 +55,7 @@ function follow(item) {
 </script>
 
 <template>
-  <view class="app-shell notifications-page">
+  <view :class="['app-shell', 'notifications-page', { 'page-entering': pageEntering }]">
     <view class="eyebrow">STAY IN THE LOOP</view>
     <text class="display-title">重要的，不会错过。</text>
     <view class="tabs">
