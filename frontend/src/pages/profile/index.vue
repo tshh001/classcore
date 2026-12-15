@@ -65,7 +65,10 @@ async function updatePassword() {
     return uni.showToast({ title: '请输入旧密码和至少 8 位的新密码', icon: 'none' })
   }
   try {
-    await api.put('/users/me/password', password)
+    await api.put('/users/me/password', {
+      oldPassword: password.oldPassword,
+      newPassword: password.newPassword
+    })
     clearSession()
     uni.reLaunch({ url: '/pages/login/index' })
   } catch (error) { notifyError(error) }
@@ -112,20 +115,44 @@ async function logout() {
       <text class="role">{{ (user.roles || []).join(' · ') }}</text>
     </view>
 
-    <view class="surface form-card">
+    <view class="surface form-card profile-form-card">
       <text class="section-title">个人资料</text>
       <input v-model="profile.name" class="form-input" placeholder="姓名" maxlength="100" />
       <input v-model="profile.department" class="form-input" placeholder="院系 / 部门" maxlength="100" />
       <input v-model="profile.title" class="form-input" placeholder="职称 / 岗位" maxlength="100" />
       <input v-model="profile.className" class="form-input" placeholder="班级" maxlength="100" />
-      <input v-model="profile.contact" class="form-input" placeholder="联系方式" maxlength="255" />
+      <input
+        v-model="profile.contact"
+        class="form-input"
+        type="text"
+        name="profile-contact"
+        autocomplete="off"
+        placeholder="联系方式"
+        maxlength="255"
+      />
       <button class="primary-button" :loading="saving" @tap="saveProfile">保存资料</button>
     </view>
 
-    <view class="surface form-card">
+    <view class="surface form-card password-form-card">
       <text class="section-title">更新密码</text>
-      <input v-model="password.oldPassword" class="form-input" password placeholder="当前密码" maxlength="72" />
-      <input v-model="password.newPassword" class="form-input" password placeholder="新密码，至少 8 位" maxlength="72" />
+      <input
+        v-model="password.oldPassword"
+        class="form-input"
+        name="current-password"
+        autocomplete="current-password"
+        password
+        placeholder="当前密码"
+        maxlength="72"
+      />
+      <input
+        v-model="password.newPassword"
+        class="form-input"
+        name="new-password"
+        autocomplete="new-password"
+        password
+        placeholder="新密码，至少 8 位"
+        maxlength="72"
+      />
       <button class="secondary-button" @tap="updatePassword">更新密码并重新登录</button>
     </view>
 
