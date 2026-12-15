@@ -4,8 +4,10 @@ import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
 import { isTeacherOrAdmin, notifyError, pageData, queryString, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
+import { usePageTransition } from '../../services/page-transition'
 
 const courses = ref([])
+const pageEntering = usePageTransition()
 const applicationPage = usePagedList(10)
 const applications = applicationPage.items
 const applicationHasMore = applicationPage.hasMore
@@ -95,7 +97,7 @@ function statusLabel(status) {
 </script>
 
 <template>
-  <view class="app-shell courses-page">
+  <view :class="['app-shell', 'courses-page', { 'page-entering': pageEntering }]">
     <view class="eyebrow">YOUR CURRICULUM</view>
     <text class="display-title">课程，正在展开。</text>
     <text class="subtitle">在这里，找到下一段值得投入的时间。</text>

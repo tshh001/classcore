@@ -4,8 +4,10 @@ import { reactive, ref } from 'vue'
 import { api, clearSession } from '../../services/api'
 import { notifyError, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
+import { usePageTransition } from '../../services/page-transition'
 
 const user = ref(uni.getStorageSync('currentUser') || {})
+const pageEntering = usePageTransition()
 const feedbackPage = usePagedList(10)
 const feedback = feedbackPage.items
 const feedbackHasMore = feedbackPage.hasMore
@@ -101,7 +103,7 @@ async function logout() {
 </script>
 
 <template>
-  <view class="app-shell profile-page">
+  <view :class="['app-shell', 'profile-page', { 'page-entering': pageEntering }]">
     <view class="eyebrow">YOUR ACCOUNT</view>
     <text class="display-title">让个人空间，属于你。</text>
     <view class="profile-identity surface">

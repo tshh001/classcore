@@ -3,8 +3,10 @@ import { onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../../services/api'
 import { pageData, requireSession } from '../../services/format'
+import { usePageTransition } from '../../services/page-transition'
 
 const user = ref(uni.getStorageSync('currentUser') || {})
+const pageEntering = usePageTransition()
 const announcements = ref([])
 const pendingCount = ref(0)
 const connection = ref('正在连接')
@@ -46,7 +48,7 @@ function openAdmin() {
 </script>
 
 <template>
-  <view class="app-shell home-page">
+  <view :class="['app-shell', 'home-page', { 'page-entering': pageEntering }]">
     <view class="topline">
       <view><text class="eyebrow">YOUR LEARNING SPACE</text><text class="welcome">{{ greeting }}，{{ user.name || user.account || '同学' }}</text></view>
       <view class="avatar">{{ (user.name || user.account || '知').charAt(0) }}</view>
