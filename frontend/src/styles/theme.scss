@@ -1,15 +1,20 @@
 :root {
-  --ink: #26332c;
-  --forest: #293d34;
-  --clay: #bd5c3d;
-  --paper: #f5f2eb;
-  --card: #fffefa;
-  --muted: #858981;
-  --line: rgba(47, 57, 50, 0.1);
+  --ink: #303b36;
+  --forest: #4a5d51;
+  --clay: #9c705a;
+  --paper: #f2f0e9;
+  --card: #fbfaf6;
+  --muted: #7e837a;
+  --line: rgba(48, 59, 54, 0.1);
+  --mint: #e2e7dd;
+  --sun: #d9cfb8;
+  --blue: #e5e8e2;
 }
 
 page {
   font-size: 28rpx;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .app-shell {
@@ -57,9 +62,9 @@ page {
 
 .surface {
   border: 1rpx solid var(--line);
-  border-radius: 24rpx;
+  border-radius: 20rpx;
   background: var(--card);
-  box-shadow: 0 12rpx 36rpx rgba(44, 48, 41, 0.045);
+  box-shadow: 0 10rpx 28rpx rgba(48, 59, 54, 0.04);
 }
 
 .primary-button,
@@ -83,11 +88,12 @@ page {
 .primary-button {
   background: var(--forest);
   color: var(--card);
+  box-shadow: 0 5rpx 14rpx rgba(48, 59, 54, 0.1);
 }
 
 .secondary-button {
-  border: 1rpx solid #d9d8cf;
-  background: transparent;
+  border: 1rpx solid rgba(48, 59, 54, 0.14);
+  background: #f5f4ee;
   color: var(--forest);
 }
 
@@ -100,9 +106,9 @@ page {
   height: 84rpx;
   margin: 12rpx 0 20rpx;
   padding: 0 20rpx;
-  border: 1rpx solid #e6e5dd;
+  border: 1rpx solid rgba(48, 59, 54, 0.14);
   border-radius: 14rpx;
-  background: #fcfbf7;
+  background: #fbfaf6;
   box-sizing: border-box;
   color: var(--ink);
   font-size: 25rpx;
