@@ -48,6 +48,8 @@ npm run dev:h5
 
 Set `VITE_API_BASE_URL` to the reachable API base including `/core` (for example, `http://127.0.0.1:8085/core` for local browser development). Production builds fail when this value is missing, to prevent packaging a client that silently calls localhost. For a hosted H5 deployment, add its origin to the fixed backend CORS allowlist in `application.yml`. On a phone, `127.0.0.1` points to the phone itself; use a reachable HTTPS address and register it in the platform's request-domain allowlist.
 
+H5 navigation uses uni-app's configured page routes in `frontend/src/pages.json` and the History API; page changes should go through `uni.navigateTo`, `uni.switchTab`, `uni.redirectTo`, or `uni.reLaunch`, not manually assembled browser URLs. Configure the H5 web server to serve `index.html` for unknown paths (SPA history fallback), so refreshing or directly opening a route such as `/pages/profile/index` works. Mini-program and App navigation continues to use the same uni-app page APIs.
+
 For local development, copy `frontend/.env.example` to `frontend/.env.local` and adjust the API URL; that file is Git-ignored.
 
 Build targets with `npm run build:h5`, `npm run build:mp-weixin`, or `npm run build:app`. Import `frontend/dist/build/mp-weixin` into WeChat DevTools; provide the real mini-program AppID in `frontend/src/manifest.json` and configure the HTTPS API domain. For App packaging, open the generated `frontend/dist/build/app-plus` output in HBuilderX and configure the platform signing details there. Do not put backend secrets in frontend environment variables.
