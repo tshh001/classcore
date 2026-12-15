@@ -1,4 +1,8 @@
 -- MySQL 8.0. No data or existing tables are modified by this script.
+drop database  class_core;
+create database class_core default character set utf8mb4 collate utf8mb4_general_ci;
+use class_core;
+
 CREATE TABLE sys_user (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     account VARCHAR(100) NOT NULL UNIQUE COMMENT '登录账号，必须唯一。',

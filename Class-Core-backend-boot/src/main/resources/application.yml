@@ -38,7 +38,7 @@ classcore:
     cors:
       allowed-origins: http://localhost:5173,http://127.0.0.1:5173
   wechat:
-    app-id: ${CLASSCORE_WECHAT_APP_ID:}
-    app-secret: ${CLASSCORE_WECHAT_APP_SECRET:}
+    app-id: ${CLASSCORE_WECHAT_APP_ID}
+    app-secret: ${CLASSCORE_WECHAT_APP_SECRET}
   captcha:
     ttl-seconds: 120

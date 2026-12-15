@@ -30,9 +30,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * 平台管理接口契约；实现时需要管理员权限、资源权限和关键操作审计。
- */
 @RestController
 @RequiredArgsConstructor
 public class AdministrationController {
