@@ -50,23 +50,23 @@ function openAdmin() {
 <template>
   <view :class="['app-shell', 'home-page', { 'page-entering': pageEntering }]">
     <view class="topline">
-      <view><text class="eyebrow">YOUR LEARNING SPACE</text><text class="welcome">{{ greeting }}，{{ user.name || user.account || '同学' }}</text></view>
+      <view class="welcome-copy"><text class="eyebrow">YOUR LEARNING SPACE</text><text class="welcome">{{ greeting }}，{{ user.name || user.account || '同学' }}</text></view>
       <view class="avatar">{{ (user.name || user.account || '知').charAt(0) }}</view>
     </view>
     <view class="hero">
-      <view class="orbit" />
-      <text class="hero-kicker">今天也向前一点</text>
+      <view class="hero-orbit" />
+      <view class="hero-topline"><text class="hero-kicker">今天也向前一点</text><text class="hero-index">NO. 01 <text>— 你的学习日常</text></text></view>
       <text class="hero-title">把好奇心，<text>变成能力。</text></text>
-      <text class="hero-copy">课程与进度都在这里，慢慢来，持续就好。</text>
-      <button class="hero-action" @tap="go('courses')">浏览课程 <text>↗</text></button>
-      <text class="hero-index">01 <text>/ 03</text></text>
+      <text class="hero-copy">课程、练习与成长，都在一个清晰的空间。</text>
+      <button class="hero-action" @tap="go('courses')"><text>继续探索课程</text><text class="hero-arrow">↗</text></button>
+      <view class="hero-decoration"><view /><view /><view /></view>
     </view>
     <view class="status-row">
-      <view class="surface status-card"><view class="pulse" /><view><text class="status-value">{{ connection }}</text><text class="status-label">学习空间在线</text></view></view>
-      <view class="surface status-card"><view class="notice-number">{{ pendingCount }}</view><view><text class="status-value">待查看</text><text class="status-label">条新通知</text></view></view>
+      <view class="status-card status-connection"><view class="pulse" /><view><text class="status-label">学习空间</text><text class="status-value">{{ connection }}</text></view><text class="status-symbol">↗</text></view>
+      <view class="status-card status-notice"><view class="notice-number">{{ pendingCount }}</view><view><text class="status-label">新的消息</text><text class="status-value">等你查看</text></view></view>
     </view>
 
-    <view class="section-head"><view><text class="eyebrow">WHAT'S NEW</text><text class="section-title">最近公告</text></view><text class="arrow">↗</text></view>
+    <view class="section-head"><view><text class="eyebrow">CAMPUS NOTES</text><text class="section-title">最近公告</text></view><text class="section-count">{{ announcements.length ? `0${announcements.length}` : '—' }}</text></view>
     <view v-if="announcements.length" class="stack">
       <view v-for="item in announcements" :key="item.id" class="surface announcement">
         <view class="announcement-mark" />
@@ -77,8 +77,8 @@ function openAdmin() {
     <view v-else class="surface empty-note"><text class="empty-title">暂时没有新公告</text><text class="muted">有重要消息时，它会出现在这里。</text></view>
 
     <view class="quick-grid">
-      <view class="quick surface" @tap="go('quiz-list')"><text class="quick-index">01</text><text class="quick-title">测验与练习</text><text class="muted">把知识练熟</text></view>
-      <view class="quick surface" @tap="go('notifications')"><text class="quick-index">02</text><text class="quick-title">消息中心</text><text class="muted">保持信息同步</text></view>
+      <view class="quick quick-practice" @tap="go('quiz-list')"><view class="quick-orbit">✳</view><text class="quick-index">PRACTICE / 01</text><text class="quick-title">练习，让理解更扎实</text><text class="quick-link">去练习 <text>↗</text></text></view>
+      <view class="quick quick-notices" @tap="go('notifications')"><view class="quick-orbit">✦</view><text class="quick-index">INBOX / 02</text><text class="quick-title">重要消息，不会错过</text><text class="quick-link">看消息 <text>↗</text></text></view>
     </view>
     <view v-if="user.roles?.includes('admin')" class="admin-link surface" @tap="openAdmin"><text>进入管理工作台</text><text class="arrow">↗</text></view>
     <view class="footnote"><text>一堂课，一点进步。</text><text>知序 · CLASSCORE</text></view>
@@ -88,43 +88,63 @@ function openAdmin() {
 <style lang="scss" scoped>
 .home-page { padding-top: 44rpx; }
 .topline, .section-head, .status-row, .quick-grid, .footnote { display: flex; justify-content: space-between; }
-.topline { align-items: center; margin-bottom: 30rpx; }
-.welcome { display: block; margin-top: 10rpx; color: var(--ink); font: 500 39rpx Georgia, serif; }
-.avatar { display: flex; width: 74rpx; height: 74rpx; align-items: center; justify-content: center; border: 1rpx solid #ded9cc; border-radius: 50%; background: #ece5d7; color: #76533f; font: 30rpx Georgia, serif; }
-.hero { position: relative; min-height: 340rpx; overflow: hidden; padding: 36rpx 32rpx; border-radius: 28rpx; background: var(--forest); color: #f8f3e8; }
-.orbit { position: absolute; top: -110rpx; right: -80rpx; width: 380rpx; height: 380rpx; border: 1rpx solid rgba(224,207,165,.27); border-radius: 50%; }
-.orbit::after { position: absolute; inset: 52rpx; border: 1rpx solid rgba(224,207,165,.15); border-radius: 50%; content: ""; }
-.hero-kicker { position: relative; color: #c5c6ad; font-size: 21rpx; letter-spacing: 2rpx; }
-.hero-title { position: relative; display: block; margin-top: 24rpx; font: 500 40rpx/1.5 Georgia, serif; }
-.hero-title text { color: #dfab83; }
-.hero-copy { position: relative; display: block; max-width: 480rpx; margin-top: 10rpx; color: #c6cec5; font-size: 21rpx; line-height: 1.65; }
-.hero-action { position: relative; display: flex; width: 220rpx; height: 66rpx; align-items: center; justify-content: space-between; margin: 25rpx 0 0; padding: 0 18rpx; border-radius: 12rpx; background: #e8d8c3; color: var(--forest); font-size: 21rpx; font-weight: 600; }
-.hero-index { position: absolute; right: 28rpx; bottom: 20rpx; color: #e8d8c3; font: 24rpx Georgia, serif; }
-.hero-index text { color: #8d9a8d; font-size: 18rpx; }
-.status-row { gap: 14rpx; margin: 20rpx 0 42rpx; }
-.status-card { display: flex; flex: 1; min-height: 108rpx; align-items: center; padding: 16rpx; }
-.pulse { width: 15rpx; height: 15rpx; margin: 0 16rpx 0 6rpx; border-radius: 50%; background: #708b63; box-shadow: 0 0 0 8rpx rgba(112,139,99,.14); }
-.notice-number { display: flex; width: 48rpx; height: 48rpx; align-items: center; justify-content: center; margin-right: 15rpx; border-radius: 50%; background: #f0e2d5; color: #a65c3b; font: 26rpx Georgia, serif; }
+.topline { align-items: center; margin-bottom: 34rpx; }
+.welcome-copy { display: flex; flex-direction: column; }
+.welcome { display: block; margin-top: 11rpx; color: var(--ink); font: 500 38rpx Georgia, serif; letter-spacing: -1rpx; }
+.avatar { display: flex; width: 78rpx; height: 78rpx; align-items: center; justify-content: center; border: 4rpx solid #fbfaf6; border-radius: 50%; background: #e5dfd1; color: #4a554c; font: 32rpx Georgia, serif; box-shadow: 0 5rpx 14rpx rgba(48,59,54,.07); }
+.hero { position: relative; min-height: 365rpx; overflow: hidden; padding: 30rpx 30rpx 26rpx; border-radius: 28rpx 28rpx 28rpx 8rpx; background: #526257; color: #f5f3eb; box-shadow: 0 12rpx 25rpx rgba(48,59,54,.12); }
+.hero-orbit { position: absolute; top: 16rpx; right: -105rpx; width: 330rpx; height: 330rpx; border: 1rpx solid rgba(230,233,221,.18); border-radius: 50%; }
+.hero-orbit::before, .hero-orbit::after { position: absolute; border: 1rpx solid rgba(230,233,221,.1); border-radius: 50%; content: ""; }
+.hero-orbit::before { inset: 34rpx; }
+.hero-orbit::after { inset: 70rpx; }
+.hero-topline { position: relative; display: flex; align-items: center; justify-content: space-between; }
+.hero-kicker { color: #d9ded2; font-size: 20rpx; letter-spacing: 2rpx; }
+.hero-index { color: #e0e0d5; font-size: 16rpx; letter-spacing: 1rpx; }
+.hero-index text { display: block; margin-top: 5rpx; color: rgba(245,243,235,.56); font-size: 14rpx; letter-spacing: 0; text-align: right; }
+.hero-title { position: relative; display: block; max-width: 510rpx; margin-top: 34rpx; font: 500 42rpx/1.45 Georgia, serif; letter-spacing: -1rpx; }
+.hero-title text { color: #d9c9a9; }
+.hero-copy { position: relative; display: block; max-width: 490rpx; margin-top: 13rpx; color: rgba(245,243,235,.74); font-size: 20rpx; line-height: 1.7; }
+.hero-action { position: relative; display: flex; width: 260rpx; height: 68rpx; align-items: center; justify-content: space-between; margin: 28rpx 0 0; padding: 0 20rpx; border: 1rpx solid rgba(245,243,235,.26); border-radius: 10rpx 10rpx 10rpx 3rpx; background: rgba(245,243,235,.1); color: #f5f3eb; font-size: 20rpx; font-weight: 600; }
+.hero-arrow { font-size: 27rpx; }
+.hero-decoration { position: absolute; right: 30rpx; bottom: 24rpx; display: flex; align-items: flex-end; gap: 7rpx; height: 50rpx; opacity: .8; }
+.hero-decoration view { width: 4rpx; border-radius: 6rpx; background: #c9b991; }
+.hero-decoration view:nth-child(1) { height: 22rpx; }
+.hero-decoration view:nth-child(2) { height: 39rpx; }
+.hero-decoration view:nth-child(3) { height: 30rpx; }
+.status-row { align-items: stretch; gap: 12rpx; margin: 18rpx 0 40rpx; }
+.status-card { position: relative; display: flex; min-height: 112rpx; flex: 1; align-items: center; padding: 16rpx; border-radius: 20rpx; }
+.status-connection { background: #fffefa; }
+.status-notice { background: #e9e9e1; }
+.pulse { width: 14rpx; height: 14rpx; margin: 0 16rpx 0 4rpx; border-radius: 50%; background: #718575; box-shadow: 0 0 0 7rpx rgba(113,133,117,.12); }
+.notice-number { display: flex; width: 52rpx; height: 52rpx; flex: 0 0 52rpx; align-items: center; justify-content: center; margin-right: 14rpx; border-radius: 50%; background: #d9cfb8; color: #4a554c; font: 26rpx Georgia, serif; }
 .status-value, .status-label { display: block; }
-.status-value { color: #343c36; font-size: 21rpx; font-weight: 600; }
-.status-label { margin-top: 6rpx; color: #94968e; font-size: 18rpx; }
-.section-head { align-items: flex-end; margin-bottom: 18rpx; }
-.section-title { display: block; margin-top: 8rpx; color: var(--ink); font: 500 37rpx Georgia, serif; }
-.arrow { color: var(--clay); font-size: 32rpx; }
-.announcement { display: flex; align-items: flex-start; padding: 21rpx; }
-.announcement-mark { width: 7rpx; height: 56rpx; flex: 0 0 7rpx; margin: 4rpx 16rpx 0 0; border-radius: 8rpx; background: var(--clay); }
+.status-value { color: var(--ink); font-size: 20rpx; font-weight: 650; }
+.status-label { margin-bottom: 5rpx; color: var(--muted); font-size: 16rpx; }
+.status-symbol { margin-left: auto; color: #91b4a1; font-size: 27rpx; }
+.section-head { align-items: flex-end; margin-bottom: 16rpx; }
+.section-title { display: block; margin-top: 8rpx; color: var(--ink); font: 500 35rpx Georgia, serif; }
+.section-count { color: #a8b4ae; font: 22rpx Georgia, serif; letter-spacing: 2rpx; }
+.announcement { display: flex; min-height: 100rpx; align-items: flex-start; padding: 20rpx; border-radius: 22rpx 22rpx 22rpx 7rpx; }
+.announcement-mark { width: 8rpx; height: 60rpx; flex: 0 0 8rpx; margin: 4rpx 15rpx 0 0; border-radius: 8rpx; background: var(--clay); }
 .announcement-body { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-.announcement-title { color: #323a34; font-size: 23rpx; font-weight: 600; }
-.announcement-copy { display: -webkit-box; overflow: hidden; margin-top: 8rpx; color: #858981; font-size: 19rpx; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.announcement-title { color: var(--ink); font-size: 22rpx; font-weight: 650; }
+.announcement-copy { display: -webkit-box; overflow: hidden; margin-top: 8rpx; color: var(--muted); font-size: 18rpx; line-height: 1.6; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .pin { color: var(--clay); font-size: 18rpx; }
-.empty-note { display: flex; flex-direction: column; padding: 26rpx; font-size: 20rpx; }
-.empty-title { margin-bottom: 9rpx; color: #444c46; font-size: 22rpx; }
-.quick-grid { gap: 14rpx; margin-top: 28rpx; }
-.quick { display: flex; min-height: 150rpx; flex: 1; flex-direction: column; padding: 20rpx; }
-.quick-index { color: var(--clay); font: 20rpx Georgia, serif; }
-.quick-title { margin: 12rpx 0 7rpx; color: var(--forest); font-size: 22rpx; font-weight: 600; }
-.quick .muted { font-size: 18rpx; }
+.empty-note { display: flex; flex-direction: column; padding: 26rpx; font-size: 19rpx; }
+.empty-title { margin-bottom: 9rpx; color: var(--ink); font-size: 22rpx; }
+.quick-grid { align-items: flex-start; gap: 12rpx; margin-top: 24rpx; }
+.quick { position: relative; display: flex; min-height: 200rpx; overflow: hidden; flex: 1; flex-direction: column; justify-content: flex-end; padding: 20rpx; border-radius: 24rpx 24rpx 24rpx 7rpx; }
+.quick-practice { min-height: 210rpx; flex: 1.12; }
+.quick-notices { min-height: 174rpx; flex: .88; margin-top: 25rpx; }
+.quick-practice { background: #e3e8df; color: #414f46; }
+.quick-notices { border: 1rpx solid rgba(74,93,81,.16); background: #f7f5ee; color: #414f46; }
+.quick-orbit { position: absolute; top: 10rpx; right: 15rpx; color: rgba(74,93,81,.12); font-size: 78rpx; line-height: 1; }
+.quick-notices .quick-orbit { top: auto; right: 18rpx; bottom: 76rpx; color: rgba(156,112,90,.16); font-size: 62rpx; }
+.quick-index { color: rgba(65,79,70,.62); font: 14rpx Georgia, serif; letter-spacing: 1.5rpx; }
+.quick-title { position: relative; max-width: 250rpx; margin: 10rpx 0 13rpx; color: #414f46; font: 600 22rpx/1.45 Georgia, serif; }
+.quick-link { color: #596e5d; font-size: 17rpx; font-weight: 600; }
+.quick-link text { padding-left: 5rpx; font-size: 21rpx; }
 .admin-link { display: flex; justify-content: space-between; margin-top: 14rpx; padding: 20rpx; color: var(--forest); font-size: 21rpx; }
-.footnote { margin-top: 34rpx; color: #a0a097; font-size: 17rpx; letter-spacing: 1rpx; }
+.footnote { margin-top: 34rpx; color: #92958b; font-size: 16rpx; letter-spacing: 1rpx; }
 @media screen and (min-width: 768px) { .home-page { max-width: 820px; } .hero { min-height: 300px; padding: 36px; } }
 </style>

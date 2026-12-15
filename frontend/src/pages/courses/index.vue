@@ -107,7 +107,7 @@ function statusLabel(status) {
       <input v-model="keyword" placeholder="搜索课程名称" confirm-type="search" @confirm="loadCourses(true)" />
       <text class="search-action" @tap="loadCourses(true)">搜索</text>
     </view>
-    <view class="join-row surface">
+    <view class="join-row">
       <view class="join-copy"><text class="join-title">加入一门课程</text><text class="muted">输入老师分享的课程码</text></view>
       <input v-model="joinCode" class="join-input" placeholder="课程码" maxlength="100" />
       <button class="join-button" @tap="applyWithCode">加入</button>
@@ -116,10 +116,10 @@ function statusLabel(status) {
     <view class="row-between course-heading"><text>我的课程</text><text>{{ total }} 门</text></view>
     <view v-if="courses.length" class="course-list">
       <view v-for="course in courses" :key="course.id" class="course-card surface" @tap="openCourse(course)">
-        <view class="course-accent" />
-        <view class="row-between"><text class="semester">{{ course.semester || '课程空间' }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
+        <view class="course-card-head"><text class="course-mark">CLASS / {{ String(courses.indexOf(course) + 1).padStart(2, '0') }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
+        <text class="semester">{{ course.semester || '课程空间' }}</text>
         <text class="course-name">{{ course.name }}</text>
-        <view class="row-between bottom-line"><text>{{ course.assessmentMethod || '持续学习' }}</text><text class="arrow">↗</text></view>
+        <view class="bottom-line"><text>{{ course.assessmentMethod || '持续学习' }}</text><text class="arrow">↗</text></view>
       </view>
     </view>
     <view v-else class="empty surface">
@@ -155,40 +155,45 @@ function statusLabel(status) {
 
 <style lang="scss" scoped>
 .courses-page { padding-top: 45rpx; }
-.subtitle { display: block; margin-top: -14rpx; color: var(--muted); font-size: 22rpx; }
-.search { display: flex; height: 88rpx; align-items: center; margin: 30rpx 0 16rpx; padding: 0 20rpx; }
+.subtitle { display: block; max-width: 540rpx; margin-top: -14rpx; color: var(--muted); font-size: 21rpx; line-height: 1.6; }
+.search { display: flex; height: 90rpx; align-items: center; margin: 29rpx 0 14rpx; padding: 0 22rpx; border-radius: 20rpx 20rpx 20rpx 6rpx; }
 .search-icon { margin-right: 14rpx; color: var(--clay); font-size: 38rpx; }
-.search input { min-width: 0; flex: 1; color: var(--ink); font-size: 23rpx; }
-.search-action { padding-left: 18rpx; color: var(--clay); font-size: 21rpx; }
-.join-row { display: flex; align-items: center; gap: 12rpx; padding: 18rpx; }
+.search input { min-width: 0; flex: 1; color: var(--ink); font-size: 22rpx; }
+.search-action { padding-left: 18rpx; color: var(--forest); font-size: 20rpx; font-weight: 650; }
+.join-row { display: flex; align-items: center; gap: 11rpx; padding: 18rpx; border: 1rpx solid rgba(74,93,81,.12); border-radius: 18rpx 18rpx 18rpx 6rpx; background: #e5e8df; }
 .join-copy { display: flex; flex: 1; flex-direction: column; min-width: 135rpx; }
-.join-title { color: #3c463e; font-size: 21rpx; font-weight: 600; }
-.join-copy .muted { margin-top: 6rpx; font-size: 16rpx; }
-.join-input { width: 170rpx; height: 64rpx; padding: 0 12rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: #fcfbf7; font-size: 20rpx; }
-.join-button { height: 64rpx; margin: 0; padding: 0 18rpx; border-radius: 12rpx; background: #e9eee5; color: #42604a; font-size: 19rpx; line-height: 64rpx; }
-.course-heading { margin: 32rpx 0 15rpx; color: #878b83; font-size: 20rpx; }
-.course-list { display: flex; flex-direction: column; gap: 14rpx; }
-.course-card { position: relative; overflow: hidden; padding: 22rpx 24rpx; }
-.course-accent { position: absolute; top: 0; bottom: 0; left: 0; width: 7rpx; background: #78907d; }
-.course-card:nth-child(3n + 2) .course-accent { background: #bd775c; }
-.course-card:nth-child(3n + 3) .course-accent { background: #c4a765; }
-.semester { color: #858981; font-size: 19rpx; }
-.status { padding: 6rpx 12rpx; border-radius: 20rpx; background: #edf0e9; color: #58715e; font-size: 17rpx; }
-.course-name { display: block; margin: 17rpx 0 19rpx; color: #303b33; font: 500 31rpx Georgia, serif; }
-.bottom-line { color: #95978f; font-size: 18rpx; }
+.join-title { color: var(--ink); font: 600 21rpx Georgia, serif; }
+.join-copy .muted { margin-top: 7rpx; color: var(--muted); font-size: 15rpx; }
+.join-input { width: 155rpx; height: 62rpx; padding: 0 11rpx; border: 1rpx solid rgba(74,93,81,.17); border-radius: 10rpx; background: #fbfaf6; color: var(--ink); font-size: 19rpx; }
+.join-input::placeholder { color: #999b92; }
+.join-button { height: 62rpx; margin: 0; padding: 0 15rpx; border-radius: 10rpx 10rpx 10rpx 3rpx; background: #687b6b; color: #fbfaf6; font-size: 18rpx; font-weight: 600; line-height: 62rpx; }
+.course-heading { margin: 31rpx 0 15rpx; color: var(--muted); font-size: 18rpx; }
+.course-list { display: flex; flex-direction: column; gap: 13rpx; }
+.course-card { position: relative; overflow: hidden; padding: 22rpx; border-radius: 19rpx 19rpx 19rpx 6rpx; }
+.course-card:nth-child(3n + 2) { background: #f0f0e9; }
+.course-card:nth-child(3n + 3) { background: #f5f0e8; }
+.course-card::after { position: absolute; top: -48rpx; right: -34rpx; width: 145rpx; height: 145rpx; border: 1rpx solid rgba(104,123,107,.13); border-radius: 50%; content: ""; }
+.course-card:nth-child(3n + 2)::after { border-color: rgba(156,112,90,.13); }
+.course-card:nth-child(3n + 3)::after { border-color: rgba(160,143,108,.16); }
+.course-card-head { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin-bottom: 21rpx; }
+.course-mark { color: #879487; font: 14rpx Georgia, serif; letter-spacing: 1.5rpx; }
+.semester { color: var(--muted); font-size: 17rpx; }
+.status { padding: 7rpx 12rpx; border-radius: 20rpx; background: #e5e9e0; color: #5a705e; font-size: 15rpx; }
+.course-name { position: relative; z-index: 1; display: block; max-width: 85%; margin: 8rpx 0 21rpx; color: var(--ink); font: 500 31rpx/1.35 Georgia, serif; }
+.bottom-line { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding-top: 14rpx; border-top: 1rpx solid rgba(48,59,54,.08); color: var(--muted); font-size: 17rpx; }
 .arrow { color: var(--clay); font-size: 27rpx; }
-.empty { display: flex; flex-direction: column; align-items: center; padding: 52rpx 20rpx; text-align: center; }
+.empty { display: flex; flex-direction: column; align-items: center; padding: 52rpx 20rpx; border-radius: 28rpx 28rpx 28rpx 8rpx; text-align: center; }
 .empty-mark { color: var(--clay); font: 58rpx Georgia, serif; }
-.empty-title { margin: 14rpx 0 8rpx; color: #424a43; font-size: 23rpx; }
+.empty-title { margin: 14rpx 0 8rpx; color: var(--ink); font-size: 23rpx; }
 .empty .muted { font-size: 19rpx; }
 .create-toggle { margin-top: 24rpx; }
 .create-card { margin-top: 16rpx; padding: 22rpx; }
 .card-title { display: block; margin-bottom: 12rpx; color: var(--forest); font-size: 24rpx; font-weight: 600; }
 .loading, .load-more { display: block; padding: 26rpx; color: #92958d; font-size: 19rpx; text-align: center; }
-.application-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; padding: 16rpx; }
+.application-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; padding: 16rpx; border-radius: 18rpx 18rpx 18rpx 5rpx; }
 .application-title { display: block; max-width: 470rpx; overflow: hidden; color: #3d473f; font-size: 19rpx; text-overflow: ellipsis; white-space: nowrap; }
 .application-row .muted { display: block; margin-top: 5rpx; color: #999b93; font-size: 15rpx; }
-.application-status { color: #a45e49; font-size: 17rpx; }
-.application-status.approved { color: #607c62; }
+.application-status { color: var(--clay); font-size: 17rpx; }
+.application-status.approved { color: #5a705e; }
 @media screen and (min-width: 768px) { .courses-page { max-width: 820px; } .course-list { display: grid; grid-template-columns: repeat(2, 1fr); } }
 </style>

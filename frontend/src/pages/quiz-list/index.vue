@@ -198,9 +198,12 @@ function label(status) {
 
 <template>
   <view class="app-shell quiz-page">
-    <view class="eyebrow">PRACTICE & REFLECTION</view>
-    <text class="display-title">让理解，更进一步。</text>
-    <text class="subtitle">每一次练习，都是一次清晰的回望。</text>
+    <view class="quiz-masthead">
+      <view class="eyebrow">PRACTICE / REFLECTION</view>
+      <text class="display-title">让理解，<text>更进一步。</text></text>
+      <text class="subtitle">每一次练习，都是一次清晰的回望。</text>
+      <view class="masthead-mark">✳</view>
+    </view>
     <template v-if="!courseId">
       <text class="section-title">选择一门课程</text>
       <view v-for="course in availableCourses" :key="course.id" class="surface course-choice" @tap="selectCourse(course)">
@@ -217,10 +220,10 @@ function label(status) {
       <view><text class="bank-title">题库与试卷</text><text class="muted">管理题目，组织练习</text></view><text class="arrow">↗</text>
     </view>
     <view class="quiz-list">
-      <view v-for="quiz in quizzes" :key="quiz.id" class="surface quiz-card">
-        <view class="row-between"><text class="quiz-status">{{ label(quiz.status) }}</text><text class="quiz-duration">{{ quiz.durationMinutes ? `${quiz.durationMinutes} 分钟` : '不限时' }}</text></view>
+      <view v-for="(quiz, index) in quizzes" :key="quiz.id" class="surface quiz-card">
+        <view class="quiz-card-top"><text class="quiz-index">SESSION / {{ String(index + 1).padStart(2, '0') }}</text><text class="quiz-status">{{ label(quiz.status) }}</text></view>
         <text class="quiz-title">{{ quiz.title }}</text>
-        <text class="quiz-time">{{ quiz.startsAt || '开放时间未设置' }}</text>
+        <view class="quiz-meta"><text class="quiz-duration">{{ quiz.durationMinutes ? `${quiz.durationMinutes} 分钟` : '不限时' }}</text><text class="quiz-time">{{ quiz.startsAt || '开放时间未设置' }}</text></view>
         <view class="quiz-actions">
           <button v-if="isManager && quiz.status === 'DRAFT'" class="primary-button" @tap="publish(quiz)">发布测验</button>
           <button v-else-if="!isManager && (quiz.status === 'PUBLISHED' || quiz.status === 'IN_PROGRESS')" class="primary-button" @tap="start(quiz)">进入测验</button>
@@ -281,37 +284,48 @@ function label(status) {
 
 <style lang="scss" scoped>
 .quiz-page { padding-top: 42rpx; }
-.subtitle { display: block; margin-top: -12rpx; color: var(--muted); font-size: 21rpx; }
+.quiz-masthead { position: relative; overflow: hidden; margin: 0 -12rpx 22rpx; padding: 26rpx 24rpx 30rpx; border-radius: 26rpx 26rpx 26rpx 7rpx; background: #e5e7df; }
+.quiz-masthead .display-title { position: relative; z-index: 1; max-width: 510rpx; margin: 13rpx 0 8rpx; font-size: 42rpx; }
+.quiz-masthead .display-title text { color: #8e6e5a; }
+.subtitle { position: relative; z-index: 1; display: block; max-width: 480rpx; margin-top: 0; color: #747a72; font-size: 20rpx; line-height: 1.6; }
+.masthead-mark { position: absolute; right: 13rpx; bottom: -27rpx; color: rgba(74,93,81,.08); font-size: 180rpx; line-height: 1; }
 .section-title { display: block; margin: 22rpx 0 12rpx; color: var(--forest); font: 500 26rpx Georgia, serif; }
-.course-choice { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; padding: 18rpx; }
-.bank-title { display: block; color: #39443b; font-size: 21rpx; font-weight: 600; }
-.course-choice .muted { display: block; margin-top: 6rpx; color: #96988f; font-size: 17rpx; }
-.bank-link { display: flex; align-items: center; justify-content: space-between; margin: 22rpx 0; padding: 18rpx 20rpx; }
+.course-choice { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; padding: 18rpx; border-radius: 20rpx 20rpx 20rpx 6rpx; }
+.bank-title { display: block; color: var(--ink); font-size: 21rpx; font-weight: 600; }
+.course-choice .muted { display: block; margin-top: 6rpx; color: var(--muted); font-size: 17rpx; }
+.bank-link { display: flex; align-items: center; justify-content: space-between; margin: 22rpx 0; padding: 18rpx 20rpx; border-radius: 18rpx 18rpx 18rpx 6rpx; background: #e5e8df; }
 .bank-title { display: block; color: var(--forest); font-size: 22rpx; font-weight: 600; }
-.bank-link .muted { display: block; margin-top: 7rpx; color: #96988f; font-size: 18rpx; }
+.bank-link .muted { display: block; margin-top: 7rpx; color: var(--muted); font-size: 18rpx; }
 .arrow { color: var(--clay); font-size: 30rpx; }
-.quiz-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 24rpx; }
-.quiz-card { padding: 22rpx; }
-.quiz-status { color: var(--clay); font-size: 18rpx; }
-.quiz-duration, .quiz-time { color: #96988f; font-size: 18rpx; }
-.quiz-title { display: block; margin: 16rpx 0 11rpx; color: #354139; font: 500 30rpx Georgia, serif; }
+.quiz-list { display: flex; flex-direction: column; gap: 13rpx; margin-top: 22rpx; }
+.quiz-card { position: relative; overflow: hidden; padding: 21rpx; border-radius: 19rpx 19rpx 19rpx 6rpx; }
+.quiz-card::before { position: absolute; top: 0; bottom: 0; left: 0; width: 5rpx; background: #849382; content: ""; }
+.quiz-card:nth-child(3n + 2)::before { background: #aa8068; }
+.quiz-card:nth-child(3n + 3)::before { background: #b19d70; }
+.quiz-card-top, .quiz-meta { display: flex; align-items: center; justify-content: space-between; }
+.quiz-index { color: #91968c; font: 14rpx Georgia, serif; letter-spacing: 1rpx; }
+.quiz-status { padding: 6rpx 11rpx; border-radius: 18rpx; background: #e8e9e1; color: #637565; font-size: 15rpx; }
+.quiz-duration, .quiz-time { color: var(--muted); font-size: 16rpx; }
+.quiz-duration { padding: 7rpx 10rpx; border-radius: 10rpx; background: #f1f0e9; }
+.quiz-time { max-width: 65%; text-align: right; }
+.quiz-title { display: block; margin: 19rpx 0 15rpx; color: var(--ink); font: 500 29rpx/1.4 Georgia, serif; }
 .quiz-actions { display: flex; gap: 10rpx; margin-top: 18rpx; }
 .quiz-actions button { min-height: 66rpx; flex: 1; font-size: 20rpx; }
-.attempt-list { margin-top: 16rpx; padding-top: 12rpx; border-top: 1rpx solid #efeee8; }
+.attempt-list { margin-top: 16rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(48,59,54,.1); }
 .attempt-row { display: flex; align-items: center; justify-content: space-between; padding: 10rpx 0; }
 .attempt-name, .attempt-meta { display: block; }
-.attempt-name { color: #485148; font-size: 18rpx; }
-.attempt-meta { margin-top: 4rpx; color: #999b93; font-size: 15rpx; }
+.attempt-name { color: var(--ink); font-size: 18rpx; }
+.attempt-meta { margin-top: 4rpx; color: var(--muted); font-size: 15rpx; }
 .grade-action { color: var(--clay); font-size: 17rpx; }
 .wrong-toggle { margin-top: 18rpx; }
 .wrong-list { margin-top: 14rpx; }
-.wrong-card { margin-bottom: 12rpx; padding: 18rpx; }
+.wrong-card { margin-bottom: 12rpx; padding: 18rpx; border-radius: 20rpx 20rpx 20rpx 6rpx; }
 .question-index { color: var(--clay); font-size: 16rpx; letter-spacing: 1rpx; }
-.wrong-stem { display: block; margin: 10rpx 0; color: #3e493f; font-size: 20rpx; line-height: 1.5; }
-.wrong-answer { display: block; margin-top: 7rpx; color: #858981; font-size: 17rpx; line-height: 1.45; }
-.empty { margin-top: 18rpx; padding: 40rpx; color: #92958d; text-align: center; }
+.wrong-stem { display: block; margin: 10rpx 0; color: var(--ink); font-size: 20rpx; line-height: 1.5; }
+.wrong-answer { display: block; margin-top: 7rpx; color: var(--muted); font-size: 17rpx; line-height: 1.45; }
+.empty { margin-top: 18rpx; padding: 40rpx; color: var(--muted); text-align: center; }
 .create-toggle { margin-top: 22rpx; }
-.create-card { margin-top: 14rpx; padding: 20rpx; }
+.create-card { margin-top: 14rpx; padding: 20rpx; border-radius: 22rpx 22rpx 22rpx 6rpx; }
 .form-title { display: block; margin-bottom: 12rpx; color: var(--forest); font-size: 23rpx; font-weight: 600; }
 .picker-value { display: flex; align-items: center; color: #777b74; }
 .create-card .primary-button { margin-bottom: 14rpx; }
