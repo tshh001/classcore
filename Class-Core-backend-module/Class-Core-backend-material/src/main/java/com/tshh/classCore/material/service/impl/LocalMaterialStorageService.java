@@ -1,5 +1,6 @@
 package com.tshh.classCore.material.service.impl;
 
+import com.tshh.classCore.common.storage.LocalStorageDirectories;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -17,8 +18,8 @@ public class LocalMaterialStorageService {
     private final Path storageRoot;
 
     public LocalMaterialStorageService(
-            @Value("./data/materials") String storageDirectory) {
-        this.storageRoot = Path.of(storageDirectory).toAbsolutePath().normalize();
+            @Value("${classcore.storage.root:./resource}") String storageDirectory) {
+        this.storageRoot = new LocalStorageDirectories(storageDirectory).materials();
     }
 
     public String store(MultipartFile file) {

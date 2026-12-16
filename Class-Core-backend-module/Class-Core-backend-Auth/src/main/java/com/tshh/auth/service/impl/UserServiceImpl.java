@@ -3,12 +3,17 @@ package com.tshh.auth.service.impl;
 import com.tshh.auth.result.AuthResponseCodes;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.tshh.auth.entity.SysUser;
+import com.tshh.auth.entity.SysRole;
+import com.tshh.auth.entity.SysUserRole;
+import com.tshh.auth.mapper.SysRoleMapper;
 import com.tshh.auth.mapper.SysUserMapper;
+import com.tshh.auth.mapper.SysUserRoleMapper;
 import com.tshh.auth.entity.dto.UserDto;
 import com.tshh.auth.entity.vo.CaptchaVO;
 import com.tshh.auth.service.CaptchaService;
 import com.tshh.auth.service.UserService;
 import com.tshh.classCore.common.exception.BusinessException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.dao.DuplicateKeyException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -23,6 +28,8 @@ import java.util.UUID;
 public class UserServiceImpl implements UserService {
     private final CaptchaService captchaService;
     private final SysUserMapper sysUserMapper;
+    private final SysRoleMapper sysRoleMapper;
+    private final SysUserRoleMapper sysUserRoleMapper;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -36,6 +43,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    @Transactional
     public void registerUser(UserDto userDto) {
         if (userDto == null || isBlank(userDto.account()) || isBlank(userDto.password())) {
             throw authError("账号和密码不能为空");
@@ -59,6 +67,13 @@ public class UserServiceImpl implements UserService {
             throw authError("账号已存在");
         }
 
+        SysRole studentRole = sysRoleMapper.selectOne(
+                new QueryWrapper<SysRole>().eq("code", "student")
+        );
+        if (studentRole == null) {
+            throw authError("系统未配置 student 角色，无法完成注册");
+        }
+
         LocalDateTime now = LocalDateTime.now();
         SysUser user = new SysUser();
         user.setId(UUID.randomUUID().toString());
@@ -74,6 +89,13 @@ public class UserServiceImpl implements UserService {
             }
         } catch (DuplicateKeyException exception) {
             throw authError("账号已存在");
+        }
+
+        SysUserRole userRole = new SysUserRole();
+        userRole.setUserId(user.getId());
+        userRole.setRoleId(studentRole.getId());
+        if (sysUserRoleMapper.insert(userRole) != 1) {
+            throw new IllegalStateException("Failed to assign student role to registered user");
         }
     }
 

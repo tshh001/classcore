@@ -6,6 +6,7 @@ import com.tshh.classCore.administration.entity.Backup;
 import com.tshh.classCore.administration.entity.SystemOperation;
 import com.tshh.classCore.administration.mapper.BackupMapper;
 import com.tshh.classCore.administration.mapper.SystemOperationMapper;
+import com.tshh.classCore.common.storage.LocalStorageDirectories;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
@@ -41,15 +42,15 @@ public class BackupJobService {
 
     public BackupJobService(BackupMapper backupMapper, SystemOperationMapper operationMapper,
                             Environment environment,
-                            @Value("./data/backups") String backupDirectory,
-                            @Value("./data/materials") String materialDirectory,
+                            @Value("${classcore.storage.root:./resource}") String storageDirectory,
                             @Value("mysql") String mysqlClient,
                             @Value("mysqldump") String dumpClient) {
         this.backupMapper = backupMapper;
         this.operationMapper = operationMapper;
         this.environment = environment;
-        this.backupRoot = Path.of(backupDirectory).toAbsolutePath().normalize();
-        this.materialRoot = Path.of(materialDirectory).toAbsolutePath().normalize();
+        LocalStorageDirectories storageDirectories = new LocalStorageDirectories(storageDirectory);
+        this.backupRoot = storageDirectories.backups();
+        this.materialRoot = storageDirectories.materials();
         if (this.backupRoot.getParent() == null || this.materialRoot.getParent() == null
                 || this.backupRoot.startsWith(this.materialRoot)
                 || this.materialRoot.startsWith(this.backupRoot)) {

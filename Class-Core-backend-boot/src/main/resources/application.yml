@@ -34,6 +34,8 @@ spring:
       # 关闭静态资源兜底映射，避免无效请求被静态资源处理器拦截
       add-mappings: false
 classcore:
+  storage:
+    root: ${CLASSCORE_STORAGE_ROOT:./resource}
   web:
     cors:
       allowed-origins: http://localhost:5173,http://127.0.0.1:5173
