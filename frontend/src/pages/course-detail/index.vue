@@ -42,11 +42,11 @@ async function submitReview() {
 }
 
 async function saveJoinCode() {
-  if (joinCode.value.trim().length < 6) return uni.showToast({ title: '课程码至少需要 6 个字符', icon: 'none' })
+  if (joinCode.value.trim().length < 6) return uni.showToast({ title: '班级加入码至少需要 6 个字符', icon: 'none' })
   try {
     await api.put(`/courses/${encodeURIComponent(courseId.value)}/join-code`, { joinCode: joinCode.value.trim() })
     showJoinCode.value = false
-    uni.showToast({ title: '课程码已更新', icon: 'success' })
+    uni.showToast({ title: '班级加入码已更新', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
 
@@ -76,11 +76,11 @@ function viewApplications() {
         <button class="secondary-button" @tap="viewApplications">加入申请</button>
       </view>
       <view v-if="canManage" class="join-code-card surface">
-        <view><text class="join-title">课程加入码</text><text class="muted">分享课程码，邀请学生申请加入</text></view>
+        <view><text class="join-title">班级加入码</text><text class="muted">此码只用于申请加入当前课程班级</text></view>
         <button class="text-action" @tap="showJoinCode = !showJoinCode">{{ showJoinCode ? '收起' : '设置' }}</button>
         <view v-if="showJoinCode" class="join-code-form">
-          <input v-model="joinCode" class="form-input" placeholder="输入 6–100 位课程码" maxlength="100" />
-          <button class="primary-button" @tap="saveJoinCode">保存课程码</button>
+          <input v-model="joinCode" class="form-input" placeholder="输入 6–100 位班级加入码" maxlength="100" />
+          <button class="primary-button" @tap="saveJoinCode">保存班级加入码</button>
         </view>
       </view>
 
@@ -94,6 +94,8 @@ function viewApplications() {
         </view>
       </view>
       <view class="course-meta surface">
+        <view><text class="meta-label">六位专业课程号</text><text class="meta-value">{{ course.courseNo || '旧课程未设置' }}</text></view>
+        <view><text class="meta-label">研究生专业代码</text><text class="meta-value">{{ course.majorCode || '旧课程未设置' }}</text></view>
         <view><text class="meta-label">授课教师</text><text class="meta-value">{{ course.teacherId }}</text></view>
         <view><text class="meta-label">考核方式</text><text class="meta-value">{{ course.assessmentMethod || '未设置' }}</text></view>
       </view>

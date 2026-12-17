@@ -9,6 +9,8 @@ public final class CourseDtos {
     public record Id(String id) {}
     public record Course(String id,
                          String name,
+                         String courseNo,
+                         String majorCode,
                          String semester,
                          String departmentId,
                          String categoryId,

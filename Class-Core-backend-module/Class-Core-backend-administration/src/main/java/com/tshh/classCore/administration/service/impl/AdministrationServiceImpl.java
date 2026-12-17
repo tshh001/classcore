@@ -75,6 +75,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -250,17 +251,21 @@ public class AdministrationServiceImpl implements AdministrationService {
     public SaResult createCatalogItem(String kind, CatalogItem request) {
         if (!isAdmin()) return forbidden();
         String normalizedKind = normalizeKind(kind);
-        if (normalizedKind == null || !validCatalog(request)) return AdministrationResponseCodes.error("字典类别或条目无效");
+        if (normalizedKind == null || !validCatalog(normalizedKind, request)) {
+            return AdministrationResponseCodes.error("字典类别或条目无效");
+        }
         CatalogItem item = new CatalogItem();
         item.setId(UUID.randomUUID().toString());
         item.setKind(normalizedKind);
         item.setName(request.getName().trim());
+        item.setCode(blankToNull(request.getCode()));
+        item.setCourseNo(blankToNull(request.getCourseNo()));
         item.setStatus(request.getStatus() == null ? 1 : request.getStatus());
         item.setSortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder());
         try {
             catalogMapper.insert(item);
         } catch (DuplicateKeyException exception) {
-            return AdministrationResponseCodes.error("该类别下已存在同名条目");
+            return AdministrationResponseCodes.error(catalogDuplicateMessage(normalizedKind));
         }
         audit("CATALOG_CREATE", "CATALOG", item.getId());
         return SaResult.data(toCatalog(item));
@@ -270,17 +275,28 @@ public class AdministrationServiceImpl implements AdministrationService {
     public SaResult updateCatalogItem(String kind, String itemId, CatalogItem request) {
         if (!isAdmin()) return forbidden();
         String normalizedKind = normalizeKind(kind);
-        if (normalizedKind == null || !validCatalog(request)) return AdministrationResponseCodes.error("字典类别或条目无效");
+        if (normalizedKind == null || !validCatalog(normalizedKind, request)) {
+            return AdministrationResponseCodes.error("字典类别或条目无效");
+        }
         CatalogItem item = catalogMapper.selectOne(new QueryWrapper<CatalogItem>()
                 .eq("id", itemId).eq("kind", normalizedKind));
         if (item == null) return AdministrationResponseCodes.error("字典条目不存在");
+        String newCode = blankToNull(request.getCode());
+        String newCourseNo = blankToNull(request.getCourseNo());
+        if ("MAJOR".equals(normalizedKind) && !blank(item.getCode())
+                && (!Objects.equals(item.getCode(), newCode) || !Objects.equals(item.getCourseNo(), newCourseNo))
+                && courseMapper.selectCount(new QueryWrapper<Course>().eq("major_code", item.getCode())) > 0) {
+            return AdministrationResponseCodes.error("已有课程使用此专业代码，不能更改代码或课程号");
+        }
         item.setName(request.getName().trim());
+        item.setCode(newCode);
+        item.setCourseNo(newCourseNo);
         if (request.getStatus() != null) item.setStatus(request.getStatus());
         if (request.getSortOrder() != null) item.setSortOrder(request.getSortOrder());
         try {
             catalogMapper.updateById(item);
         } catch (DuplicateKeyException exception) {
-            return AdministrationResponseCodes.error("该类别下已存在同名条目");
+            return AdministrationResponseCodes.error(catalogDuplicateMessage(normalizedKind));
         }
         audit("CATALOG_UPDATE", "CATALOG", itemId);
         return SaResult.data(toCatalog(item));
@@ -827,12 +843,14 @@ public class AdministrationServiceImpl implements AdministrationService {
 
     private com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem toCatalog(CatalogItem item) {
         return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem(
-                item.getId(), item.getName(), item.getStatus(), item.getSortOrder());
+                item.getId(), item.getName(), item.getStatus(), item.getSortOrder(),
+                item.getCode(), item.getCourseNo());
     }
 
     private com.tshh.classCore.administration.entity.dto.AdministrationDtos.Course toCourse(Course course) {
         return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.Course(
-                course.getId(), course.getName(), course.getSemester(), course.getDepartmentId(),
+                course.getId(), course.getName(), course.getCourseNo(), course.getMajorCode(),
+                course.getSemester(), course.getDepartmentId(),
                 course.getCategoryId(), course.getAssessmentMethod(), course.getTeacherId(),
                 course.getStatus(), course.getCreatedAt());
     }
@@ -904,10 +922,31 @@ public class AdministrationServiceImpl implements AdministrationService {
         return null;
     }
 
-    private boolean validCatalog(CatalogItem request) {
-        return request != null && !blank(request.getName()) && request.getName().trim().length() <= 100
-                && (request.getStatus() == null || List.of(0, 1).contains(request.getStatus()))
-                && (request.getSortOrder() == null || request.getSortOrder() >= 0);
+    private boolean validCatalog(String kind, CatalogItem request) {
+        if (request == null || blank(request.getName()) || request.getName().trim().length() > 100) {
+            return false;
+        }
+        if (request.getStatus() != null && !List.of(0, 1).contains(request.getStatus())
+                || request.getSortOrder() != null && request.getSortOrder() < 0) {
+            return false;
+        }
+        if (!"MAJOR".equals(kind)) {
+            return blank(request.getCode()) && blank(request.getCourseNo());
+        }
+        String code = blankToNull(request.getCode());
+        String courseNo = blankToNull(request.getCourseNo());
+        if (code == null || courseNo == null || !code.matches("(\\d{4}|\\d{6})")
+                || !courseNo.matches("\\d{6}")) {
+            return false;
+        }
+        String expectedCourseNo = code.length() == 4 ? code + "00" : code;
+        return expectedCourseNo.equals(courseNo);
+    }
+
+    private String catalogDuplicateMessage(String kind) {
+        return "MAJOR".equals(kind)
+                ? "该考研专业代码或六位课程号已存在"
+                : "该类别下已存在同名条目";
     }
 
     private String normalizeKind(String kind) {

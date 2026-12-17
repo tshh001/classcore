@@ -44,3 +44,8 @@ classcore:
     app-secret: ${CLASSCORE_WECHAT_APP_SECRET}
   captcha:
     ttl-seconds: 120
+  ai:
+    enabled: ${CLASSCORE_AI_ENABLED:false}
+    base-url: ${CLASSCORE_AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${CLASSCORE_AI_API_KEY:}
+    model: ${CLASSCORE_AI_MODEL:}

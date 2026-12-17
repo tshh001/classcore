@@ -27,11 +27,13 @@ public final class AdministrationDtos {
     public record PasswordReset(String newPassword) {
     }
 
-    public record CatalogItem(String id, String name, Integer status, Integer sort) {
+    public record CatalogItem(String id, String name, Integer status, Integer sort, String code, String courseNo) {
     }
 
     public record Course(String id,
                          String name,
+                         String courseNo,
+                         String majorCode,
                          String semester,
                          String departmentId,
                          String categoryId,

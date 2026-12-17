@@ -1,4 +1,4 @@
--- MySQL 8.0. No data or existing tables are modified by this script.
+-- WARNING: Destructive fresh-database bootstrap only; this script drops and recreates class_core.
 drop database  class_core;
 create database class_core default character set utf8mb4 collate utf8mb4_general_ci;
 use class_core;
@@ -53,13 +53,19 @@ CREATE TABLE catalog_item (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     kind VARCHAR(32) NOT NULL COMMENT '字典类别，用于区分院系、课程分类等条目。',
     name VARCHAR(100) NOT NULL COMMENT '字典项名称。',
+    code VARCHAR(6) COMMENT '学科专业代码，仅专业目录项使用。',
+    course_no CHAR(6) COMMENT '与学科专业代码对应的六位课程号，仅专业目录项使用。',
     status INT NOT NULL DEFAULT 1 COMMENT '当前业务状态；具体状态值由对应业务状态约定定义。',
     sort_order INT NOT NULL DEFAULT 0 COMMENT '同一类别下的展示顺序，数值越小通常越靠前。',
-    UNIQUE KEY uk_catalog_kind_name (kind, name)
+    UNIQUE KEY uk_catalog_kind_name (kind, name),
+    UNIQUE KEY uk_catalog_kind_code (kind, code),
+    UNIQUE KEY uk_catalog_kind_course_no (kind, course_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='可维护的课程分类、院系等数据字典条目。';
 CREATE TABLE course (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     name VARCHAR(200) NOT NULL COMMENT '名称或显示标题。',
+    course_no CHAR(6) COMMENT '六位专业课程号，可由不同教师的不同班级复用。',
+    major_code VARCHAR(6) COMMENT '对应的研究生教育学科专业目录代码。',
     semester VARCHAR(50) NOT NULL COMMENT '课程所属学期，如 2026-2027-1。',
     department_id VARCHAR(64) COMMENT '课程所属院系字典项 id。',
     category_id VARCHAR(64) COMMENT '课程分类字典项 id。',
@@ -70,6 +76,7 @@ CREATE TABLE course (
     review_reason TEXT COMMENT '课程审核驳回或处理说明。',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最后更新时间。',
+    KEY idx_course_course_no (course_no),
     FOREIGN KEY (teacher_id) REFERENCES sys_user(id),
     FOREIGN KEY (department_id) REFERENCES catalog_item(id),
     FOREIGN KEY (category_id) REFERENCES catalog_item(id)

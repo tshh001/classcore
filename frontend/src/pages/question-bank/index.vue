@@ -134,8 +134,18 @@ function questionType(type) {
     </view>
 
     <template v-if="activeTab === 'questions'">
-      <view v-for="question in questions" :key="question.id" class="surface question-row" @tap="canManage && toggleQuestion(question)">
-        <view class="row-between"><text class="type-tag">{{ questionType(question.type) }}</text><text v-if="canManage" :class="['select-mark', { chosen: selectedQuestions.includes(question.id) }]">{{ selectedQuestions.includes(question.id) ? '✓' : '+' }}</text></view>
+      <view
+        v-for="question in questions"
+        :key="question.id"
+        :class="['surface', 'question-row', { selected: selectedQuestions.includes(question.id) }]"
+        @tap="canManage && toggleQuestion(question)"
+      >
+        <view class="row-between">
+          <text class="type-tag">{{ questionType(question.type) }}</text>
+          <view v-if="canManage" :class="['selection-checkbox', { checked: selectedQuestions.includes(question.id) }]">
+            <text v-if="selectedQuestions.includes(question.id)">✓</text>
+          </view>
+        </view>
         <text class="stem">{{ question.stem }}</text>
         <text class="muted">{{ question.scope }} · {{ question.reviewStatus || '未共享' }}</text>
       </view>
@@ -185,11 +195,14 @@ function questionType(type) {
 .tabs text { padding: 12rpx 2rpx; color: #999b93; font-size: 21rpx; }
 .tabs .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
 .question-row, .paper-card { margin-bottom: 12rpx; padding: 18rpx; }
+.question-row { border: 1rpx solid transparent; transition: border-color .16s ease, background-color .16s ease; }
+.question-row.selected { border-color: rgba(67,94,75,.38); background: #f3f5ef; }
 .type-tag { color: var(--clay); font-size: 17rpx; }
 .stem { display: block; margin: 12rpx 0; color: #354139; font-size: 22rpx; line-height: 1.5; }
 .muted { color: #95988f; font-size: 17rpx; }
-.select-mark { display: flex; width: 35rpx; height: 35rpx; align-items: center; justify-content: center; border: 1rpx solid #d5d9d0; border-radius: 50%; color: #8b8e86; }
-.select-mark.chosen { border-color: #57705d; background: #57705d; color: white; }
+.selection-checkbox { display: flex; width: 34rpx; height: 34rpx; align-items: center; justify-content: center; border: 2rpx solid #c8d0c6; border-radius: 8rpx; background: #fff; }
+.selection-checkbox.checked { border-color: #496751; background: #496751; box-shadow: 0 0 0 5rpx rgba(73,103,81,.1); }
+.selection-checkbox text { color: #fff; font-size: 21rpx; font-weight: 700; line-height: 1; }
 .empty { padding: 36rpx; color: #8f938a; text-align: center; }
 .action-button { margin: 18rpx 0; }
 .create-card, .paper-builder { margin: 14rpx 0; padding: 20rpx; }

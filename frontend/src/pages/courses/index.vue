@@ -7,6 +7,7 @@ import { pagedUrl, usePagedList } from '../../services/pagination'
 import { usePageTransition } from '../../services/page-transition'
 
 const courses = ref([])
+const majors = ref([])
 const pageEntering = usePageTransition()
 const applicationPage = usePagedList(10)
 const applications = applicationPage.items
@@ -18,7 +19,12 @@ const keyword = ref('')
 const joinCode = ref('')
 const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
-const courseForm = reactive({ name: '', semester: '', assessmentMethod: '' })
+const majorIndex = ref(-1)
+const courseForm = reactive({ name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '' })
+const majorLabels = computed(() => majors.value.map(item => `${item.courseNo} · 考研代码 ${item.code} · ${item.name}`))
+const selectedMajor = computed(() => majors.value.find(item =>
+  item.code === courseForm.majorCode && item.courseNo === courseForm.courseNo
+))
 const pageNum = ref(1)
 const total = ref(0)
 
@@ -26,7 +32,18 @@ onShow(() => {
   if (!requireSession()) return
   loadCourses(true)
   loadApplications(true)
+  if (canCreate.value) loadMajors()
 })
+
+async function loadMajors() {
+  try {
+    const result = await api.get('/catalog/MAJOR')
+    majors.value = Array.isArray(result) ? result.filter(item => item.status === 1) : []
+    majorIndex.value = majors.value.findIndex(item =>
+      item.code === courseForm.majorCode && item.courseNo === courseForm.courseNo
+    )
+  } catch (error) { notifyError(error) }
+}
 
 async function loadCourses(reset = true) {
   if (!requireSession() || loading.value) return
@@ -61,7 +78,7 @@ function openCourse(course) {
 }
 
 async function applyWithCode() {
-  if (!joinCode.value.trim()) return uni.showToast({ title: '请先输入课程码', icon: 'none' })
+  if (!joinCode.value.trim()) return uni.showToast({ title: '请先输入班级加入码', icon: 'none' })
   try {
     await api.post('/course-join-applications', { joinCode: joinCode.value.trim() })
     joinCode.value = ''
@@ -72,18 +89,33 @@ async function applyWithCode() {
   }
 }
 
+function selectMajor(event) {
+  const index = Number(event.detail.value)
+  const major = majors.value[index]
+  if (!major) return
+  majorIndex.value = index
+  courseForm.courseNo = major.courseNo
+  courseForm.majorCode = major.code
+}
+
 async function createCourse() {
   if (!courseForm.name.trim() || !courseForm.semester.trim()) {
     return uni.showToast({ title: '课程名称和学期不能为空', icon: 'none' })
   }
+  if (!selectedMajor.value) {
+    return uni.showToast({ title: '请先选择专业课程号', icon: 'none' })
+  }
   try {
     const result = await api.post('/courses', {
       name: courseForm.name.trim(),
+      courseNo: courseForm.courseNo,
+      majorCode: courseForm.majorCode,
       semester: courseForm.semester.trim(),
       assessmentMethod: courseForm.assessmentMethod.trim()
     })
     showCreate.value = false
-    Object.assign(courseForm, { name: '', semester: '', assessmentMethod: '' })
+    Object.assign(courseForm, { name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '' })
+    majorIndex.value = -1
     await loadCourses(true)
     uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(result.id)}` })
   } catch (error) {
@@ -108,15 +140,16 @@ function statusLabel(status) {
       <text class="search-action" @tap="loadCourses(true)">搜索</text>
     </view>
     <view class="join-row">
-      <view class="join-copy"><text class="join-title">加入一门课程</text><text class="muted">输入老师分享的课程码</text></view>
-      <input v-model="joinCode" class="join-input" placeholder="课程码" maxlength="100" />
+      <view class="join-copy"><text class="join-title">加入一个班级</text><text class="muted">输入老师分享的班级加入码</text></view>
+      <input v-model="joinCode" class="join-input" placeholder="班级加入码" maxlength="100" />
       <button class="join-button" @tap="applyWithCode">加入</button>
     </view>
+    <text class="join-note">六位专业课程号可以被不同教师复用；加入码只对应一个具体课程班级。</text>
 
     <view class="row-between course-heading"><text>我的课程</text><text>{{ total }} 门</text></view>
     <view v-if="courses.length" class="course-list">
       <view v-for="course in courses" :key="course.id" class="course-card surface" @tap="openCourse(course)">
-        <view class="course-card-head"><text class="course-mark">CLASS / {{ String(courses.indexOf(course) + 1).padStart(2, '0') }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
+        <view class="course-card-head"><text class="course-mark">{{ course.courseNo ? `课程号 ${course.courseNo} · 考研代码 ${course.majorCode}` : '课程班级' }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
         <text class="semester">{{ course.semester || '课程空间' }}</text>
         <text class="course-name">{{ course.name }}</text>
         <view class="bottom-line"><text>{{ course.assessmentMethod || '持续学习' }}</text><text class="arrow">↗</text></view>
@@ -144,6 +177,13 @@ function statusLabel(status) {
     <view v-if="showCreate" class="create-card surface">
       <text class="card-title">创建课程草稿</text>
       <input v-model="courseForm.name" class="form-input" placeholder="课程名称" maxlength="200" />
+      <picker v-if="majorLabels.length" :range="majorLabels" :value="majorIndex < 0 ? 0 : majorIndex" @change="selectMajor">
+        <view class="form-input picker-value">
+          {{ selectedMajor ? `${selectedMajor.courseNo} · 考研代码 ${selectedMajor.code} · ${selectedMajor.name}` : '选择专业课程号（6位）⌄' }}
+        </view>
+      </picker>
+      <text v-else class="major-empty">专业目录尚无启用项，请联系管理员补充。</text>
+      <text class="major-note">专业代码依照研究生教育学科专业目录；六位课程号仅用于专业归类，不代表班级。</text>
       <input v-model="courseForm.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />
       <input v-model="courseForm.assessmentMethod" class="form-input" placeholder="考核方式（可选）" maxlength="100" />
       <button class="primary-button" @tap="createCourse">保存草稿</button>
@@ -166,6 +206,7 @@ function statusLabel(status) {
 .join-copy .muted { margin-top: 7rpx; color: var(--muted); font-size: 15rpx; }
 .join-input { width: 155rpx; height: 62rpx; padding: 0 11rpx; border: 1rpx solid rgba(74,93,81,.17); border-radius: 10rpx; background: #fbfaf6; color: var(--ink); font-size: 19rpx; }
 .join-input::placeholder { color: #999b92; }
+.join-note { display: block; margin: 8rpx 8rpx 0; color: #8c9088; font-size: 15rpx; line-height: 1.5; }
 .join-button { height: 62rpx; margin: 0; padding: 0 15rpx; border-radius: 10rpx 10rpx 10rpx 3rpx; background: #687b6b; color: #fbfaf6; font-size: 18rpx; font-weight: 600; line-height: 62rpx; }
 .course-heading { margin: 31rpx 0 15rpx; color: var(--muted); font-size: 18rpx; }
 .course-list { display: flex; flex-direction: column; gap: 13rpx; }
@@ -189,6 +230,7 @@ function statusLabel(status) {
 .create-toggle { margin-top: 24rpx; }
 .create-card { margin-top: 16rpx; padding: 22rpx; }
 .card-title { display: block; margin-bottom: 12rpx; color: var(--forest); font-size: 24rpx; font-weight: 600; }
+.major-note, .major-empty { display: block; margin: 4rpx 4rpx 12rpx; color: #858a81; font-size: 16rpx; line-height: 1.45; }
 .loading, .load-more { display: block; padding: 26rpx; color: #92958d; font-size: 19rpx; text-align: center; }
 .application-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; padding: 16rpx; border-radius: 18rpx 18rpx 18rpx 5rpx; }
 .application-title { display: block; max-width: 470rpx; overflow: hidden; color: #3d473f; font-size: 19rpx; text-overflow: ellipsis; white-space: nowrap; }

@@ -22,7 +22,7 @@ const overview = ref(null)
 const statisticsFilter = reactive({ semester: '', departmentId: '' })
 const catalogKind = ref('DEPARTMENT')
 const catalogItems = ref([])
-const catalogForm = reactive({ id: '', name: '', status: 1, sort: 0 })
+const catalogForm = reactive({ id: '', name: '', code: '', courseNo: '', status: 1, sort: 0 })
 const questionFilter = reactive({ status: 'PENDING' })
 const feedbackFilter = reactive({ status: 'PENDING', category: '' })
 const activityFilter = reactive({ type: '', status: '' })
@@ -120,25 +120,41 @@ function query(params) {
 
 function changeCatalogKind(kind) {
   catalogKind.value = kind
-  Object.assign(catalogForm, { id: '', name: '', status: 1, sort: 0 })
+  Object.assign(catalogForm, { id: '', name: '', code: '', courseNo: '', status: 1, sort: 0 })
   loadTab(true)
 }
 
 function editCatalog(item) {
-  Object.assign(catalogForm, { id: item.id, name: item.name, status: item.status, sort: item.sort })
+  Object.assign(catalogForm, {
+    id: item.id,
+    name: item.name,
+    code: item.code || '',
+    courseNo: item.courseNo || '',
+    status: item.status,
+    sort: item.sort
+  })
 }
 
 async function saveCatalog() {
   if (!catalogForm.name.trim()) return uni.showToast({ title: '请填写名称', icon: 'none' })
+  if (catalogKind.value === 'MAJOR'
+      && (!/^(?:\d{4}|\d{6})$/.test(catalogForm.code.trim())
+        || !/^\d{6}$/.test(catalogForm.courseNo.trim()))) {
+    return uni.showToast({ title: '请填写 4/6 位专业代码和 6 位课程号', icon: 'none' })
+  }
   busy.value = true
   try {
     const body = { name: catalogForm.name.trim(), status: Number(catalogForm.status), sortOrder: Number(catalogForm.sort) || 0 }
+    if (catalogKind.value === 'MAJOR') {
+      body.code = catalogForm.code.trim()
+      body.courseNo = catalogForm.courseNo.trim()
+    }
     if (catalogForm.id) {
       await api.put(`/admin/catalog/${catalogKind.value}/${encodeURIComponent(catalogForm.id)}`, body)
     } else {
       await api.post(`/admin/catalog/${catalogKind.value}`, body)
     }
-    Object.assign(catalogForm, { id: '', name: '', status: 1, sort: 0 })
+    Object.assign(catalogForm, { id: '', name: '', code: '', courseNo: '', status: 1, sort: 0 })
     await loadTab(true)
     uni.showToast({ title: '目录已保存', icon: 'success' })
   } catch (error) { notifyError(error) }
@@ -263,10 +279,15 @@ function loadMore() {
       <view class="kind-tabs">
         <text :class="{ active: catalogKind === 'DEPARTMENT' }" @tap="changeCatalogKind('DEPARTMENT')">院系</text>
         <text :class="{ active: catalogKind === 'CATEGORY' }" @tap="changeCatalogKind('CATEGORY')">课程分类</text>
+        <text :class="{ active: catalogKind === 'MAJOR' }" @tap="changeCatalogKind('MAJOR')">考研专业</text>
       </view>
       <view class="surface tool-card">
         <text class="section-title">{{ catalogForm.id ? '编辑目录项' : '新增目录项' }}</text>
         <input v-model="catalogForm.name" class="form-input" placeholder="名称" maxlength="100" />
+        <template v-if="catalogKind === 'MAJOR'">
+          <input v-model="catalogForm.code" class="form-input" placeholder="研究生专业代码（4 位或 6 位）" maxlength="6" />
+          <input v-model="catalogForm.courseNo" class="form-input" placeholder="六位课程号（4 位专业代码后补 00）" maxlength="6" />
+        </template>
         <view class="filter-row">
           <picker :range="['启用', '停用']" @change="catalogForm.status = Number($event.detail.value) === 0 ? 1 : 0">
             <view class="form-input picker-value">状态：{{ catalogForm.status === 1 ? '启用' : '停用' }}⌄</view>
@@ -274,12 +295,18 @@ function loadMore() {
           <input v-model.number="catalogForm.sort" class="form-input" type="number" placeholder="排序（数值越小越靠前）" />
         </view>
         <view class="form-actions">
-          <button v-if="catalogForm.id" class="secondary-button" @tap="Object.assign(catalogForm, { id: '', name: '', status: 1, sort: 0 })">取消</button>
+          <button v-if="catalogForm.id" class="secondary-button" @tap="Object.assign(catalogForm, { id: '', name: '', code: '', courseNo: '', status: 1, sort: 0 })">取消</button>
           <button class="primary-button" :loading="busy" @tap="saveCatalog">保存</button>
         </view>
       </view>
       <view v-for="item in catalogItems" :key="item.id" class="surface tool-row">
-        <view><text class="row-title">{{ item.name }}</text><text class="muted">排序 {{ item.sort }} · {{ item.status === 1 ? '启用' : '停用' }}</text></view>
+        <view>
+          <text class="row-title">{{ item.name }}</text>
+          <text class="muted">
+            <template v-if="catalogKind === 'MAJOR'">课程号 {{ item.courseNo }} · 考研代码 {{ item.code }} · </template>
+            排序 {{ item.sort }} · {{ item.status === 1 ? '启用' : '停用' }}
+          </text>
+        </view>
         <text class="action-link" @tap="editCatalog(item)">编辑</text>
       </view>
       <view v-if="!catalogItems.length" class="surface empty">还没有目录项。</view>

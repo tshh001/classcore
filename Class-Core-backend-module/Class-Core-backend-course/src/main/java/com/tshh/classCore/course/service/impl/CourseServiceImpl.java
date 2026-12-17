@@ -98,6 +98,9 @@ public class CourseServiceImpl implements CourseService {
         if (validationError != null) {
             return CourseResponseCodes.error(validationError);
         }
+        if (!validMajor(request.getCourseNo(), request.getMajorCode())) {
+            return CourseResponseCodes.error("请选择有效的六位专业课程号和对应考研专业代码");
+        }
         if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
             return CourseResponseCodes.error("院系或课程分类无效");
@@ -106,6 +109,8 @@ public class CourseServiceImpl implements CourseService {
         Course course = new Course();
         course.setId(UUID.randomUUID().toString());
         course.setName(request.getName().trim());
+        course.setCourseNo(request.getCourseNo().trim());
+        course.setMajorCode(request.getMajorCode().trim());
         course.setSemester(request.getSemester().trim());
         course.setDepartmentId(blankToNull(request.getDepartmentId()));
         course.setCategoryId(blankToNull(request.getCategoryId()));
@@ -148,11 +153,16 @@ public class CourseServiceImpl implements CourseService {
         if (validationError != null) {
             return CourseResponseCodes.error(validationError);
         }
+        if (!validMajor(request.getCourseNo(), request.getMajorCode())) {
+            return CourseResponseCodes.error("请选择有效的六位专业课程号和对应考研专业代码");
+        }
         if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
             return CourseResponseCodes.error("院系或课程分类无效");
         }
         course.setName(request.getName().trim());
+        course.setCourseNo(request.getCourseNo().trim());
+        course.setMajorCode(request.getMajorCode().trim());
         course.setSemester(request.getSemester().trim());
         course.setDepartmentId(blankToNull(request.getDepartmentId()));
         course.setCategoryId(blankToNull(request.getCategoryId()));
@@ -556,6 +566,21 @@ public class CourseServiceImpl implements CourseService {
         return item != null;
     }
 
+    private boolean validMajor(String courseNo, String majorCode) {
+        if (isBlank(courseNo) || !courseNo.trim().matches("\\d{6}")
+                || isBlank(majorCode) || !majorCode.trim().matches("(\\d{4}|\\d{6})")) {
+            return false;
+        }
+        String normalizedCode = majorCode.trim();
+        String expectedCourseNo = normalizedCode.length() == 4 ? normalizedCode + "00" : normalizedCode;
+        return expectedCourseNo.equals(courseNo.trim())
+                && catalogItemMapper.selectCount(new QueryWrapper<CatalogItem>()
+                .eq("kind", "MAJOR")
+                .eq("code", normalizedCode)
+                .eq("course_no", expectedCourseNo)
+                .eq("status", 1)) > 0;
+    }
+
     private String validateCourse(Course request) {
         if (request == null || isBlank(request.getName()) || isBlank(request.getSemester())) {
             return "课程名称和学期不能为空";
@@ -591,6 +616,8 @@ public class CourseServiceImpl implements CourseService {
         return new com.tshh.classCore.course.entity.dto.CourseDtos.Course(
                 course.getId(),
                 course.getName(),
+                course.getCourseNo(),
+                course.getMajorCode(),
                 course.getSemester(),
                 course.getDepartmentId(),
                 course.getCategoryId(),
