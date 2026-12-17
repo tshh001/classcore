@@ -31,6 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
@@ -202,6 +203,7 @@ public class MaterialServiceImpl implements MaterialService {
     }
 
     @Override
+    @Transactional
     public SaResult delete(String materialId) {
         Material material = materialMapper.selectById(materialId);
         if (material == null) {
@@ -210,10 +212,22 @@ public class MaterialServiceImpl implements MaterialService {
         if (!canManage(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
+        downloadMapper.delete(new QueryWrapper<MaterialDownload>().eq("material_id", materialId));
         if (materialMapper.deleteById(materialId) != 1) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return MaterialResponseCodes.error("删除资料失败");
         }
-        storage.delete(material.getStorageKey());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    storage.deleteIfExists(material.getStorageKey());
+                } catch (IOException exception) {
+                    log.error("Failed to remove deleted material file: materialId={}, storageKey={}",
+                            materialId, material.getStorageKey(), exception);
+                }
+            }
+        });
         return SaResult.ok();
     }
 

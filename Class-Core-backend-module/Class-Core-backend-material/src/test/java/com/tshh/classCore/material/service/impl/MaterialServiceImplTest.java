@@ -1,0 +1,87 @@
+package com.tshh.classCore.material.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.util.SaResult;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tshh.classCore.course.entity.Course;
+import com.tshh.classCore.course.mapper.CourseMapper;
+import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.material.entity.Material;
+import com.tshh.classCore.material.mapper.MaterialDownloadMapper;
+import com.tshh.classCore.material.mapper.MaterialMapper;
+import com.tshh.classCore.material.mapper.MaterialSystemSettingMapper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class MaterialServiceImplTest {
+    private final MaterialMapper materialMapper = mock(MaterialMapper.class);
+    private final MaterialDownloadMapper downloadMapper = mock(MaterialDownloadMapper.class);
+    private final CourseMapper courseMapper = mock(CourseMapper.class);
+    private final CourseMemberMapper memberMapper = mock(CourseMemberMapper.class);
+    private final MaterialSystemSettingMapper settingMapper = mock(MaterialSystemSettingMapper.class);
+    private final JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+    private final LocalMaterialStorageService storage = mock(LocalMaterialStorageService.class);
+
+    private MaterialServiceImpl materialService;
+
+    @BeforeEach
+    void setUp() {
+        materialService = new MaterialServiceImpl(materialMapper, downloadMapper, courseMapper, memberMapper,
+                settingMapper, new ObjectMapper(), jdbcTemplate, storage);
+        TransactionSynchronizationManager.initSynchronization();
+    }
+
+    @AfterEach
+    void clearTransactionSynchronization() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void deleteRemovesDownloadReferencesAndDefersFileRemovalUntilCommit() throws Exception {
+        Material material = new Material();
+        material.setId("material-id");
+        material.setCourseId("course-id");
+        material.setStorageKey("stored-file-key");
+        when(materialMapper.selectById("material-id")).thenReturn(material);
+        when(courseMapper.selectById("course-id")).thenReturn(new Course());
+        when(materialMapper.deleteById("material-id")).thenReturn(1);
+        when(downloadMapper.delete(any(QueryWrapper.class))).thenReturn(1);
+
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(true);
+
+            SaResult result = materialService.delete("material-id");
+
+            assertEquals(200, result.getCode());
+        }
+
+        var ordered = inOrder(downloadMapper, materialMapper);
+        ordered.verify(downloadMapper).delete(any(QueryWrapper.class));
+        ordered.verify(materialMapper).deleteById("material-id");
+        verify(storage, never()).deleteIfExists(any());
+
+        List<TransactionSynchronization> synchronizations =
+                TransactionSynchronizationManager.getSynchronizations();
+        synchronizations.forEach(TransactionSynchronization::afterCommit);
+
+        verify(storage).deleteIfExists("stored-file-key");
+    }
+}
