@@ -1,6 +1,6 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { api, clearSession } from '../../services/api'
 import { notifyError, requireSession, roleLabel } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
@@ -8,6 +8,8 @@ import { usePageTransition } from '../../services/page-transition'
 
 const user = ref(uni.getStorageSync('currentUser') || {})
 const pageEntering = usePageTransition()
+const departments = ref([])
+const titles = ref([])
 const feedbackPage = usePagedList(10)
 const feedback = feedbackPage.items
 const feedbackHasMore = feedbackPage.hasMore
@@ -16,6 +18,8 @@ const feedbackTotal = feedbackPage.total
 const feedbackOpen = ref(false)
 const saving = ref(false)
 const profile = reactive({ name: '', department: '', title: '', className: '', contact: '' })
+const isStudent = computed(() => (user.value.roles || []).includes('student'))
+const canHaveTitle = computed(() => (user.value.roles || []).some(role => ['teacher', 'admin'].includes(role)))
 const password = reactive({ oldPassword: '', newPassword: '' })
 const feedbackForm = reactive({ category: 'SUGGESTION', content: '' })
 
@@ -23,11 +27,16 @@ onShow(load)
 
 async function load() {
   if (!requireSession()) return
+  const feedbackRequest = loadFeedback(true).catch(notifyError)
+  const catalogRequest = Promise.all([
+    api.get('/catalog/DEPARTMENT'),
+    api.get('/catalog/TITLE')
+  ]).then(([departmentItems, titleItems]) => {
+    departments.value = Array.isArray(departmentItems) ? departmentItems : []
+    titles.value = Array.isArray(titleItems) ? titleItems : []
+  }).catch(notifyError)
   try {
-    const [profileData] = await Promise.all([
-      api.get('/users/me'),
-      loadFeedback(true)
-    ])
+    const profileData = await api.get('/users/me')
     user.value = profileData
     uni.setStorageSync('currentUser', profileData)
     Object.assign(profile, {
@@ -38,6 +47,7 @@ async function load() {
       contact: profileData.contact || ''
     })
   } catch (error) { notifyError(error) }
+  await Promise.all([feedbackRequest, catalogRequest])
 }
 
 function loadFeedback(reset = false) {
@@ -115,12 +125,33 @@ async function logout() {
       <text class="role">{{ (user.roles || []).map(roleLabel).join(' · ') || '未分配角色' }}</text>
     </view>
 
+    <view class="surface profile-details">
+      <view class="profile-detail-row"><text>院系</text><text>{{ user.department || '未选择' }}</text></view>
+      <view v-if="canHaveTitle" class="profile-detail-row"><text>职称</text><text>{{ user.title || '未选择' }}</text></view>
+      <view v-if="isStudent" class="profile-detail-row"><text>班级</text><text>{{ user.className || '未填写' }}</text></view>
+    </view>
+
     <view class="surface form-card profile-form-card">
       <text class="section-title">个人资料</text>
       <input v-model="profile.name" class="form-input" placeholder="姓名" maxlength="100" />
-      <input v-model="profile.department" class="form-input" placeholder="院系 / 部门" maxlength="100" />
-      <input v-model="profile.title" class="form-input" placeholder="职称 / 岗位" maxlength="100" />
-      <input v-model="profile.className" class="form-input" placeholder="班级" maxlength="100" />
+      <picker
+        :range="departments"
+        range-key="name"
+        :value="Math.max(0, departments.findIndex(item => item.name === profile.department))"
+        @change="profile.department = departments[Number($event.detail.value)]?.name || ''"
+      >
+        <view class="form-input picker-value">{{ profile.department || '选择院系（选填）' }}⌄</view>
+      </picker>
+      <picker
+        v-if="canHaveTitle"
+        :range="titles"
+        range-key="name"
+        :value="Math.max(0, titles.findIndex(item => item.name === profile.title))"
+        @change="profile.title = titles[Number($event.detail.value)]?.name || ''"
+      >
+        <view class="form-input picker-value">{{ profile.title || '选择职称（选填）' }}⌄</view>
+      </picker>
+      <input v-if="isStudent" v-model="profile.className" class="form-input" placeholder="班级（选填）" maxlength="100" />
       <input
         v-model="profile.contact"
         class="form-input"
@@ -190,6 +221,10 @@ async function logout() {
 .identity-name { color: #38433a; font-size: 23rpx; font-weight: 600; }
 .muted { margin-top: 6rpx; color: #999b93; font-size: 17rpx; }
 .role { color: var(--clay); font-size: 17rpx; }
+.profile-details { margin: 14rpx 0; padding: 8rpx 18rpx; }
+.profile-detail-row { display: flex; justify-content: space-between; gap: 20rpx; padding: 12rpx 0; color: #737970; font-size: 19rpx; }
+.profile-detail-row + .profile-detail-row { border-top: 1rpx solid #efeee8; }
+.profile-detail-row text:last-child { color: var(--forest); text-align: right; }
 .form-card { margin-bottom: 14rpx; padding: 18rpx; }
 .section-title { color: var(--forest); font: 500 24rpx Georgia, serif; }
 .form-card .section-title { display: block; margin-bottom: 12rpx; }

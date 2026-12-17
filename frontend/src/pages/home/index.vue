@@ -1,6 +1,6 @@
 <script setup>
-import { onShow, onUnload } from '@dcloudio/uni-app'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
 import { api } from '../../services/api'
 import { pageData, requireSession } from '../../services/format'
 import { usePageTransition } from '../../services/page-transition'
@@ -30,14 +30,7 @@ async function load() {
   }
 }
 
-function onHeartbeat(result) {
-  pendingCount.value = (result.pendingNotifications || []).length
-  connection.value = '连接稳定'
-}
-
 onShow(load)
-onMounted(() => uni.$on('heartbeat', onHeartbeat))
-onUnmounted(() => uni.$off('heartbeat', onHeartbeat))
 
 function go(page) {
   uni.switchTab({ url: `/pages/${page}/index` })

@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.entity.dto.IdentityDtos.*;
 import com.tshh.auth.mapper.SysUserMapper;
+import com.tshh.auth.mapper.ProfileCatalogMapper;
 import com.tshh.auth.service.UserAuthorizationService;
 import com.tshh.auth.service.UserService;
 import com.tshh.auth.service.IdentityService;
@@ -22,6 +23,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class IdentityServiceImpl implements IdentityService {
     private final SysUserMapper sysUserMapper;
+    private final ProfileCatalogMapper profileCatalogMapper;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final UserAuthorizationService authorizationService;
@@ -102,15 +104,22 @@ public class IdentityServiceImpl implements IdentityService {
         if (user == null) {
             return AuthResponseCodes.error("当前账号不存在或已失效");
         }
+        if (request.getDepartment() != null
+                && !isCatalogValue("DEPARTMENT", request.getDepartment())) {
+            return AuthResponseCodes.error("院系目录项无效或已停用");
+        }
+        if (request.getTitle() != null && !isCatalogValue("TITLE", request.getTitle())) {
+            return AuthResponseCodes.error("职称目录项无效或已停用");
+        }
         user.setName(request.getName().trim());
         if (request.getDepartment() != null) {
-            user.setDepartment(request.getDepartment().trim());
+            user.setDepartment(blankToNull(request.getDepartment()));
         }
         if (request.getTitle() != null) {
-            user.setTitle(request.getTitle().trim());
+            user.setTitle(blankToNull(request.getTitle()));
         }
         if (request.getClassName() != null) {
-            user.setClassName(request.getClassName().trim());
+            user.setClassName(blankToNull(request.getClassName()));
         }
         if (request.getContact() != null) {
             user.setContact(request.getContact().trim());
@@ -169,5 +178,14 @@ public class IdentityServiceImpl implements IdentityService {
 
     private boolean exceedsLength(String value, int maximum) {
         return value != null && value.trim().length() > maximum;
+    }
+
+    private boolean isCatalogValue(String kind, String value) {
+        String normalized = blankToNull(value);
+        return normalized == null || profileCatalogMapper.countEnabledItem(kind, normalized) == 1;
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

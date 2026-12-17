@@ -3,12 +3,23 @@ import { onLoad } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import { api } from '../../services/api'
 import { notifyError } from '../../services/format'
-import { startHeartbeat } from '../../services/session'
 
 const mode = ref('account')
 const busy = ref(false)
 const captcha = reactive({ captchaKey: '', captchaImg: '' })
-const form = reactive({ account: '', password: '', captchaCode: '', roleCode: 'student' })
+const form = reactive({
+  account: '',
+  password: '',
+  captchaCode: '',
+  roleCode: 'student',
+  department: '',
+  title: '',
+  className: ''
+})
+const departments = ref([])
+const titles = ref([])
+const registrationCatalogsLoaded = ref(false)
+const registrationCatalogsLoading = ref(false)
 const registrationRoles = [
   { code: 'student', label: '学生', description: '加入课程并参与学习活动' },
   { code: 'teacher', label: '教师', description: '创建课程并管理本人负责的课程' }
@@ -34,6 +45,43 @@ async function refreshCaptcha() {
   }
 }
 
+function changeMode(nextMode) {
+  mode.value = nextMode
+  if (nextMode === 'register') loadRegistrationCatalogs()
+}
+
+async function loadRegistrationCatalogs() {
+  if (registrationCatalogsLoaded.value || registrationCatalogsLoading.value) return
+  registrationCatalogsLoading.value = true
+  try {
+    const [departmentItems, titleItems] = await Promise.all([
+      api.get('/catalog/DEPARTMENT'),
+      api.get('/catalog/TITLE')
+    ])
+    departments.value = Array.isArray(departmentItems) ? departmentItems : []
+    titles.value = Array.isArray(titleItems) ? titleItems : []
+    registrationCatalogsLoaded.value = true
+  } catch (error) {
+    notifyError(error)
+  } finally {
+    registrationCatalogsLoading.value = false
+  }
+}
+
+function selectRegistrationRole(roleCode) {
+  form.roleCode = roleCode
+  if (roleCode === 'student') form.title = ''
+  else form.className = ''
+}
+
+function selectRegistrationDepartment(event) {
+  form.department = departments.value[Number(event.detail.value)]?.name || ''
+}
+
+function selectRegistrationTitle(event) {
+  form.title = titles.value[Number(event.detail.value)]?.name || ''
+}
+
 async function submitAccount(register = false) {
   if (busy.value) return
   busy.value = true
@@ -46,8 +94,14 @@ async function submitAccount(register = false) {
     }
     if (register) {
       body.roleCode = form.roleCode
+      body.department = form.department
+      body.title = form.roleCode === 'teacher' ? form.title : ''
+      body.className = form.roleCode === 'student' ? form.className : ''
       await api.post('/user/register', body)
       mode.value = 'account'
+      form.department = ''
+      form.title = ''
+      form.className = ''
       uni.showToast({ title: '账号已创建，请登录', icon: 'none' })
       await refreshCaptcha()
       return
@@ -88,7 +142,6 @@ function enter(result, wechatBound) {
   uni.setStorageSync('tokenValue', result.tokenValue)
   uni.setStorageSync('currentUser', result.user)
   uni.setStorageSync('wechatBound', wechatBound)
-  startHeartbeat()
   uni.switchTab({ url: '/pages/home/index' })
 }
 </script>
@@ -111,8 +164,8 @@ function enter(result, wechatBound) {
         <!-- #ifdef MP-WEIXIN -->
         <text :class="{ active: mode === 'wechat' }" @tap="mode = 'wechat'">微信登录</text>
         <!-- #endif -->
-        <text :class="{ active: mode === 'account' }" @tap="mode = 'account'">账号登录</text>
-        <text :class="{ active: mode === 'register' }" @tap="mode = 'register'">创建账号</text>
+        <text :class="{ active: mode === 'account' }" @tap="changeMode('account')">账号登录</text>
+        <text :class="{ active: mode === 'register' }" @tap="changeMode('register')">创建账号</text>
       </view>
 
       <text class="card-title">{{ mode === 'wechat' ? '微信继续' : mode === 'register' ? '创建你的账号' : '欢迎回来' }}</text>
@@ -132,12 +185,26 @@ function enter(result, wechatBound) {
               :key="role.code"
               class="registration-role-option"
               :class="{ selected: form.roleCode === role.code }"
-              @tap="form.roleCode = role.code"
+              @tap="selectRegistrationRole(role.code)"
             >
               <text class="registration-role-name">{{ role.label }}</text>
               <text class="registration-role-description">{{ role.description }}</text>
             </view>
           </view>
+          <text class="field-label">院系（选填）</text>
+          <picker :range="departments" range-key="name" @change="selectRegistrationDepartment">
+            <view class="form-input picker-value">{{ form.department || (registrationCatalogsLoading ? '正在加载院系…' : '从目录选择院系') }}⌄</view>
+          </picker>
+          <template v-if="form.roleCode === 'teacher'">
+            <text class="field-label">职称（选填）</text>
+            <picker :range="titles" range-key="name" @change="selectRegistrationTitle">
+              <view class="form-input picker-value">{{ form.title || (registrationCatalogsLoading ? '正在加载职称…' : '从目录选择职称') }}⌄</view>
+            </picker>
+          </template>
+          <template v-else>
+            <text class="field-label">班级（选填）</text>
+            <input v-model="form.className" class="form-input" placeholder="请输入班级名称" maxlength="100" />
+          </template>
         </view>
       </template>
 

@@ -8,6 +8,7 @@ import com.tshh.auth.entity.SysUserRole;
 import com.tshh.auth.mapper.SysRoleMapper;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.auth.mapper.SysUserRoleMapper;
+import com.tshh.auth.mapper.ProfileCatalogMapper;
 import com.tshh.auth.entity.dto.UserDto;
 import com.tshh.auth.entity.vo.CaptchaVO;
 import com.tshh.auth.service.CaptchaService;
@@ -36,6 +37,7 @@ public class UserServiceImpl implements UserService {
     private final SysUserMapper sysUserMapper;
     private final SysRoleMapper sysRoleMapper;
     private final SysUserRoleMapper sysUserRoleMapper;
+    private final ProfileCatalogMapper profileCatalogMapper;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -63,6 +65,16 @@ public class UserServiceImpl implements UserService {
             throw authError("密码至少 8 个字符且不超过 72 字节");
         }
         String roleCode = registrationRoleCode(userDto.roleCode());
+        String department = catalogValue("DEPARTMENT", userDto.department(), "院系");
+        String title = "teacher".equals(roleCode)
+                ? catalogValue("TITLE", userDto.title(), "职称")
+                : null;
+        if ("student".equals(roleCode) && !isBlank(userDto.title())) {
+            throw authError("学生账号不能设置教师职称");
+        }
+        String className = "student".equals(roleCode)
+                ? optionalText(userDto.className(), "班级")
+                : null;
         if (!captchaService.verifyAndConsume(userDto.captchaKey(), userDto.captchaCode())) {
             throw authError("验证码无效或已过期");
         }
@@ -88,6 +100,9 @@ public class UserServiceImpl implements UserService {
         user.setPasswordHash(passwordEncoder.encode(userDto.password()));
         user.setName(account);
         user.setStatus(1);
+        user.setDepartment(department);
+        user.setTitle(title);
+        user.setClassName(className);
         user.setCreatedAt(now);
         user.setUpdatedAt(now);
         try {
@@ -114,6 +129,25 @@ public class UserServiceImpl implements UserService {
             throw authError("自助注册仅支持学生或教师角色");
         }
         return roleCode;
+    }
+
+    private String catalogValue(String kind, String value, String label) {
+        String normalized = optionalText(value, label);
+        if (normalized != null && profileCatalogMapper.countEnabledItem(kind, normalized) != 1) {
+            throw authError(label + "目录项无效或已停用");
+        }
+        return normalized;
+    }
+
+    private String optionalText(String value, String label) {
+        if (isBlank(value)) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.length() > 100) {
+            throw authError(label + "长度不能超过 100 个字符");
+        }
+        return normalized;
     }
 
     private BusinessException authError(String message) {

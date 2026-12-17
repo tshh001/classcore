@@ -278,6 +278,7 @@ function loadMore() {
     <template v-else-if="activeTab === 'catalog'">
       <view class="kind-tabs">
         <text :class="{ active: catalogKind === 'DEPARTMENT' }" @tap="changeCatalogKind('DEPARTMENT')">院系</text>
+        <text :class="{ active: catalogKind === 'TITLE' }" @tap="changeCatalogKind('TITLE')">职称</text>
         <text :class="{ active: catalogKind === 'CATEGORY' }" @tap="changeCatalogKind('CATEGORY')">课程分类</text>
         <text :class="{ active: catalogKind === 'MAJOR' }" @tap="changeCatalogKind('MAJOR')">考研专业</text>
       </view>

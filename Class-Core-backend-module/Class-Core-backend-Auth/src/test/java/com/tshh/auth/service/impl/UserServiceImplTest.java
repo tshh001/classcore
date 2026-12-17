@@ -7,6 +7,7 @@ import com.tshh.auth.entity.dto.UserDto;
 import com.tshh.auth.mapper.SysRoleMapper;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.auth.mapper.SysUserRoleMapper;
+import com.tshh.auth.mapper.ProfileCatalogMapper;
 import com.tshh.auth.service.CaptchaService;
 import com.tshh.classCore.common.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -37,6 +39,8 @@ class UserServiceImplTest {
     @Mock
     private SysUserRoleMapper sysUserRoleMapper;
     @Mock
+    private ProfileCatalogMapper profileCatalogMapper;
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     private UserServiceImpl userService;
@@ -44,7 +48,8 @@ class UserServiceImplTest {
     @BeforeEach
     void setUp() {
         userService = new UserServiceImpl(
-                captchaService, sysUserMapper, sysRoleMapper, sysUserRoleMapper, passwordEncoder);
+                captchaService, sysUserMapper, sysRoleMapper, sysUserRoleMapper,
+                profileCatalogMapper, passwordEncoder);
     }
 
     @Test
@@ -63,6 +68,37 @@ class UserServiceImplTest {
         stubRole("teacher", "teacher-role");
 
         registerAndAssertRole("teacher", "teacher-role");
+    }
+
+    @Test
+    void registrationStoresDepartmentTitleAndStudentClassFromOptionalFields() {
+        stubRegistrationChecks();
+        stubRole("teacher", "teacher-role");
+        when(profileCatalogMapper.countEnabledItem("DEPARTMENT", "计算机学院")).thenReturn(1);
+        when(profileCatalogMapper.countEnabledItem("TITLE", "讲师")).thenReturn(1);
+
+        userService.registerUser(new UserDto(
+                "new-teacher", "password123", "captcha-key", "1234",
+                "teacher", "计算机学院", "讲师", null));
+
+        ArgumentCaptor<SysUser> userCaptor = ArgumentCaptor.forClass(SysUser.class);
+        verify(sysUserMapper).insert(userCaptor.capture());
+        assertEquals("计算机学院", userCaptor.getValue().getDepartment());
+        assertEquals("讲师", userCaptor.getValue().getTitle());
+        assertNull(userCaptor.getValue().getClassName());
+    }
+
+    @Test
+    void registrationRejectsTitlesNotInTheDatabaseCatalog() {
+        when(profileCatalogMapper.countEnabledItem("TITLE", "教授")).thenReturn(0);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> userService.registerUser(new UserDto(
+                        "new-teacher", "password123", "captcha-key", "1234",
+                        "teacher", null, "教授", null)));
+
+        assertEquals("职称目录项无效或已停用", exception.getMessage());
+        verify(sysUserMapper, never()).insert(any(SysUser.class));
     }
 
     @Test
@@ -132,6 +168,6 @@ class UserServiceImplTest {
     }
 
     private UserDto registrationRequest(String roleCode) {
-        return new UserDto("new-user", "password123", "captcha-key", "1234", roleCode);
+        return new UserDto("new-user", "password123", "captcha-key", "1234", roleCode, null, null, null);
     }
 }

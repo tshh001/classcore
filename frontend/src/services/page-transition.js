@@ -1,7 +1,7 @@
 import { onShow, onUnload } from '@dcloudio/uni-app'
 import { nextTick, onUnmounted, ref } from 'vue'
 
-export function usePageTransition(duration = 420) {
+export function usePageTransition(duration = 200) {
   const entering = ref(false)
   let timer
 
