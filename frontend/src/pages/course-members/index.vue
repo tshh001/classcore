@@ -2,7 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { api, upload } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
+import { canManageCourse, notifyError, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
@@ -16,10 +16,7 @@ const keyword = ref('')
 const pendingCount = ref(0)
 const busy = ref(false)
 const importResult = ref(null)
-const canManage = computed(() => {
-  const user = uni.getStorageSync('currentUser') || {}
-  return (user.roles || []).includes('admin') || course.value?.teacherId === user.id
-})
+const canManage = computed(() => canManageCourse(course.value))
 
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)

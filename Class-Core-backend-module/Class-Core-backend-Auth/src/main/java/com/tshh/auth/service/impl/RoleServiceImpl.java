@@ -129,7 +129,10 @@ public class RoleServiceImpl implements RoleService {
             return AuthResponseCodes.error("角色列表无效");
         }
         List<String> roleIds = request.roleIds().stream().distinct().toList();
-        List<SysRole> roles = roleIds.isEmpty() ? List.of() : roleMapper.selectBatchIds(roleIds);
+        if (roleIds.isEmpty()) {
+            return AuthResponseCodes.error("用户至少需要保留一个角色");
+        }
+        List<SysRole> roles = roleMapper.selectBatchIds(roleIds);
         if (roles.size() != roleIds.size()) {
             return AuthResponseCodes.error("角色列表包含不存在的角色");
         }

@@ -298,9 +298,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     public SaResult deleteQuestion(String questionId) {
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
-        if (!StpUtil.getLoginIdAsString().equals(question.getOwnerId()) && !StpUtil.hasRole("admin")) {
-            return forbidden();
-        }
+        if (!canManageQuestion(question)) return forbidden();
         if (paperQuestionMapper.selectCount(new QueryWrapper<PaperQuestion>().eq("question_id", questionId)) > 0
                 || quizQuestionMapper.selectCount(new QueryWrapper<QuizQuestion>().eq("question_id", questionId)) > 0) {
             return AssessmentResponseCodes.error("题目已被试卷或测验引用，不能删除");
@@ -314,7 +312,8 @@ public class AssessmentServiceImpl implements AssessmentService {
     public SaResult submitShareReview(String questionId) {
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
-        if (!StpUtil.getLoginIdAsString().equals(question.getOwnerId())) return forbidden();
+        if (!canManageQuestion(question)
+                || !StpUtil.getLoginIdAsString().equals(question.getOwnerId())) return forbidden();
         if ("PENDING".equals(question.getReviewStatus())) return AssessmentResponseCodes.error("题目已在审核中");
         question.setScope("SHARED");
         question.setReviewStatus("PENDING");
@@ -340,6 +339,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult createPaper(PaperInput request) {
+        if (!isTeacherOrAdmin()) return forbidden();
         String error = validatePaper(request);
         if (error != null) return AssessmentResponseCodes.error(error);
         List<Question> questions = resolveUsableQuestions(request.questions());
@@ -1028,12 +1028,18 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private boolean canManageQuestion(Question question) {
-        if (StpUtil.hasRole("admin") || StpUtil.getLoginIdAsString().equals(question.getOwnerId())) return true;
-        return question.getCourseId() != null && canManage(courseMapper.selectById(question.getCourseId()));
+        if (StpUtil.hasRole("admin")) return true;
+        if (question.getCourseId() == null) {
+            return StpUtil.getLoginIdAsString().equals(question.getOwnerId());
+        }
+        return StpUtil.hasRole("teacher")
+                && StpUtil.getLoginIdAsString().equals(question.getOwnerId())
+                && canManage(courseMapper.selectById(question.getCourseId()));
     }
 
     private boolean canManagePaper(Paper paper) {
-        return StpUtil.hasRole("admin") || StpUtil.getLoginIdAsString().equals(paper.getOwnerId());
+        return StpUtil.hasRole("admin") || (StpUtil.hasRole("teacher")
+                && StpUtil.getLoginIdAsString().equals(paper.getOwnerId()));
     }
 
     private boolean canAccess(Course course) {
@@ -1042,7 +1048,8 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     private boolean canManage(Course course) {
         return course != null && (StpUtil.hasRole("admin")
-                || StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
+                || StpUtil.hasRole("teacher")
+                && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
     }
 
     private boolean isTeacherOrAdmin() {

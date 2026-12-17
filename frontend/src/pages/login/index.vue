@@ -8,7 +8,11 @@ import { startHeartbeat } from '../../services/session'
 const mode = ref('account')
 const busy = ref(false)
 const captcha = reactive({ captchaKey: '', captchaImg: '' })
-const form = reactive({ account: '', password: '', captchaCode: '' })
+const form = reactive({ account: '', password: '', captchaCode: '', roleCode: 'student' })
+const registrationRoles = [
+  { code: 'student', label: '学生', description: '加入课程并参与学习活动' },
+  { code: 'teacher', label: '教师', description: '创建课程并管理本人负责的课程' }
+]
 
 onLoad(() => {
   // #ifdef MP-WEIXIN
@@ -41,6 +45,7 @@ async function submitAccount(register = false) {
       captchaCode: form.captchaCode.trim()
     }
     if (register) {
+      body.roleCode = form.roleCode
       await api.post('/user/register', body)
       mode.value = 'account'
       uni.showToast({ title: '账号已创建，请登录', icon: 'none' })
@@ -112,12 +117,28 @@ function enter(result, wechatBound) {
 
       <text class="card-title">{{ mode === 'wechat' ? '微信继续' : mode === 'register' ? '创建你的账号' : '欢迎回来' }}</text>
       <text class="card-subtitle">用一个账号，连接你的全部课程</text>
+      <text v-if="mode === 'register'" class="registration-role-hint">选择注册身份后，系统将按对应角色开放功能。管理员账号仅由现有管理员管理，不能公开注册。</text>
 
       <template v-if="mode !== 'wechat'">
         <text class="field-label">账号</text>
         <input v-model="form.account" class="form-input" placeholder="请输入账号" maxlength="100" />
         <text class="field-label">密码</text>
         <input v-model="form.password" class="form-input" password placeholder="至少 8 位" maxlength="72" />
+        <view v-if="mode === 'register'" class="registration-role-picker">
+          <text class="field-label">注册身份</text>
+          <view class="registration-role-options">
+            <view
+              v-for="role in registrationRoles"
+              :key="role.code"
+              class="registration-role-option"
+              :class="{ selected: form.roleCode === role.code }"
+              @tap="form.roleCode = role.code"
+            >
+              <text class="registration-role-name">{{ role.label }}</text>
+              <text class="registration-role-description">{{ role.description }}</text>
+            </view>
+          </view>
+        </view>
       </template>
 
       <text v-else class="wechat-hint">使用已绑定的微信账号进入学习空间</text>
@@ -167,7 +188,14 @@ function enter(result, wechatBound) {
 .mode-tabs .active::after { position: absolute; right: 0; bottom: -25rpx; left: 0; height: 4rpx; border-radius: 4rpx; background: var(--clay); content: ""; }
 .card-title { display: block; margin-top: 30rpx; color: var(--forest); font: 500 36rpx Georgia, serif; }
 .card-subtitle, .wechat-hint { display: block; margin: 10rpx 0 26rpx; color: #898c84; font-size: 21rpx; }
+.registration-role-hint { display: block; margin: -12rpx 0 20rpx; color: #73806f; font-size: 18rpx; line-height: 1.5; }
 .field-label { display: block; color: #6d726b; font-size: 20rpx; }
+.registration-role-picker { margin-top: 22rpx; }
+.registration-role-options { display: flex; gap: 12rpx; margin-top: 10rpx; }
+.registration-role-option { display: flex; flex: 1; flex-direction: column; gap: 6rpx; padding: 14rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: #fff; }
+.registration-role-option.selected { border-color: var(--forest); background: rgba(49, 90, 70, .06); }
+.registration-role-name { color: var(--forest); font-size: 21rpx; font-weight: 700; }
+.registration-role-description { color: #898c84; font-size: 16rpx; line-height: 1.4; }
 .captcha-row { display: flex; gap: 14rpx; align-items: center; margin: 22rpx 0; }
 .captcha-field { flex: 1; min-width: 0; margin: 0; }
 .captcha-image { width: 220rpx; height: 84rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: white; }

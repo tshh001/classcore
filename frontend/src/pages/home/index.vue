@@ -12,6 +12,7 @@ const pendingCount = ref(0)
 const connection = ref('正在连接')
 const hour = new Date().getHours()
 const greeting = computed(() => hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好')
+const canAccessTeacherTools = computed(() => (user.value.roles || []).some(role => ['teacher', 'admin'].includes(role)))
 
 async function load() {
   if (!requireSession()) return
@@ -81,6 +82,7 @@ function openAdmin() {
       <view class="quick quick-notices" @tap="go('notifications')"><view class="quick-orbit">✦</view><text class="quick-index">INBOX / 02</text><text class="quick-title">重要消息，不会错过</text><text class="quick-link">看消息 <text>↗</text></text></view>
     </view>
     <view v-if="user.roles?.includes('admin')" class="admin-link surface" @tap="openAdmin"><text>进入管理工作台</text><text class="arrow">↗</text></view>
+    <view v-if="canAccessTeacherTools" class="teacher-link surface" @tap="go('courses')"><text>教师工作台 · 创建和管理课程</text><text class="arrow">↗</text></view>
     <view class="footnote"><text>一堂课，一点进步。</text><text>知序 · CLASSCORE</text></view>
   </view>
 </template>
@@ -145,6 +147,7 @@ function openAdmin() {
 .quick-link { color: #596e5d; font-size: 17rpx; font-weight: 600; }
 .quick-link text { padding-left: 5rpx; font-size: 21rpx; }
 .admin-link { display: flex; justify-content: space-between; margin-top: 14rpx; padding: 20rpx; color: var(--forest); font-size: 21rpx; }
+.teacher-link { display: flex; justify-content: space-between; margin-top: 14rpx; padding: 20rpx; color: var(--forest); font-size: 21rpx; }
 .footnote { margin-top: 34rpx; color: #92958b; font-size: 16rpx; letter-spacing: 1rpx; }
 @media screen and (min-width: 768px) { .home-page { max-width: 820px; } .hero { min-height: 300px; padding: 36px; } }
 </style>

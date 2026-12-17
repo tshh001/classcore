@@ -45,45 +45,93 @@ class UserServiceImplTest {
     void setUp() {
         userService = new UserServiceImpl(
                 captchaService, sysUserMapper, sysRoleMapper, sysUserRoleMapper, passwordEncoder);
-        when(captchaService.verifyAndConsume("captcha-key", "1234")).thenReturn(true);
-        when(sysUserMapper.selectCount(any())).thenReturn(0L);
     }
 
     @Test
-    void registrationAssignsTheExistingStudentRole() throws NoSuchMethodException {
+    void registrationDefaultsToStudentWhenRoleIsOmitted() throws NoSuchMethodException {
+        stubRegistrationChecks();
+        stubRole("student", "student-role");
+
+        registerAndAssertRole(null, "student-role");
+        assertNotNull(UserServiceImpl.class.getMethod("registerUser", UserDto.class)
+                .getAnnotation(Transactional.class));
+    }
+
+    @Test
+    void registrationAssignsTeacherRoleWhenSelected() {
+        stubRegistrationChecks();
+        stubRole("teacher", "teacher-role");
+
+        registerAndAssertRole("teacher", "teacher-role");
+    }
+
+    @Test
+    void publicRegistrationCannotAssignAdminRole() {
+        BusinessException exception = assertThrows(
+                BusinessException.class, () -> userService.registerUser(registrationRequest("admin")));
+
+        assertEquals("自助注册仅支持学生或教师角色", exception.getMessage());
+        verify(sysRoleMapper, never()).selectOne(any());
+        verify(sysUserMapper, never()).insert(any(SysUser.class));
+        verify(sysUserRoleMapper, never()).insert(any(SysUserRole.class));
+    }
+
+    @Test
+    void missingSelectedRoleFailsWithoutCreatingAUser() {
+        when(captchaService.verifyAndConsume("captcha-key", "1234")).thenReturn(true);
+        when(sysUserMapper.selectCount(any())).thenReturn(0L);
+        when(sysRoleMapper.selectOne(any())).thenReturn(null);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> userService.registerUser(registrationRequest("teacher")));
+
+        assertEquals("系统未配置所选注册角色，无法完成注册", exception.getMessage());
+        verify(sysUserMapper, never()).insert(any(SysUser.class));
+        verify(sysUserRoleMapper, never()).insert(any(SysUserRole.class));
+    }
+
+    @Test
+    void roleAssignmentFailureFailsRegistration() {
+        when(captchaService.verifyAndConsume("captcha-key", "1234")).thenReturn(true);
+        when(sysUserMapper.selectCount(any())).thenReturn(0L);
+        when(passwordEncoder.encode("password123")).thenReturn("hashed-password");
+        when(sysUserMapper.insert(any(SysUser.class))).thenReturn(1);
+        when(sysUserRoleMapper.insert(any(SysUserRole.class))).thenReturn(0);
+        stubRole("teacher", "teacher-role");
+
+        assertThrows(IllegalStateException.class,
+                () -> userService.registerUser(registrationRequest("teacher")));
+        verify(sysUserMapper).insert(any(SysUser.class));
+        verify(sysUserRoleMapper).insert(any(SysUserRole.class));
+    }
+
+    private void stubRegistrationChecks() {
+        when(captchaService.verifyAndConsume("captcha-key", "1234")).thenReturn(true);
+        when(sysUserMapper.selectCount(any())).thenReturn(0L);
         when(passwordEncoder.encode("password123")).thenReturn("hashed-password");
         when(sysUserMapper.insert(any(SysUser.class))).thenReturn(1);
         when(sysUserRoleMapper.insert(any(SysUserRole.class))).thenReturn(1);
-        SysRole studentRole = new SysRole();
-        studentRole.setId("student-role");
-        studentRole.setCode("student");
-        when(sysRoleMapper.selectOne(any())).thenReturn(studentRole);
+    }
 
-        userService.registerUser(registrationRequest());
+    private void stubRole(String code, String id) {
+        SysRole role = new SysRole();
+        role.setId(id);
+        role.setCode(code);
+        when(sysRoleMapper.selectOne(any())).thenReturn(role);
+    }
+
+    private void registerAndAssertRole(String requestedRole, String expectedRoleId) {
+        userService.registerUser(registrationRequest(requestedRole));
 
         ArgumentCaptor<SysUser> userCaptor = ArgumentCaptor.forClass(SysUser.class);
         ArgumentCaptor<SysUserRole> roleCaptor = ArgumentCaptor.forClass(SysUserRole.class);
         verify(sysUserMapper).insert(userCaptor.capture());
         verify(sysUserRoleMapper).insert(roleCaptor.capture());
         assertEquals(userCaptor.getValue().getId(), roleCaptor.getValue().getUserId());
-        assertEquals("student-role", roleCaptor.getValue().getRoleId());
-        assertNotNull(UserServiceImpl.class.getMethod("registerUser", UserDto.class)
-                .getAnnotation(Transactional.class));
+        assertEquals(expectedRoleId, roleCaptor.getValue().getRoleId());
     }
 
-    @Test
-    void missingStudentRoleFailsWithoutCreatingAUser() {
-        when(sysRoleMapper.selectOne(any())).thenReturn(null);
-
-        BusinessException exception = assertThrows(
-                BusinessException.class, () -> userService.registerUser(registrationRequest()));
-
-        assertEquals("系统未配置 student 角色，无法完成注册", exception.getMessage());
-        verify(sysUserMapper, never()).insert(any(SysUser.class));
-        verify(sysUserRoleMapper, never()).insert(any(SysUserRole.class));
-    }
-
-    private UserDto registrationRequest() {
-        return new UserDto("new-student", "password123", "captcha-key", "1234");
+    private UserDto registrationRequest(String roleCode) {
+        return new UserDto("new-user", "password123", "captcha-key", "1234", roleCode);
     }
 }

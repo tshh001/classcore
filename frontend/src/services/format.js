@@ -26,6 +26,17 @@ export function isAdmin() {
   return userRoles().includes('admin')
 }
 
+export function canManageCourse(course) {
+  const user = uni.getStorageSync('currentUser') || {}
+  const roles = userRoles()
+  return roles.includes('admin')
+    || (roles.includes('teacher') && course?.teacherId === user.id)
+}
+
+export function roleLabel(role) {
+  return ({ student: '学生', teacher: '教师', admin: '管理员' })[role] || role
+}
+
 export function goTo(path, params = {}) {
   const query = queryString(params)
   uni.navigateTo({ url: query ? `${path}?${query}` : path })

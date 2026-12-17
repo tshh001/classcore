@@ -2,7 +2,7 @@
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import { api, clearSession } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
+import { notifyError, requireSession, roleLabel } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 import { usePageTransition } from '../../services/page-transition'
 
@@ -112,7 +112,7 @@ async function logout() {
     <view class="profile-identity surface">
       <view class="avatar">{{ (user.name || '知').charAt(0) }}</view>
       <view class="identity-copy"><text class="identity-name">{{ user.name || user.account }}</text><text class="muted">{{ user.account }}</text></view>
-      <text class="role">{{ (user.roles || []).join(' · ') }}</text>
+      <text class="role">{{ (user.roles || []).map(roleLabel).join(' · ') || '未分配角色' }}</text>
     </view>
 
     <view class="surface form-card profile-form-card">

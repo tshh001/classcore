@@ -22,6 +22,10 @@ CREATE TABLE sys_role (
     code VARCHAR(100) NOT NULL UNIQUE COMMENT '角色唯一编码，供权限判断使用，如 teacher、student。',
     name VARCHAR(100) NOT NULL COMMENT '角色的界面显示名称。'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='RBAC 角色定义；一条记录表示一种可授予用户的角色。';
+INSERT INTO sys_role (id, code, name) VALUES
+    (UUID(), 'student', '学生'),
+    (UUID(), 'teacher', '教师'),
+    (UUID(), 'admin', '管理员');
 CREATE TABLE sys_permission (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     code VARCHAR(150) NOT NULL UNIQUE COMMENT '权限唯一编码，供 Sa-Token 权限校验使用。',

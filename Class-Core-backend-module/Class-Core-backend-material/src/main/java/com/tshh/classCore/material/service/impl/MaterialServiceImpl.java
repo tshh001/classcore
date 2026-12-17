@@ -396,7 +396,8 @@ public class MaterialServiceImpl implements MaterialService {
 
     private boolean canManage(Course course) {
         return course != null && (StpUtil.hasRole("admin")
-                || StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
+                || StpUtil.hasRole("teacher")
+                && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
     }
 
     private boolean validPage(Long pageNum, Long pageSize) {

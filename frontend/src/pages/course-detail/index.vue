@@ -2,7 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { isAdmin, notifyError, requireSession } from '../../services/format'
+import { canManageCourse, notifyError, requireSession } from '../../services/format'
 
 const courseId = ref('')
 const course = ref(null)
@@ -15,7 +15,7 @@ const activities = [
   { title: '课程投票', subtitle: '参与课程中的选择', route: 'vote-list', color: 'gold' },
   { title: '课程资料', subtitle: '学习文件与资源', route: 'materials', color: 'blue' }
 ]
-const canManage = computed(() => isAdmin() || course.value?.teacherId === (uni.getStorageSync('currentUser') || {}).id)
+const canManage = computed(() => canManageCourse(course.value))
 const statusNames = { PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改' }
 
 onLoad(options => { courseId.value = options.courseId || '' })

@@ -21,11 +21,17 @@ import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
+
+    private static final String STUDENT_ROLE_CODE = "student";
+    private static final Set<String> SELF_REGISTRATION_ROLE_CODES = Set.of("student", "teacher");
+
     private final CaptchaService captchaService;
     private final SysUserMapper sysUserMapper;
     private final SysRoleMapper sysRoleMapper;
@@ -56,6 +62,7 @@ public class UserServiceImpl implements UserService {
                 || userDto.password().getBytes(StandardCharsets.UTF_8).length > 72) {
             throw authError("密码至少 8 个字符且不超过 72 字节");
         }
+        String roleCode = registrationRoleCode(userDto.roleCode());
         if (!captchaService.verifyAndConsume(userDto.captchaKey(), userDto.captchaCode())) {
             throw authError("验证码无效或已过期");
         }
@@ -67,11 +74,11 @@ public class UserServiceImpl implements UserService {
             throw authError("账号已存在");
         }
 
-        SysRole studentRole = sysRoleMapper.selectOne(
-                new QueryWrapper<SysRole>().eq("code", "student")
+        SysRole role = sysRoleMapper.selectOne(
+                new QueryWrapper<SysRole>().eq("code", roleCode)
         );
-        if (studentRole == null) {
-            throw authError("系统未配置 student 角色，无法完成注册");
+        if (role == null) {
+            throw authError("系统未配置所选注册角色，无法完成注册");
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -93,10 +100,20 @@ public class UserServiceImpl implements UserService {
 
         SysUserRole userRole = new SysUserRole();
         userRole.setUserId(user.getId());
-        userRole.setRoleId(studentRole.getId());
+        userRole.setRoleId(role.getId());
         if (sysUserRoleMapper.insert(userRole) != 1) {
-            throw new IllegalStateException("Failed to assign student role to registered user");
+            throw new IllegalStateException("Failed to assign registration role to new user");
         }
+    }
+
+    private String registrationRoleCode(String requestedRoleCode) {
+        String roleCode = isBlank(requestedRoleCode)
+                ? STUDENT_ROLE_CODE
+                : requestedRoleCode.trim().toLowerCase(Locale.ROOT);
+        if (!SELF_REGISTRATION_ROLE_CODES.contains(roleCode)) {
+            throw authError("自助注册仅支持学生或教师角色");
+        }
+        return roleCode;
     }
 
     private BusinessException authError(String message) {

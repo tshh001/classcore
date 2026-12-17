@@ -146,7 +146,10 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (!isAdmin()) return forbidden();
         String error = validateNewUser(request);
         if (error != null) return AdministrationResponseCodes.error(error);
-        List<SysRole> roles = resolveRoles(request.roles());
+        List<String> requestedRoles = request.roles() == null || request.roles().isEmpty()
+                ? List.of("student")
+                : request.roles();
+        List<SysRole> roles = resolveRoles(requestedRoles);
         if (roles == null) return AdministrationResponseCodes.error("指定的角色不存在");
         String account = request.account().trim();
         if (userMapper.selectCount(new QueryWrapper<SysUser>().eq("account", account)) > 0) {

@@ -351,7 +351,8 @@ public class StatisticsServiceImpl implements StatisticsService {
 
     private boolean canManage(Course course) {
         return course != null && (StpUtil.hasRole("admin")
-                || StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
+                || StpUtil.hasRole("teacher")
+                && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
     }
 
     private SaResult forbidden() {

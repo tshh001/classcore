@@ -93,12 +93,20 @@ async function toggleStatus(user) {
 
 async function toggleRole(user, role) {
   const currentRoleIds = roles.value.filter(item => user.roles?.includes(item.code)).map(item => item.id)
+  if (currentRoleIds.length === 1 && currentRoleIds[0] === role.id) {
+    uni.showToast({ title: '账号至少需要保留一个角色', icon: 'none' })
+    return
+  }
   const roleIds = currentRoleIds.includes(role.id)
     ? currentRoleIds.filter(id => id !== role.id)
     : [...currentRoleIds, role.id]
   try {
     await api.put(`/admin/users/${encodeURIComponent(user.id)}/roles`, { roleIds })
     user.roles = roles.value.filter(item => roleIds.includes(item.id)).map(item => item.code)
+    const currentUser = uni.getStorageSync('currentUser') || {}
+    if (currentUser.id === user.id) {
+      uni.setStorageSync('currentUser', { ...currentUser, roles: user.roles })
+    }
   } catch (error) { notifyError(error) }
 }
 
@@ -121,7 +129,19 @@ async function createUser() {
   finally { busy.value = false }
 }
 
+function toggleCreateForm() {
+  creating.value = !creating.value
+  if (creating.value && !form.roles.length) {
+    const student = roles.value.find(role => role.code === 'student')
+    if (student) form.roles = [student.id]
+  }
+}
+
 function toggleCreateRole(role) {
+  if (form.roles.length === 1 && form.roles[0] === role.id) {
+    uni.showToast({ title: '新账号至少需要一个角色', icon: 'none' })
+    return
+  }
   form.roles = form.roles.includes(role.id)
     ? form.roles.filter(id => id !== role.id)
     : [...form.roles, role.id]
@@ -141,7 +161,7 @@ function toggleCreateRole(role) {
       <text :class="{ active: activeTab === 'permissions' }" @tap="switchTab('permissions')">角色权限</text>
     </view>
     <template v-if="activeTab === 'users'">
-    <button class="primary-button create-toggle" @tap="creating = !creating">＋ 创建用户</button>
+    <button class="primary-button create-toggle" @tap="toggleCreateForm">＋ 创建用户</button>
     <view v-if="creating" class="surface create-card">
       <text class="form-title">新增账号</text>
       <input v-model="form.account" class="form-input" placeholder="登录账号" maxlength="100" />

@@ -321,14 +321,15 @@ public class VoteServiceImpl implements VoteService {
 
     private boolean canManage(Course course) {
         return course != null && (StpUtil.hasRole("admin")
-                || StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
+                || StpUtil.hasRole("teacher")
+                && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
     }
 
     private boolean isMember(Course course) {
         if (course == null) {
             return false;
         }
-        if (StpUtil.getLoginIdAsString().equals(course.getTeacherId()) || StpUtil.hasRole("admin")) {
+        if (canManage(course)) {
             return true;
         }
         return memberMapper.selectCount(new QueryWrapper<CourseMember>()

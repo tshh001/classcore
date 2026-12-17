@@ -64,7 +64,12 @@ public class CourseServiceImpl implements CourseService {
         }
         String userId = StpUtil.getLoginIdAsString();
         QueryWrapper<Course> query = new QueryWrapper<Course>()
-                .and(condition -> condition.eq("status", PUBLISHED).or().eq("teacher_id", userId))
+                .and(condition -> {
+                    condition.eq("status", PUBLISHED);
+                    if (isTeacherOrAdmin()) {
+                        condition.or().eq("teacher_id", userId);
+                    }
+                })
                 .orderByDesc("updated_at", "id");
         if (!isBlank(keyword)) {
             query.like("name", keyword.trim());
@@ -167,7 +172,7 @@ public class CourseServiceImpl implements CourseService {
         if (course == null) {
             return CourseResponseCodes.error("课程不存在");
         }
-        if (!isOwner(course)) {
+        if (!canManage(course)) {
             return forbidden();
         }
         if (!List.of("DRAFT", "REJECTED").contains(course.getStatus())) {
@@ -188,7 +193,7 @@ public class CourseServiceImpl implements CourseService {
         if (course == null) {
             return CourseResponseCodes.error("课程不存在");
         }
-        if (!isOwner(course)) {
+        if (!canManage(course)) {
             return forbidden();
         }
         String joinCode = request == null ? null : request.joinCode();
@@ -432,7 +437,7 @@ public class CourseServiceImpl implements CourseService {
         if (course == null) {
             return CourseResponseCodes.error("课程不存在");
         }
-        if (!isOwner(course)) {
+        if (!canManage(course)) {
             return forbidden();
         }
         if (file == null || file.isEmpty() || file.getSize() > MAX_IMPORT_BYTES) {
@@ -526,7 +531,7 @@ public class CourseServiceImpl implements CourseService {
         if (course == null) {
             return CourseResponseCodes.error("课程不存在");
         }
-        if (!isOwner(course)) {
+        if (!canManage(course)) {
             return forbidden();
         }
         if (course.getTeacherId().equals(userId)) {
@@ -567,7 +572,7 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private boolean canManage(Course course) {
-        return isAdmin() || isOwner(course);
+        return isAdmin() || (StpUtil.hasRole("teacher") && isOwner(course));
     }
 
     private boolean isOwner(Course course) {
