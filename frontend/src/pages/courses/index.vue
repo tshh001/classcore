@@ -1,7 +1,6 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import SelectField from '../../components/SelectField.vue'
 import { api } from '../../services/api'
 import { isTeacherOrAdmin, notifyError, pageData, queryString, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
@@ -20,11 +19,9 @@ const keyword = ref('')
 const joinCode = ref('')
 const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
+const majorIndex = ref(-1)
 const courseForm = reactive({ name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '', departmentId: '' })
-const majorOptions = computed(() => majors.value.map(item => ({
-  ...item,
-  displayLabel: `${item.courseNo} · 考研代码 ${item.code} · ${item.name}`
-})))
+const majorLabels = computed(() => majors.value.map(item => `${item.courseNo} · 考研代码 ${item.code} · ${item.name}`))
 const selectedMajor = computed(() => majors.value.find(item =>
   item.code === courseForm.majorCode && item.courseNo === courseForm.courseNo
 ))
@@ -44,6 +41,9 @@ async function loadMajors() {
     majors.value = Array.isArray(result)
       ? result.filter(item => item.status === 1 && item.departmentId)
       : []
+    majorIndex.value = majors.value.findIndex(item =>
+      item.code === courseForm.majorCode && item.courseNo === courseForm.courseNo
+    )
   } catch (error) { notifyError(error) }
 }
 
@@ -91,9 +91,11 @@ async function applyWithCode() {
   }
 }
 
-function selectMajor(majorId) {
-  const major = majors.value.find(item => item.id === majorId)
+function selectMajor(event) {
+  const index = Number(event.detail.value)
+  const major = majors.value[index]
   if (!major) return
+  majorIndex.value = index
   courseForm.courseNo = major.courseNo
   courseForm.majorCode = major.code
   courseForm.departmentId = major.departmentId
@@ -117,6 +119,7 @@ async function createCourse() {
     })
     showCreate.value = false
     Object.assign(courseForm, { name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '', departmentId: '' })
+    majorIndex.value = -1
     await loadCourses(true)
     uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(result.id)}` })
   } catch (error) {
@@ -178,14 +181,11 @@ function statusLabel(status) {
     <view v-if="showCreate" class="create-card surface">
       <text class="card-title">创建课程草稿</text>
       <input v-model="courseForm.name" class="form-input" placeholder="课程名称" maxlength="200" />
-      <SelectField
-        v-if="majorOptions.length"
-        :model-value="selectedMajor?.id || ''"
-        :options="majorOptions"
-        label-key="displayLabel"
-        placeholder="选择专业课程号（6位）"
-        @change="selectMajor"
-      />
+      <picker v-if="majorLabels.length" :range="majorLabels" :value="majorIndex < 0 ? 0 : majorIndex" @change="selectMajor">
+        <view class="form-input picker-value">
+          {{ selectedMajor ? `${selectedMajor.courseNo} · 考研代码 ${selectedMajor.code} · ${selectedMajor.name}` : '选择专业课程号（6位）⌄' }}
+        </view>
+      </picker>
       <text v-else class="major-empty">专业目录尚无启用项，请联系管理员补充。</text>
       <text class="major-note">专业代码依照研究生教育学科专业目录；六位课程号仅用于专业归类，不代表班级。</text>
       <input v-model="courseForm.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />

@@ -1,7 +1,6 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import SelectField from '../../components/SelectField.vue'
 import { api, clearSession } from '../../services/api'
 import { notifyError, requireSession, roleLabel } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
@@ -24,10 +23,12 @@ const isStudent = computed(() => (user.value.roles || []).includes('student'))
 const availableMajors = computed(() => majors.value.filter(item =>
   item.departmentId === profile.departmentId && item.status === 1
 ))
+const selectedMajor = computed(() => availableMajors.value.find(item => item.id === profile.majorId))
 const classes = ref([])
 const availableClasses = computed(() => classes.value.filter(item =>
   item.status === 1 || item.id === user.value.classId
-).map(item => ({ ...item, displayLabel: `${item.classNumber}班` })))
+))
+const selectedClass = computed(() => availableClasses.value.find(item => item.id === profile.classId))
 const canHaveTitle = computed(() => (user.value.roles || []).some(role => ['teacher', 'admin'].includes(role)))
 const password = reactive({ oldPassword: '', newPassword: '' })
 const feedbackForm = reactive({ category: 'SUGGESTION', content: '' })
@@ -63,15 +64,15 @@ async function load() {
   await Promise.all([feedbackRequest, catalogRequest])
 }
 
-function selectProfileDepartment(departmentId) {
-  profile.departmentId = departmentId || ''
+function selectProfileDepartment(event) {
+  profile.departmentId = departments.value[Number(event.detail.value)]?.id || ''
   profile.majorId = ''
   profile.classId = ''
   classes.value = []
 }
 
-async function selectProfileMajor(majorId) {
-  profile.majorId = majorId || ''
+async function selectProfileMajor(event) {
+  profile.majorId = availableMajors.value[Number(event.detail.value)]?.id || ''
   profile.classId = ''
   await loadProfileClasses(profile.majorId)
 }
@@ -93,8 +94,8 @@ async function loadProfileClasses(majorId) {
   }
 }
 
-function selectProfileClass(classId) {
-  profile.classId = classId || ''
+function selectProfileClass(event) {
+  profile.classId = availableClasses.value[Number(event.detail.value)]?.id || ''
 }
 
 function loadFeedback(reset = false) {
@@ -182,39 +183,47 @@ async function logout() {
     <view class="surface form-card profile-form-card">
       <text class="section-title">个人资料</text>
       <input v-model="profile.name" class="form-input" placeholder="姓名" maxlength="100" />
-      <SelectField
-        :model-value="profile.departmentId"
-        :options="departments"
-        placeholder="选择学院（选填）"
+      <picker
+        :range="departments"
+        range-key="name"
+        :value="Math.max(0, departments.findIndex(item => item.id === profile.departmentId))"
         @change="selectProfileDepartment"
-      />
+      >
+        <view class="form-input picker-value">{{ user.departmentId === profile.departmentId ? (user.department || '选择学院（选填）') : (departments.find(item => item.id === profile.departmentId)?.name || '选择学院（选填）') }}⌄</view>
+      </picker>
       <template v-if="isStudent">
         <text class="field-label">专业名</text>
-        <SelectField
-          :model-value="profile.majorId"
-          :options="availableMajors"
-          :disabled="!profile.departmentId"
-          placeholder="请先选择学院"
+        <picker
+          v-if="profile.departmentId"
+          :range="availableMajors"
+          range-key="name"
+          :value="Math.max(0, availableMajors.findIndex(item => item.id === profile.majorId))"
           @change="selectProfileMajor"
-        />
+        >
+          <view class="form-input picker-value">{{ selectedMajor?.name || (profile.majorId === user.majorId ? user.major : '') || '选择本学院专业' }}⌄</view>
+        </picker>
+        <view v-else class="form-input picker-value muted">请先选择学院</view>
         <text class="field-label">班级</text>
-        <SelectField
-          :model-value="profile.classId"
-          :options="availableClasses"
-          label-key="displayLabel"
-          :disabled="!profile.majorId"
-          :placeholder="profile.majorId ? '选择本专业班级（选填）' : '请先选择专业'"
+        <picker
+          v-if="profile.majorId"
+          :range="availableClasses"
+          range-key="classNumber"
+          :value="Math.max(0, availableClasses.findIndex(item => item.id === profile.classId))"
           @change="selectProfileClass"
-        />
+        >
+          <view class="form-input picker-value">{{ selectedClass ? `${selectedClass.classNumber}班` : '选择本专业班级（选填）' }}⌄</view>
+        </picker>
+        <view v-else class="form-input picker-value muted">请先选择专业</view>
       </template>
-      <SelectField
+      <picker
         v-if="canHaveTitle"
-        :model-value="profile.title"
-        :options="titles"
-        value-key="name"
-        placeholder="选择职称（选填）"
-        @change="profile.title = $event"
-      />
+        :range="titles"
+        range-key="name"
+        :value="Math.max(0, titles.findIndex(item => item.name === profile.title))"
+        @change="profile.title = titles[Number($event.detail.value)]?.name || ''"
+      >
+        <view class="form-input picker-value">{{ profile.title || '选择职称（选填）' }}⌄</view>
+      </picker>
       <input
         v-model="profile.contact"
         class="form-input"
