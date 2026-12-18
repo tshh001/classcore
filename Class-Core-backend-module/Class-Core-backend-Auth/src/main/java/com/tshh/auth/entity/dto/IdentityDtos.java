@@ -18,6 +18,10 @@ public final class IdentityDtos {
                        List<String> roles,
                        Integer status,
                        String department,
+                       String departmentId,
+                       String majorId,
+                       String major,
+                       String classNumber,
                        String title,
                        String className,
                        String contact) {

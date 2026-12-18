@@ -9,6 +9,7 @@ import { usePageTransition } from '../../services/page-transition'
 const user = ref(uni.getStorageSync('currentUser') || {})
 const pageEntering = usePageTransition()
 const departments = ref([])
+const majors = ref([])
 const titles = ref([])
 const feedbackPage = usePagedList(10)
 const feedback = feedbackPage.items
@@ -17,8 +18,12 @@ const feedbackLoading = feedbackPage.loading
 const feedbackTotal = feedbackPage.total
 const feedbackOpen = ref(false)
 const saving = ref(false)
-const profile = reactive({ name: '', department: '', title: '', className: '', contact: '' })
+const profile = reactive({ name: '', departmentId: '', majorId: '', classNumber: '', title: '', contact: '' })
 const isStudent = computed(() => (user.value.roles || []).includes('student'))
+const availableMajors = computed(() => majors.value.filter(item =>
+  item.departmentId === profile.departmentId && item.status === 1
+))
+const selectedMajor = computed(() => availableMajors.value.find(item => item.id === profile.majorId))
 const canHaveTitle = computed(() => (user.value.roles || []).some(role => ['teacher', 'admin'].includes(role)))
 const password = reactive({ oldPassword: '', newPassword: '' })
 const feedbackForm = reactive({ category: 'SUGGESTION', content: '' })
@@ -30,10 +35,12 @@ async function load() {
   const feedbackRequest = loadFeedback(true).catch(notifyError)
   const catalogRequest = Promise.all([
     api.get('/catalog/DEPARTMENT'),
-    api.get('/catalog/TITLE')
-  ]).then(([departmentItems, titleItems]) => {
+    api.get('/catalog/TITLE'),
+    api.get('/catalog/MAJOR')
+  ]).then(([departmentItems, titleItems, majorItems]) => {
     departments.value = Array.isArray(departmentItems) ? departmentItems : []
     titles.value = Array.isArray(titleItems) ? titleItems : []
+    majors.value = Array.isArray(majorItems) ? majorItems : []
   }).catch(notifyError)
   try {
     const profileData = await api.get('/users/me')
@@ -41,13 +48,25 @@ async function load() {
     uni.setStorageSync('currentUser', profileData)
     Object.assign(profile, {
       name: profileData.name || '',
-      department: profileData.department || '',
+      departmentId: profileData.departmentId || '',
+      majorId: (profileData.roles || []).includes('student') ? profileData.majorId || '' : '',
+      classNumber: (profileData.roles || []).includes('student') ? profileData.classNumber || '' : '',
       title: profileData.title || '',
-      className: profileData.className || '',
       contact: profileData.contact || ''
     })
   } catch (error) { notifyError(error) }
   await Promise.all([feedbackRequest, catalogRequest])
+}
+
+function selectProfileDepartment(event) {
+  profile.departmentId = departments.value[Number(event.detail.value)]?.id || ''
+  profile.majorId = ''
+  profile.classNumber = ''
+}
+
+function selectProfileMajor(event) {
+  profile.majorId = availableMajors.value[Number(event.detail.value)]?.id || ''
+  profile.classNumber = ''
 }
 
 function loadFeedback(reset = false) {
@@ -126,9 +145,10 @@ async function logout() {
     </view>
 
     <view class="surface profile-details">
-      <view class="profile-detail-row"><text>院系</text><text>{{ user.department || '未选择' }}</text></view>
+      <view class="profile-detail-row"><text>学院</text><text>{{ user.department || '未选择' }}</text></view>
       <view v-if="canHaveTitle" class="profile-detail-row"><text>职称</text><text>{{ user.title || '未选择' }}</text></view>
-      <view v-if="isStudent" class="profile-detail-row"><text>班级</text><text>{{ user.className || '未填写' }}</text></view>
+      <view v-if="isStudent" class="profile-detail-row"><text>专业</text><text>{{ user.major || '未选择' }}</text></view>
+      <view v-if="isStudent" class="profile-detail-row"><text>班级</text><text>{{ user.classNumber ? `${user.classNumber} 班` : (user.className || '未填写') }}</text></view>
     </view>
 
     <view class="surface form-card profile-form-card">
@@ -137,11 +157,34 @@ async function logout() {
       <picker
         :range="departments"
         range-key="name"
-        :value="Math.max(0, departments.findIndex(item => item.name === profile.department))"
-        @change="profile.department = departments[Number($event.detail.value)]?.name || ''"
+        :value="Math.max(0, departments.findIndex(item => item.id === profile.departmentId))"
+        @change="selectProfileDepartment"
       >
-        <view class="form-input picker-value">{{ profile.department || '选择院系（选填）' }}⌄</view>
+        <view class="form-input picker-value">{{ user.departmentId === profile.departmentId ? (user.department || '选择学院（选填）') : (departments.find(item => item.id === profile.departmentId)?.name || '选择学院（选填）') }}⌄</view>
       </picker>
+      <template v-if="isStudent">
+        <text class="field-label">专业名</text>
+        <picker
+          v-if="profile.departmentId"
+          :range="availableMajors"
+          range-key="name"
+          :value="Math.max(0, availableMajors.findIndex(item => item.id === profile.majorId))"
+          @change="selectProfileMajor"
+        >
+          <view class="form-input picker-value">{{ selectedMajor?.name || (profile.majorId === user.majorId ? user.major : '') || '选择本学院专业' }}⌄</view>
+        </picker>
+        <view v-else class="form-input picker-value muted">请先选择学院</view>
+        <text class="field-label">班级序号</text>
+        <input
+          v-if="profile.majorId"
+          v-model="profile.classNumber"
+          class="form-input"
+          type="number"
+          placeholder="例如：01"
+          maxlength="20"
+        />
+        <view v-else class="form-input picker-value muted">请先选择专业</view>
+      </template>
       <picker
         v-if="canHaveTitle"
         :range="titles"
@@ -151,7 +194,6 @@ async function logout() {
       >
         <view class="form-input picker-value">{{ profile.title || '选择职称（选填）' }}⌄</view>
       </picker>
-      <input v-if="isStudent" v-model="profile.className" class="form-input" placeholder="班级（选填）" maxlength="100" />
       <input
         v-model="profile.contact"
         class="form-input"

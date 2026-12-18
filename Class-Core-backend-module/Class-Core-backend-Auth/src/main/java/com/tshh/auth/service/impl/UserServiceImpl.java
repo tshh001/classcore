@@ -65,16 +65,34 @@ public class UserServiceImpl implements UserService {
             throw authError("密码至少 8 个字符且不超过 72 字节");
         }
         String roleCode = registrationRoleCode(userDto.roleCode());
-        String department = catalogValue("DEPARTMENT", userDto.department(), "院系");
+        String departmentId = normalizeDepartmentId(userDto.departmentId(), userDto.department());
+        String department = departmentId == null ? null : profileCatalogMapper.findDepartmentName(departmentId);
         String title = "teacher".equals(roleCode)
                 ? catalogValue("TITLE", userDto.title(), "职称")
                 : null;
         if ("student".equals(roleCode) && !isBlank(userDto.title())) {
             throw authError("学生账号不能设置教师职称");
         }
-        String className = "student".equals(roleCode)
-                ? optionalText(userDto.className(), "班级")
-                : null;
+        String majorId = null;
+        String classNumber = null;
+        String className = null;
+        if ("student".equals(roleCode)) {
+            majorId = optionalText(userDto.majorId(), "专业");
+            classNumber = normalizeClassNumber(userDto.classNumber());
+            if (majorId != null) {
+                if (departmentId == null) throw authError("选择专业前请先选择学院");
+                className = profileCatalogMapper.findEnabledMajorName(majorId, departmentId);
+                if (className == null) throw authError("专业不属于所选学院或已停用");
+                className = formatClassName(className, classNumber);
+            } else if (classNumber != null) {
+                throw authError("请先选择专业再填写班级序号");
+            } else if (!isBlank(userDto.className())) {
+                throw authError("请通过专业和班级序号设置班级");
+            }
+        } else if (!isBlank(userDto.majorId()) || !isBlank(userDto.classNumber())
+                || !isBlank(userDto.className())) {
+            throw authError("教师账号不能设置学生专业或班级");
+        }
         if (!captchaService.verifyAndConsume(userDto.captchaKey(), userDto.captchaCode())) {
             throw authError("验证码无效或已过期");
         }
@@ -101,6 +119,9 @@ public class UserServiceImpl implements UserService {
         user.setName(account);
         user.setStatus(1);
         user.setDepartment(department);
+        user.setDepartmentId(departmentId);
+        user.setMajorId(majorId);
+        user.setClassNumber(classNumber);
         user.setTitle(title);
         user.setClassName(className);
         user.setCreatedAt(now);
@@ -137,6 +158,33 @@ public class UserServiceImpl implements UserService {
             throw authError(label + "目录项无效或已停用");
         }
         return normalized;
+    }
+
+    private String normalizeDepartmentId(String id, String legacyName) {
+        if (!isBlank(id)) {
+            String normalized = id.trim();
+            if (profileCatalogMapper.findEnabledDepartmentName(normalized) == null) {
+                throw authError("学院目录项无效或已停用");
+            }
+            return normalized;
+        }
+        String name = optionalText(legacyName, "学院");
+        if (name == null) return null;
+        String resolved = profileCatalogMapper.findEnabledDepartmentId(name);
+        if (resolved == null) throw authError("学院目录项无效或已停用");
+        return resolved;
+    }
+
+    private String normalizeClassNumber(String value) {
+        String normalized = optionalText(value, "班级序号");
+        if (normalized != null && !normalized.matches("\\d{1,20}")) {
+            throw authError("班级序号只能由 1 到 20 位数字组成");
+        }
+        return normalized;
+    }
+
+    private String formatClassName(String major, String classNumber) {
+        return classNumber == null ? major : major + " " + classNumber + "班";
     }
 
     private String optionalText(String value, String label) {

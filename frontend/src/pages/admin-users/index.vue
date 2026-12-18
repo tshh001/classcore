@@ -178,7 +178,7 @@ function toggleCreateRole(role) {
       <view class="role-options">
         <text v-for="role in roles" :key="role.id" :class="['role-chip', { selected: user.roles?.includes(role.code) }]" @tap="toggleRole(user, role)">{{ role.name }}</text>
       </view>
-      <view class="row-between user-bottom"><text class="muted">{{ user.department || user.className || '未填写组织信息' }}</text><text class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view>
+      <view class="row-between user-bottom"><text class="muted">{{ [user.department, user.className].filter(Boolean).join(' · ') || '未填写组织信息' }}</text><text class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view>
     </view>
     <view v-if="!users.length" class="surface empty">没有匹配的用户。</view>
     <view class="pagination-control">

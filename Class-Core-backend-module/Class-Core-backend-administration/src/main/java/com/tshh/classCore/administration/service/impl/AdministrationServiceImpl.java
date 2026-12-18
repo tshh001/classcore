@@ -42,8 +42,12 @@ import com.tshh.classCore.assessment.mapper.QuizQuestionMapper;
 import com.tshh.classCore.common.entity.PageEntity;
 import com.tshh.classCore.course.entity.CatalogItem;
 import com.tshh.classCore.course.entity.Course;
+import com.tshh.classCore.course.entity.DepartmentDictionary;
+import com.tshh.classCore.course.entity.MajorDictionary;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.CourseMapper;
+import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
+import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
 import com.tshh.classCore.discussion.entity.ContentReport;
 import com.tshh.classCore.discussion.entity.Discussion;
 import com.tshh.classCore.discussion.entity.DiscussionPost;
@@ -91,6 +95,8 @@ public class AdministrationServiceImpl implements AdministrationService {
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final CatalogItemMapper catalogMapper;
+    private final DepartmentDictionaryMapper departmentMapper;
+    private final MajorDictionaryMapper majorMapper;
     private final CourseMapper courseMapper;
     private final QuestionMapper questionMapper;
     private final QuestionOptionMapper questionOptionMapper;
@@ -237,9 +243,31 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
-    public SaResult catalog(String kind) {
+    public SaResult catalog(String kind, String departmentId) {
         String normalized = normalizeKind(kind);
         if (normalized == null) return AdministrationResponseCodes.error("字典类别无效");
+        if ("DEPARTMENT".equals(normalized)) {
+            QueryWrapper<DepartmentDictionary> query = new QueryWrapper<DepartmentDictionary>()
+                    .orderByAsc("sort_order", "name");
+            if (!isAdmin()) query.eq("status", 1);
+            return SaResult.data(departmentMapper.selectList(query).stream()
+                    .map(this::toDepartmentCatalog).toList());
+        }
+        if ("MAJOR".equals(normalized)) {
+            QueryWrapper<MajorDictionary> query = new QueryWrapper<MajorDictionary>()
+                    .orderByAsc("sort_order", "name");
+            if (departmentId != null && !departmentId.isBlank()) {
+                query.eq("department_id", departmentId.trim());
+            }
+            if (!isAdmin()) {
+                List<String> enabledDepartmentIds = departmentMapper.selectList(
+                                new QueryWrapper<DepartmentDictionary>().select("id").eq("status", 1))
+                        .stream().map(DepartmentDictionary::getId).toList();
+                if (enabledDepartmentIds.isEmpty()) return SaResult.data(List.of());
+                query.eq("status", 1).in("department_id", enabledDepartmentIds);
+            }
+            return SaResult.data(toMajorCatalogs(majorMapper.selectList(query)));
+        }
         QueryWrapper<CatalogItem> query = new QueryWrapper<CatalogItem>().eq("kind", normalized)
                 .orderByAsc("sort_order", "name");
         if (!isAdmin()) query.eq("status", 1);
@@ -253,6 +281,40 @@ public class AdministrationServiceImpl implements AdministrationService {
         String normalizedKind = normalizeKind(kind);
         if (normalizedKind == null || !validCatalog(normalizedKind, request)) {
             return AdministrationResponseCodes.error("字典类别或条目无效");
+        }
+        if ("DEPARTMENT".equals(normalizedKind)) {
+            DepartmentDictionary item = new DepartmentDictionary();
+            item.setId(UUID.randomUUID().toString());
+            item.setName(request.getName().trim());
+            item.setStatus(request.getStatus() == null ? 1 : request.getStatus());
+            item.setSortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder());
+            try {
+                departmentMapper.insert(item);
+            } catch (DuplicateKeyException exception) {
+                return AdministrationResponseCodes.error("该学院名称已存在");
+            }
+            audit("DEPARTMENT_CREATE", "DEPARTMENT", item.getId());
+            return SaResult.data(toDepartmentCatalog(item));
+        }
+        if ("MAJOR".equals(normalizedKind)) {
+            if (!validMajorDepartment(request.getDepartmentId())) {
+                return AdministrationResponseCodes.error("请选择有效且启用的所属学院");
+            }
+            MajorDictionary item = new MajorDictionary();
+            item.setId(UUID.randomUUID().toString());
+            item.setDepartmentId(request.getDepartmentId().trim());
+            item.setName(request.getName().trim());
+            item.setCode(request.getCode().trim());
+            item.setCourseNo(request.getCourseNo().trim());
+            item.setStatus(request.getStatus() == null ? 1 : request.getStatus());
+            item.setSortOrder(request.getSortOrder() == null ? 0 : request.getSortOrder());
+            try {
+                majorMapper.insert(item);
+            } catch (DuplicateKeyException exception) {
+                return AdministrationResponseCodes.error("该考研专业代码或六位课程号已存在");
+            }
+            audit("MAJOR_CREATE", "MAJOR", item.getId());
+            return SaResult.data(toMajorCatalog(item));
         }
         CatalogItem item = new CatalogItem();
         item.setId(UUID.randomUUID().toString());
@@ -272,25 +334,81 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
+    @Transactional
     public SaResult updateCatalogItem(String kind, String itemId, CatalogItem request) {
         if (!isAdmin()) return forbidden();
         String normalizedKind = normalizeKind(kind);
         if (normalizedKind == null || !validCatalog(normalizedKind, request)) {
             return AdministrationResponseCodes.error("字典类别或条目无效");
         }
+        if ("DEPARTMENT".equals(normalizedKind)) {
+            DepartmentDictionary item = departmentMapper.selectById(itemId);
+            if (item == null) return AdministrationResponseCodes.error("学院目录项不存在");
+            item.setName(request.getName().trim());
+            if (request.getStatus() != null) item.setStatus(request.getStatus());
+            if (request.getSortOrder() != null) item.setSortOrder(request.getSortOrder());
+            try {
+                departmentMapper.updateById(item);
+            } catch (DuplicateKeyException exception) {
+                return AdministrationResponseCodes.error("该学院名称已存在");
+            }
+            audit("DEPARTMENT_UPDATE", "DEPARTMENT", itemId);
+            return SaResult.data(toDepartmentCatalog(item));
+        }
+        if ("MAJOR".equals(normalizedKind)) {
+            MajorDictionary item = majorMapper.selectById(itemId);
+            if (item == null) return AdministrationResponseCodes.error("专业目录项不存在");
+            if (!validMajorDepartment(request.getDepartmentId())) {
+                return AdministrationResponseCodes.error("请选择有效且启用的所属学院");
+            }
+            String newCode = request.getCode().trim();
+            String newCourseNo = request.getCourseNo().trim();
+            if ((!Objects.equals(item.getCode(), newCode) || !Objects.equals(item.getCourseNo(), newCourseNo))
+                    && courseMapper.selectCount(new QueryWrapper<Course>()
+                    .eq("major_code", item.getCode())) > 0) {
+                return AdministrationResponseCodes.error("已有课程使用此专业代码，不能更改代码或课程号");
+            }
+            if (!Objects.equals(item.getDepartmentId(), request.getDepartmentId())) {
+                if (userMapper.selectCount(new QueryWrapper<SysUser>().eq("major_id", itemId)) > 0) {
+                    return AdministrationResponseCodes.error("已有学生选择此专业，不能更改所属学院");
+                }
+                List<Course> relatedCourses = courseMapper.selectList(new QueryWrapper<Course>()
+                        .eq("major_code", item.getCode()));
+                if (relatedCourses.stream().anyMatch(course -> course.getDepartmentId() != null
+                        && !course.getDepartmentId().equals(request.getDepartmentId()))) {
+                    return AdministrationResponseCodes.error("已有课程使用此专业，请先处理课程所属学院");
+                }
+                long unassignedCourses = relatedCourses.stream()
+                        .filter(course -> course.getDepartmentId() == null).count();
+                if (unassignedCourses > 0) {
+                    int updatedCourses = courseMapper.update(null,
+                            new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Course>()
+                            .eq("major_code", item.getCode())
+                            .isNull("department_id")
+                            .set("department_id", request.getDepartmentId().trim()));
+                    if (updatedCourses != unassignedCourses) {
+                        throw new IllegalStateException("Failed to assign legacy courses to the selected department");
+                    }
+                }
+            }
+            item.setDepartmentId(request.getDepartmentId().trim());
+            item.setName(request.getName().trim());
+            item.setCode(newCode);
+            item.setCourseNo(newCourseNo);
+            if (request.getStatus() != null) item.setStatus(request.getStatus());
+            if (request.getSortOrder() != null) item.setSortOrder(request.getSortOrder());
+            try {
+                majorMapper.updateById(item);
+            } catch (DuplicateKeyException exception) {
+                return AdministrationResponseCodes.error("该考研专业代码或六位课程号已存在");
+            }
+            audit("MAJOR_UPDATE", "MAJOR", itemId);
+            return SaResult.data(toMajorCatalog(item));
+        }
         CatalogItem item = catalogMapper.selectOne(new QueryWrapper<CatalogItem>()
                 .eq("id", itemId).eq("kind", normalizedKind));
         if (item == null) return AdministrationResponseCodes.error("字典条目不存在");
-        String newCode = blankToNull(request.getCode());
-        String newCourseNo = blankToNull(request.getCourseNo());
-        if ("MAJOR".equals(normalizedKind) && !blank(item.getCode())
-                && (!Objects.equals(item.getCode(), newCode) || !Objects.equals(item.getCourseNo(), newCourseNo))
-                && courseMapper.selectCount(new QueryWrapper<Course>().eq("major_code", item.getCode())) > 0) {
-            return AdministrationResponseCodes.error("已有课程使用此专业代码，不能更改代码或课程号");
-        }
         item.setName(request.getName().trim());
-        item.setCode(newCode);
-        item.setCourseNo(newCourseNo);
         if (request.getStatus() != null) item.setStatus(request.getStatus());
         if (request.getSortOrder() != null) item.setSortOrder(request.getSortOrder());
         try {
@@ -843,8 +961,37 @@ public class AdministrationServiceImpl implements AdministrationService {
 
     private com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem toCatalog(CatalogItem item) {
         return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem(
-                item.getId(), item.getName(), item.getStatus(), item.getSortOrder(),
-                item.getCode(), item.getCourseNo());
+                item.getId(), item.getName(), item.getStatus(), item.getSortOrder(), null, null, null, null);
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem toDepartmentCatalog(
+            DepartmentDictionary item) {
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem(
+                item.getId(), item.getName(), item.getStatus(), item.getSortOrder(), null, null, null, null);
+    }
+
+    private com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem toMajorCatalog(
+            MajorDictionary item) {
+        DepartmentDictionary department = item.getDepartmentId() == null
+                ? null : departmentMapper.selectById(item.getDepartmentId());
+        return new com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem(
+                item.getId(), item.getName(), item.getStatus(), item.getSortOrder(), item.getCode(),
+                item.getCourseNo(), item.getDepartmentId(), department == null ? null : department.getName());
+    }
+
+    private List<com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem> toMajorCatalogs(
+            List<MajorDictionary> items) {
+        List<String> departmentIds = items.stream().map(MajorDictionary::getDepartmentId)
+                .filter(id -> id != null).distinct().toList();
+        Map<String, String> departmentNames = departmentIds.isEmpty() ? Map.of()
+                : departmentMapper.selectBatchIds(departmentIds).stream().collect(
+                java.util.stream.Collectors.toMap(DepartmentDictionary::getId, DepartmentDictionary::getName));
+        return items.stream().map(item ->
+                new com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem(
+                        item.getId(), item.getName(), item.getStatus(), item.getSortOrder(), item.getCode(),
+                        item.getCourseNo(), item.getDepartmentId(), item.getDepartmentId() == null
+                                ? null : departmentNames.get(item.getDepartmentId())))
+                .toList();
     }
 
     private com.tshh.classCore.administration.entity.dto.AdministrationDtos.Course toCourse(Course course) {
@@ -930,9 +1077,8 @@ public class AdministrationServiceImpl implements AdministrationService {
                 || request.getSortOrder() != null && request.getSortOrder() < 0) {
             return false;
         }
-        if (!"MAJOR".equals(kind)) {
-            return blank(request.getCode()) && blank(request.getCourseNo());
-        }
+        if ("DEPARTMENT".equals(kind)) return blank(request.getCode()) && blank(request.getCourseNo());
+        if (!"MAJOR".equals(kind)) return blank(request.getCode()) && blank(request.getCourseNo());
         String code = blankToNull(request.getCode());
         String courseNo = blankToNull(request.getCourseNo());
         if (code == null || courseNo == null || !code.matches("(\\d{4}|\\d{6})")
@@ -941,6 +1087,13 @@ public class AdministrationServiceImpl implements AdministrationService {
         }
         String expectedCourseNo = code.length() == 4 ? code + "00" : code;
         return expectedCourseNo.equals(courseNo);
+    }
+
+    private boolean validMajorDepartment(String departmentId) {
+        return !blank(departmentId) && departmentMapper.selectCount(
+                new QueryWrapper<DepartmentDictionary>()
+                        .eq("id", departmentId.trim())
+                        .eq("status", 1)) == 1;
     }
 
     private String catalogDuplicateMessage(String kind) {

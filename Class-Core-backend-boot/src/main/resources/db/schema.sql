@@ -10,6 +10,9 @@ CREATE TABLE sys_user (
     name VARCHAR(100) NOT NULL COMMENT '用户显示姓名。',
     status INT NOT NULL DEFAULT 1 COMMENT '账号状态；用于启用或停用登录，具体编码需与用户状态约定一致。',
     department VARCHAR(100) COMMENT '用户所属院系或部门名称。',
+    department_id VARCHAR(64) COMMENT '所属学院字典项 id。',
+    major_id VARCHAR(64) COMMENT '学生专业字典项 id。',
+    class_number VARCHAR(20) COMMENT '学生班级序号。',
     title VARCHAR(100) COMMENT '用户职称或岗位名称。',
     class_name VARCHAR(100) COMMENT '学生所属班级名称。',
     contact VARCHAR(255) COMMENT '用户联系方式；按权限限制展示。',
@@ -51,16 +54,40 @@ CREATE TABLE sys_role_permission (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色与权限的多对多关联表。';
 CREATE TABLE catalog_item (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
-    kind VARCHAR(32) NOT NULL COMMENT '字典类别，用于区分院系、课程分类等条目。',
+    kind VARCHAR(32) NOT NULL COMMENT '字典类别，用于区分课程分类等通用条目。',
     name VARCHAR(100) NOT NULL COMMENT '字典项名称。',
-    code VARCHAR(6) COMMENT '学科专业代码，仅专业目录项使用。',
-    course_no CHAR(6) COMMENT '与学科专业代码对应的六位课程号，仅专业目录项使用。',
     status INT NOT NULL DEFAULT 1 COMMENT '当前业务状态；具体状态值由对应业务状态约定定义。',
     sort_order INT NOT NULL DEFAULT 0 COMMENT '同一类别下的展示顺序，数值越小通常越靠前。',
     UNIQUE KEY uk_catalog_kind_name (kind, name),
-    UNIQUE KEY uk_catalog_kind_code (kind, code),
-    UNIQUE KEY uk_catalog_kind_course_no (kind, course_no)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='可维护的课程分类、院系等数据字典条目。';
+    KEY idx_catalog_kind_status (kind, status, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程分类等通用数据字典条目。';
+CREATE TABLE department_dictionary (
+    id VARCHAR(64) PRIMARY KEY COMMENT '学院字典项唯一标识。',
+    name VARCHAR(100) NOT NULL UNIQUE COMMENT '学院名称。',
+    status INT NOT NULL DEFAULT 1 COMMENT '是否启用。',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '展示顺序。'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学院/院系独立字典。';
+CREATE TABLE major_dictionary (
+    id VARCHAR(64) PRIMARY KEY COMMENT '专业字典项唯一标识。',
+    department_id VARCHAR(64) COMMENT '所属学院；管理员负责建立归属关系。',
+    name VARCHAR(100) NOT NULL COMMENT '专业名称。',
+    code VARCHAR(6) NOT NULL COMMENT '研究生教育学科专业目录代码。',
+    course_no CHAR(6) NOT NULL COMMENT '对应的六位专业课程号。',
+    status INT NOT NULL DEFAULT 1 COMMENT '是否启用。',
+    sort_order INT NOT NULL DEFAULT 0 COMMENT '展示顺序。',
+    UNIQUE KEY uk_major_code (code),
+    UNIQUE KEY uk_major_course_no (course_no),
+    UNIQUE KEY uk_major_id_department (id, department_id),
+    KEY idx_major_department_status (department_id, status, sort_order),
+    FOREIGN KEY (department_id) REFERENCES department_dictionary(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='独立专业字典及其所属学院关系。';
+ALTER TABLE sys_user
+    ADD KEY idx_user_department (department_id),
+    ADD KEY idx_user_major_department (major_id, department_id),
+    ADD CONSTRAINT fk_user_department_dictionary
+        FOREIGN KEY (department_id) REFERENCES department_dictionary(id),
+    ADD CONSTRAINT fk_user_major_department_dictionary
+        FOREIGN KEY (major_id, department_id) REFERENCES major_dictionary(id, department_id);
 CREATE TABLE course (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     name VARCHAR(200) NOT NULL COMMENT '名称或显示标题。',
@@ -78,7 +105,7 @@ CREATE TABLE course (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最后更新时间。',
     KEY idx_course_course_no (course_no),
     FOREIGN KEY (teacher_id) REFERENCES sys_user(id),
-    FOREIGN KEY (department_id) REFERENCES catalog_item(id),
+    FOREIGN KEY (department_id) REFERENCES department_dictionary(id),
     FOREIGN KEY (category_id) REFERENCES catalog_item(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程基础信息、负责人、学期、审核状态及加入码。';
 CREATE TABLE course_member (

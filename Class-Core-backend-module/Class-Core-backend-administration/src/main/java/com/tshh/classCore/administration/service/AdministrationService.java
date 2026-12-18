@@ -28,7 +28,7 @@ public interface AdministrationService {
 
     SaResult resetPassword(String userId, PasswordReset request);
 
-    SaResult catalog(String kind);
+    SaResult catalog(String kind, String departmentId);
 
     SaResult createCatalogItem(String kind, CatalogItem request);
 

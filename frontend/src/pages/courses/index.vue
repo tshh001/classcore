@@ -20,7 +20,7 @@ const joinCode = ref('')
 const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
 const majorIndex = ref(-1)
-const courseForm = reactive({ name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '' })
+const courseForm = reactive({ name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '', departmentId: '' })
 const majorLabels = computed(() => majors.value.map(item => `${item.courseNo} · 考研代码 ${item.code} · ${item.name}`))
 const selectedMajor = computed(() => majors.value.find(item =>
   item.code === courseForm.majorCode && item.courseNo === courseForm.courseNo
@@ -38,7 +38,9 @@ onShow(() => {
 async function loadMajors() {
   try {
     const result = await api.get('/catalog/MAJOR')
-    majors.value = Array.isArray(result) ? result.filter(item => item.status === 1) : []
+    majors.value = Array.isArray(result)
+      ? result.filter(item => item.status === 1 && item.departmentId)
+      : []
     majorIndex.value = majors.value.findIndex(item =>
       item.code === courseForm.majorCode && item.courseNo === courseForm.courseNo
     )
@@ -96,6 +98,7 @@ function selectMajor(event) {
   majorIndex.value = index
   courseForm.courseNo = major.courseNo
   courseForm.majorCode = major.code
+  courseForm.departmentId = major.departmentId
 }
 
 async function createCourse() {
@@ -110,11 +113,12 @@ async function createCourse() {
       name: courseForm.name.trim(),
       courseNo: courseForm.courseNo,
       majorCode: courseForm.majorCode,
+      departmentId: courseForm.departmentId,
       semester: courseForm.semester.trim(),
       assessmentMethod: courseForm.assessmentMethod.trim()
     })
     showCreate.value = false
-    Object.assign(courseForm, { name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '' })
+    Object.assign(courseForm, { name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '', departmentId: '' })
     majorIndex.value = -1
     await loadCourses(true)
     uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(result.id)}` })

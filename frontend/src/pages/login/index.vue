@@ -1,6 +1,6 @@
 <script setup>
 import { onLoad } from '@dcloudio/uni-app'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
 import { notifyError } from '../../services/format'
 
@@ -13,10 +13,14 @@ const form = reactive({
   captchaCode: '',
   roleCode: 'student',
   department: '',
+  departmentId: '',
+  majorId: '',
+  classNumber: '',
   title: '',
   className: ''
 })
 const departments = ref([])
+const majors = ref([])
 const titles = ref([])
 const registrationCatalogsLoaded = ref(false)
 const registrationCatalogsLoading = ref(false)
@@ -54,12 +58,14 @@ async function loadRegistrationCatalogs() {
   if (registrationCatalogsLoaded.value || registrationCatalogsLoading.value) return
   registrationCatalogsLoading.value = true
   try {
-    const [departmentItems, titleItems] = await Promise.all([
+    const [departmentItems, titleItems, majorItems] = await Promise.all([
       api.get('/catalog/DEPARTMENT'),
-      api.get('/catalog/TITLE')
+      api.get('/catalog/TITLE'),
+      api.get('/catalog/MAJOR')
     ])
     departments.value = Array.isArray(departmentItems) ? departmentItems : []
     titles.value = Array.isArray(titleItems) ? titleItems : []
+    majors.value = Array.isArray(majorItems) ? majorItems : []
     registrationCatalogsLoaded.value = true
   } catch (error) {
     notifyError(error)
@@ -71,16 +77,33 @@ async function loadRegistrationCatalogs() {
 function selectRegistrationRole(roleCode) {
   form.roleCode = roleCode
   if (roleCode === 'student') form.title = ''
-  else form.className = ''
+  else {
+    form.majorId = ''
+    form.classNumber = ''
+    form.className = ''
+  }
 }
 
 function selectRegistrationDepartment(event) {
-  form.department = departments.value[Number(event.detail.value)]?.name || ''
+  const department = departments.value[Number(event.detail.value)]
+  form.department = department?.name || ''
+  form.departmentId = department?.id || ''
+  form.majorId = ''
+  form.classNumber = ''
+}
+
+function selectRegistrationMajor(event) {
+  form.majorId = availableMajors.value[Number(event.detail.value)]?.id || ''
 }
 
 function selectRegistrationTitle(event) {
   form.title = titles.value[Number(event.detail.value)]?.name || ''
 }
+
+const availableMajors = computed(() => majors.value.filter(item =>
+  item.departmentId === form.departmentId && item.status === 1
+))
+const selectedMajor = computed(() => availableMajors.value.find(item => item.id === form.majorId))
 
 async function submitAccount(register = false) {
   if (busy.value) return
@@ -95,11 +118,17 @@ async function submitAccount(register = false) {
     if (register) {
       body.roleCode = form.roleCode
       body.department = form.department
+      body.departmentId = form.departmentId
       body.title = form.roleCode === 'teacher' ? form.title : ''
-      body.className = form.roleCode === 'student' ? form.className : ''
+      body.majorId = form.roleCode === 'student' ? form.majorId : ''
+      body.classNumber = form.roleCode === 'student' ? form.classNumber : ''
+      body.className = ''
       await api.post('/user/register', body)
       mode.value = 'account'
       form.department = ''
+      form.departmentId = ''
+      form.majorId = ''
+      form.classNumber = ''
       form.title = ''
       form.className = ''
       uni.showToast({ title: '账号已创建，请登录', icon: 'none' })
@@ -191,9 +220,9 @@ function enter(result, wechatBound) {
               <text class="registration-role-description">{{ role.description }}</text>
             </view>
           </view>
-          <text class="field-label">院系（选填）</text>
+          <text class="field-label">学院（选填）</text>
           <picker :range="departments" range-key="name" @change="selectRegistrationDepartment">
-            <view class="form-input picker-value">{{ form.department || (registrationCatalogsLoading ? '正在加载院系…' : '从目录选择院系') }}⌄</view>
+            <view class="form-input picker-value">{{ form.department || (registrationCatalogsLoading ? '正在加载学院…' : '从目录选择学院') }}⌄</view>
           </picker>
           <template v-if="form.roleCode === 'teacher'">
             <text class="field-label">职称（选填）</text>
@@ -202,8 +231,26 @@ function enter(result, wechatBound) {
             </picker>
           </template>
           <template v-else>
-            <text class="field-label">班级（选填）</text>
-            <input v-model="form.className" class="form-input" placeholder="请输入班级名称" maxlength="100" />
+            <text class="field-label">专业（选填）</text>
+            <picker
+              v-if="form.departmentId"
+              :range="availableMajors"
+              range-key="name"
+              @change="selectRegistrationMajor"
+            >
+              <view class="form-input picker-value">{{ selectedMajor?.name || '选择本学院专业' }}⌄</view>
+            </picker>
+            <view v-else class="form-input picker-value muted">请先选择学院</view>
+            <text class="field-label">班级序号（选填）</text>
+            <input
+              v-if="form.majorId"
+              v-model="form.classNumber"
+              class="form-input"
+              type="number"
+              placeholder="例如：01"
+              maxlength="20"
+            />
+            <view v-else class="form-input picker-value muted">请先选择专业</view>
           </template>
         </view>
       </template>

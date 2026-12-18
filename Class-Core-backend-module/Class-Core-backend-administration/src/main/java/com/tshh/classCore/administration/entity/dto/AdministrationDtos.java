@@ -27,7 +27,8 @@ public final class AdministrationDtos {
     public record PasswordReset(String newPassword) {
     }
 
-    public record CatalogItem(String id, String name, Integer status, Integer sort, String code, String courseNo) {
+    public record CatalogItem(String id, String name, Integer status, Integer sort, String code, String courseNo,
+                              String departmentId, String departmentName) {
     }
 
     public record Course(String id,

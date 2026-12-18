@@ -25,6 +25,9 @@ public class SysUser {
     private Integer status;
     /** 用户所属院系或部门名称。 */
     private String department;
+    private String departmentId;
+    private String majorId;
+    private String classNumber;
     /** 用户职称或岗位名称。 */
     private String title;
     /** 学生所属班级名称。 */

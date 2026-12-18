@@ -17,9 +17,11 @@ import com.tshh.classCore.course.entity.CourseJoinApplication;
 import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.entity.dto.CourseDtos.*;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
+import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
 import com.tshh.classCore.course.mapper.CourseJoinApplicationMapper;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
 import com.tshh.classCore.course.service.CourseService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +57,8 @@ public class CourseServiceImpl implements CourseService {
     private final CourseMemberMapper memberMapper;
     private final CourseJoinApplicationMapper applicationMapper;
     private final CatalogItemMapper catalogItemMapper;
+    private final DepartmentDictionaryMapper departmentDictionaryMapper;
+    private final MajorDictionaryMapper majorDictionaryMapper;
     private final SysUserMapper userMapper;
 
     @Override
@@ -98,8 +102,8 @@ public class CourseServiceImpl implements CourseService {
         if (validationError != null) {
             return CourseResponseCodes.error(validationError);
         }
-        if (!validMajor(request.getCourseNo(), request.getMajorCode())) {
-            return CourseResponseCodes.error("请选择有效的六位专业课程号和对应考研专业代码");
+        if (!validMajor(request.getCourseNo(), request.getMajorCode(), request.getDepartmentId())) {
+            return CourseResponseCodes.error("请选择学院所属的有效专业课程号和考研专业代码");
         }
         if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
@@ -153,8 +157,8 @@ public class CourseServiceImpl implements CourseService {
         if (validationError != null) {
             return CourseResponseCodes.error(validationError);
         }
-        if (!validMajor(request.getCourseNo(), request.getMajorCode())) {
-            return CourseResponseCodes.error("请选择有效的六位专业课程号和对应考研专业代码");
+        if (!validMajor(request.getCourseNo(), request.getMajorCode(), request.getDepartmentId())) {
+            return CourseResponseCodes.error("请选择学院所属的有效专业课程号和考研专业代码");
         }
         if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
@@ -559,6 +563,11 @@ public class CourseServiceImpl implements CourseService {
         if (isBlank(id)) {
             return true;
         }
+        if ("DEPARTMENT".equals(kind)) {
+            return departmentDictionaryMapper.selectCount(
+                    new QueryWrapper<com.tshh.classCore.course.entity.DepartmentDictionary>()
+                            .eq("id", id.trim()).eq("status", 1)) == 1;
+        }
         CatalogItem item = catalogItemMapper.selectOne(new QueryWrapper<CatalogItem>()
                 .eq("id", id.trim())
                 .eq("kind", kind)
@@ -566,18 +575,19 @@ public class CourseServiceImpl implements CourseService {
         return item != null;
     }
 
-    private boolean validMajor(String courseNo, String majorCode) {
+    private boolean validMajor(String courseNo, String majorCode, String departmentId) {
         if (isBlank(courseNo) || !courseNo.trim().matches("\\d{6}")
-                || isBlank(majorCode) || !majorCode.trim().matches("(\\d{4}|\\d{6})")) {
+                || isBlank(majorCode) || !majorCode.trim().matches("(\\d{4}|\\d{6})")
+                || isBlank(departmentId)) {
             return false;
         }
         String normalizedCode = majorCode.trim();
         String expectedCourseNo = normalizedCode.length() == 4 ? normalizedCode + "00" : normalizedCode;
         return expectedCourseNo.equals(courseNo.trim())
-                && catalogItemMapper.selectCount(new QueryWrapper<CatalogItem>()
-                .eq("kind", "MAJOR")
+                && majorDictionaryMapper.selectCount(new QueryWrapper<com.tshh.classCore.course.entity.MajorDictionary>()
                 .eq("code", normalizedCode)
                 .eq("course_no", expectedCourseNo)
+                .eq("department_id", departmentId.trim())
                 .eq("status", 1)) > 0;
     }
 

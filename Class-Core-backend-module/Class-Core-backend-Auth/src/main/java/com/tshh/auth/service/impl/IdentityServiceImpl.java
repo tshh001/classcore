@@ -96,7 +96,7 @@ public class IdentityServiceImpl implements IdentityService {
         if (request.getName().trim().length() > 100
                 || exceedsLength(request.getDepartment(), 100)
                 || exceedsLength(request.getTitle(), 100)
-                || exceedsLength(request.getClassName(), 100)
+                || exceedsLength(request.getClassNumber(), 20)
                 || exceedsLength(request.getContact(), 255)) {
             return AuthResponseCodes.error("个人资料字段超出长度限制");
         }
@@ -104,22 +104,58 @@ public class IdentityServiceImpl implements IdentityService {
         if (user == null) {
             return AuthResponseCodes.error("当前账号不存在或已失效");
         }
-        if (request.getDepartment() != null
-                && !isCatalogValue("DEPARTMENT", request.getDepartment())) {
-            return AuthResponseCodes.error("院系目录项无效或已停用");
-        }
         if (request.getTitle() != null && !isCatalogValue("TITLE", request.getTitle())) {
             return AuthResponseCodes.error("职称目录项无效或已停用");
         }
+        String departmentId = user.getDepartmentId();
+        if (request.getDepartmentId() != null) {
+            departmentId = blankToNull(request.getDepartmentId());
+        } else if (request.getDepartment() != null) {
+            String legacyDepartment = blankToNull(request.getDepartment());
+            departmentId = legacyDepartment == null ? null
+                    : profileCatalogMapper.findEnabledDepartmentId(legacyDepartment);
+            if (legacyDepartment != null && departmentId == null) {
+                return AuthResponseCodes.error("学院目录项无效或已停用");
+            }
+        }
+        String department = departmentId == null ? null
+                : profileCatalogMapper.findEnabledDepartmentName(departmentId);
+        if (departmentId != null && department == null) {
+            return AuthResponseCodes.error("学院目录项无效或已停用");
+        }
+
+        String majorId = request.getMajorId() == null
+                ? user.getMajorId() : blankToNull(request.getMajorId());
+        String classNumber = request.getClassNumber() == null
+                ? user.getClassNumber() : blankToNull(request.getClassNumber());
+        String majorName = null;
+        if (majorId != null) {
+            if (departmentId == null) return AuthResponseCodes.error("选择专业前请先选择学院");
+            majorName = profileCatalogMapper.findEnabledMajorName(majorId, departmentId);
+            if (majorName == null) return AuthResponseCodes.error("专业不属于所选学院或已停用");
+            if (!authorizationService.rolesFor(user.getId()).contains("student")) {
+                return AuthResponseCodes.error("只有学生账号可以设置专业和班级");
+            }
+        } else if (classNumber != null) {
+            return AuthResponseCodes.error("请先选择专业再填写班级序号");
+        }
+        if (classNumber != null && !classNumber.matches("\\d{1,20}")) {
+            return AuthResponseCodes.error("班级序号只能由 1 到 20 位数字组成");
+        }
+
         user.setName(request.getName().trim());
-        if (request.getDepartment() != null) {
-            user.setDepartment(blankToNull(request.getDepartment()));
+        if (request.getDepartmentId() != null || request.getDepartment() != null) {
+            user.setDepartment(department);
+            user.setDepartmentId(departmentId);
         }
         if (request.getTitle() != null) {
             user.setTitle(blankToNull(request.getTitle()));
         }
-        if (request.getClassName() != null) {
-            user.setClassName(blankToNull(request.getClassName()));
+        if (majorId != null || user.getMajorId() != null || classNumber != null) {
+            user.setMajorId(majorId);
+            user.setClassNumber(classNumber);
+            user.setClassName(majorName == null ? null
+                    : classNumber == null ? majorName : majorName + " " + classNumber + "班");
         }
         if (request.getContact() != null) {
             user.setContact(request.getContact().trim());
@@ -159,15 +195,23 @@ public class IdentityServiceImpl implements IdentityService {
     }
 
     private User toUser(SysUser user) {
+        String major = user.getMajorId() == null ? null : profileCatalogMapper.findMajorName(user.getMajorId());
+        String className = major == null ? user.getClassName()
+                : user.getClassNumber() == null ? major : major + " " + user.getClassNumber() + "班";
         return new User(
                 user.getId(),
                 user.getAccount(),
                 user.getName(),
                 authorizationService.rolesFor(user.getId()),
                 user.getStatus(),
-                user.getDepartment(),
+                user.getDepartmentId() == null ? user.getDepartment()
+                        : profileCatalogMapper.findDepartmentName(user.getDepartmentId()),
+                user.getDepartmentId(),
+                user.getMajorId(),
+                major,
+                user.getClassNumber(),
                 user.getTitle(),
-                user.getClassName(),
+                className,
                 user.getContact()
         );
     }

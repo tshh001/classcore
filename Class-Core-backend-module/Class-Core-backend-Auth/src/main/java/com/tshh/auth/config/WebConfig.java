@@ -28,7 +28,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/user/captcha",
                         "/user/register",
                         "/catalog/DEPARTMENT",
-                        "/catalog/TITLE"
+                        "/catalog/TITLE",
+                        "/catalog/MAJOR"
                 );
     }
 

@@ -9,6 +9,8 @@ import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.CourseJoinApplicationMapper;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
+import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +38,10 @@ class CourseServiceImplTest {
     @Mock
     private CatalogItemMapper catalogItemMapper;
     @Mock
+    private DepartmentDictionaryMapper departmentDictionaryMapper;
+    @Mock
+    private MajorDictionaryMapper majorDictionaryMapper;
+    @Mock
     private SysUserMapper userMapper;
 
     private CourseServiceImpl courseService;
@@ -43,12 +49,14 @@ class CourseServiceImplTest {
     @BeforeEach
     void setUp() {
         courseService = new CourseServiceImpl(
-                courseMapper, memberMapper, applicationMapper, catalogItemMapper, userMapper);
+                courseMapper, memberMapper, applicationMapper, catalogItemMapper,
+                departmentDictionaryMapper, majorDictionaryMapper, userMapper);
     }
 
     @Test
     void differentTeachersCanReuseSameSixDigitMajorCourseNumber() {
-        when(catalogItemMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L, 1L);
+        when(majorDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L, 1L);
+        when(departmentDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L, 1L);
         when(courseMapper.insert(any(Course.class))).thenReturn(1, 1);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
@@ -82,12 +90,27 @@ class CourseServiceImplTest {
         verify(courseMapper, never()).insert(any(Course.class));
     }
 
+    @Test
+    void rejectsMajorCodeThatBelongsToAnotherDepartment() {
+        when(majorDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+
+            SaResult result = courseService.create(courseRequest("081200", "0812"));
+
+            assertEquals(2100, result.getCode());
+        }
+
+        verify(courseMapper, never()).insert(any(Course.class));
+    }
+
     private Course courseRequest(String courseNo, String majorCode) {
         Course course = new Course();
         course.setName("计算机基础");
         course.setSemester("2026-2027-1");
         course.setCourseNo(courseNo);
         course.setMajorCode(majorCode);
+        course.setDepartmentId("department-id");
         return course;
     }
 }

@@ -66,8 +66,9 @@ public class AdministrationController {
     }
 
     @GetMapping("/catalog/{kind}")
-    public SaResult catalog(@PathVariable("kind") String kind) {
-        return administrationService.catalog(kind);
+    public SaResult catalog(@PathVariable("kind") String kind,
+                             @RequestParam(value = "departmentId", required = false) String departmentId) {
+        return administrationService.catalog(kind, departmentId);
     }
 
     @PostMapping(value = "/admin/catalog/{kind}", consumes = MediaType.APPLICATION_JSON_VALUE)

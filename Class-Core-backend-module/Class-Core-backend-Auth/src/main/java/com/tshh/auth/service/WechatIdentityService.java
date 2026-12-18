@@ -10,6 +10,7 @@ import com.tshh.auth.entity.dto.WechatDtos.BindRequest;
 import com.tshh.auth.entity.dto.WechatDtos.LoginRequest;
 import com.tshh.auth.mapper.SysUserIdentityMapper;
 import com.tshh.auth.mapper.SysUserMapper;
+import com.tshh.auth.mapper.ProfileCatalogMapper;
 import com.tshh.auth.service.UserAuthorizationService;
 import com.tshh.auth.wechat.WechatAuthenticationException;
 import com.tshh.auth.wechat.WechatMiniProgramIdentityProvider;
@@ -31,6 +32,7 @@ public class WechatIdentityService {
     private final CaptchaService captchaService;
     private final SysUserIdentityMapper identityMapper;
     private final SysUserMapper userMapper;
+    private final ProfileCatalogMapper profileCatalogMapper;
     private final WechatMiniProgramIdentityProvider identityProvider;
     private final UserAuthorizationService authorizationService;
 
@@ -60,6 +62,9 @@ public class WechatIdentityService {
 
         List<String> roles = authorizationService.rolesFor(user.getId());
         List<String> permissions = authorizationService.permissionsFor(user.getId());
+        String major = user.getMajorId() == null ? null : profileCatalogMapper.findMajorName(user.getMajorId());
+        String className = major == null ? user.getClassName()
+                : user.getClassNumber() == null ? major : major + " " + user.getClassNumber() + "班";
         StpUtil.login(user.getId());
         User userInfo = new User(
                 user.getId(),
@@ -67,9 +72,14 @@ public class WechatIdentityService {
                 user.getName(),
                 roles,
                 user.getStatus(),
-                user.getDepartment(),
+                user.getDepartmentId() == null ? user.getDepartment()
+                        : profileCatalogMapper.findDepartmentName(user.getDepartmentId()),
+                user.getDepartmentId(),
+                user.getMajorId(),
+                major,
+                user.getClassNumber(),
                 user.getTitle(),
-                user.getClassName(),
+                className,
                 user.getContact()
         );
         return SaResult.data(new LoginResult(
