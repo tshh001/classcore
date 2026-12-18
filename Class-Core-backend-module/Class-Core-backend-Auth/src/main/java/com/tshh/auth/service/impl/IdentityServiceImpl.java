@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -126,9 +127,9 @@ public class IdentityServiceImpl implements IdentityService {
 
         String majorId = request.getMajorId() == null
                 ? user.getMajorId() : blankToNull(request.getMajorId());
-        String classNumber = request.getClassNumber() == null
-                ? user.getClassNumber() : blankToNull(request.getClassNumber());
         String majorName = null;
+        String classId = null;
+        String classNumber = null;
         if (majorId != null) {
             if (departmentId == null) return AuthResponseCodes.error("选择专业前请先选择学院");
             majorName = profileCatalogMapper.findEnabledMajorName(majorId, departmentId);
@@ -136,11 +137,39 @@ public class IdentityServiceImpl implements IdentityService {
             if (!authorizationService.rolesFor(user.getId()).contains("student")) {
                 return AuthResponseCodes.error("只有学生账号可以设置专业和班级");
             }
-        } else if (classNumber != null) {
-            return AuthResponseCodes.error("请先选择专业再填写班级序号");
-        }
-        if (classNumber != null && !classNumber.matches("\\d{1,20}")) {
-            return AuthResponseCodes.error("班级序号只能由 1 到 20 位数字组成");
+            if (request.getClassId() != null) {
+                classId = blankToNull(request.getClassId());
+                if (classId != null) {
+                    classNumber = Objects.equals(classId, user.getClassId())
+                            && Objects.equals(majorId, user.getMajorId())
+                            ? profileCatalogMapper.findClassNumber(classId, majorId)
+                            : profileCatalogMapper.findEnabledClassNumber(classId, majorId);
+                    if (classNumber == null) return AuthResponseCodes.error("所选班级不属于该专业或已停用");
+                }
+            } else if (request.getClassNumber() != null) {
+                String requestedClassNumber = blankToNull(request.getClassNumber());
+                if (requestedClassNumber != null && !requestedClassNumber.matches("\\d{1,20}")) {
+                    return AuthResponseCodes.error("班级序号只能由 1 到 20 位数字组成");
+                }
+                classNumber = requestedClassNumber;
+                classId = classNumber == null ? null
+                        : profileCatalogMapper.findEnabledClassId(majorId, classNumber);
+                if (classNumber != null && classId == null) {
+                    return AuthResponseCodes.error("班级序号不属于该专业或已停用");
+                }
+            } else if (Objects.equals(majorId, user.getMajorId())) {
+                classId = user.getClassId();
+                classNumber = classId == null ? null
+                        : profileCatalogMapper.findClassNumber(classId, majorId);
+                if (classId != null && classNumber == null) {
+                    return AuthResponseCodes.error("当前班级与专业关联无效，请重新选择班级");
+                }
+            }
+        } else if ((request.getClassId() != null && !request.getClassId().isBlank())
+                || (request.getClassNumber() != null && !request.getClassNumber().isBlank())) {
+            return AuthResponseCodes.error("请先选择专业再选择班级");
+        } else if (user.getMajorId() != null && !authorizationService.rolesFor(user.getId()).contains("student")) {
+            return AuthResponseCodes.error("只有学生账号可以设置专业和班级");
         }
 
         user.setName(request.getName().trim());
@@ -153,6 +182,7 @@ public class IdentityServiceImpl implements IdentityService {
         }
         if (majorId != null || user.getMajorId() != null || classNumber != null) {
             user.setMajorId(majorId);
+            user.setClassId(classId);
             user.setClassNumber(classNumber);
             user.setClassName(majorName == null ? null
                     : classNumber == null ? majorName : majorName + " " + classNumber + "班");
@@ -196,8 +226,10 @@ public class IdentityServiceImpl implements IdentityService {
 
     private User toUser(SysUser user) {
         String major = user.getMajorId() == null ? null : profileCatalogMapper.findMajorName(user.getMajorId());
+        String classNumber = user.getClassId() == null ? user.getClassNumber()
+                : profileCatalogMapper.findClassNumber(user.getClassId(), user.getMajorId());
         String className = major == null ? user.getClassName()
-                : user.getClassNumber() == null ? major : major + " " + user.getClassNumber() + "班";
+                : classNumber == null ? major : major + " " + classNumber + "班";
         return new User(
                 user.getId(),
                 user.getAccount(),
@@ -208,8 +240,9 @@ public class IdentityServiceImpl implements IdentityService {
                         : profileCatalogMapper.findDepartmentName(user.getDepartmentId()),
                 user.getDepartmentId(),
                 user.getMajorId(),
+                user.getClassId(),
                 major,
-                user.getClassNumber(),
+                classNumber,
                 user.getTitle(),
                 className,
                 user.getContact()

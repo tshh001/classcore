@@ -29,7 +29,8 @@ public class WebConfig implements WebMvcConfigurer {
                         "/user/register",
                         "/catalog/DEPARTMENT",
                         "/catalog/TITLE",
-                        "/catalog/MAJOR"
+                        "/catalog/MAJOR",
+                        "/catalog/CLASS"
                 );
     }
 

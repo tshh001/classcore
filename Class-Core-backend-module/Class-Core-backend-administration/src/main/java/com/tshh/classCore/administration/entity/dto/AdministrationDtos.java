@@ -31,6 +31,13 @@ public final class AdministrationDtos {
                               String departmentId, String departmentName) {
     }
 
+    public record MajorClassItem(String id, String majorId, String majorName, String classNumber,
+                                 Integer status, Integer sortOrder) {
+    }
+
+    public record MajorClassRequest(String majorId, String classNumber, Integer status, Integer sortOrder) {
+    }
+
     public record Course(String id,
                          String name,
                          String courseNo,

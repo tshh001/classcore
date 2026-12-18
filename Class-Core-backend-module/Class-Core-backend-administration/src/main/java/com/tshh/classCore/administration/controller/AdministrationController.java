@@ -67,8 +67,21 @@ public class AdministrationController {
 
     @GetMapping("/catalog/{kind}")
     public SaResult catalog(@PathVariable("kind") String kind,
-                             @RequestParam(value = "departmentId", required = false) String departmentId) {
+                             @RequestParam(value = "departmentId", required = false) String departmentId,
+                             @RequestParam(value = "majorId", required = false) String majorId) {
+        if ("CLASS".equalsIgnoreCase(kind)) return administrationService.majorClasses(majorId);
         return administrationService.catalog(kind, departmentId);
+    }
+
+    @PostMapping(value = "/admin/major-classes", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult createMajorClass(@RequestBody MajorClassRequest request) {
+        return administrationService.createMajorClass(request);
+    }
+
+    @PutMapping(value = "/admin/major-classes/{classId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult updateMajorClass(@PathVariable("classId") String classId,
+                                     @RequestBody MajorClassRequest request) {
+        return administrationService.updateMajorClass(classId, request);
     }
 
     @PostMapping(value = "/admin/catalog/{kind}", consumes = MediaType.APPLICATION_JSON_VALUE)

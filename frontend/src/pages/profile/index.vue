@@ -18,12 +18,17 @@ const feedbackLoading = feedbackPage.loading
 const feedbackTotal = feedbackPage.total
 const feedbackOpen = ref(false)
 const saving = ref(false)
-const profile = reactive({ name: '', departmentId: '', majorId: '', classNumber: '', title: '', contact: '' })
+const profile = reactive({ name: '', departmentId: '', majorId: '', classId: '', title: '', contact: '' })
 const isStudent = computed(() => (user.value.roles || []).includes('student'))
 const availableMajors = computed(() => majors.value.filter(item =>
   item.departmentId === profile.departmentId && item.status === 1
 ))
 const selectedMajor = computed(() => availableMajors.value.find(item => item.id === profile.majorId))
+const classes = ref([])
+const availableClasses = computed(() => classes.value.filter(item =>
+  item.status === 1 || item.id === user.value.classId
+))
+const selectedClass = computed(() => availableClasses.value.find(item => item.id === profile.classId))
 const canHaveTitle = computed(() => (user.value.roles || []).some(role => ['teacher', 'admin'].includes(role)))
 const password = reactive({ oldPassword: '', newPassword: '' })
 const feedbackForm = reactive({ category: 'SUGGESTION', content: '' })
@@ -50,10 +55,11 @@ async function load() {
       name: profileData.name || '',
       departmentId: profileData.departmentId || '',
       majorId: (profileData.roles || []).includes('student') ? profileData.majorId || '' : '',
-      classNumber: (profileData.roles || []).includes('student') ? profileData.classNumber || '' : '',
+      classId: (profileData.roles || []).includes('student') ? profileData.classId || '' : '',
       title: profileData.title || '',
       contact: profileData.contact || ''
     })
+    await loadProfileClasses(profile.majorId)
   } catch (error) { notifyError(error) }
   await Promise.all([feedbackRequest, catalogRequest])
 }
@@ -61,12 +67,35 @@ async function load() {
 function selectProfileDepartment(event) {
   profile.departmentId = departments.value[Number(event.detail.value)]?.id || ''
   profile.majorId = ''
-  profile.classNumber = ''
+  profile.classId = ''
+  classes.value = []
 }
 
-function selectProfileMajor(event) {
+async function selectProfileMajor(event) {
   profile.majorId = availableMajors.value[Number(event.detail.value)]?.id || ''
-  profile.classNumber = ''
+  profile.classId = ''
+  await loadProfileClasses(profile.majorId)
+}
+
+async function loadProfileClasses(majorId) {
+  if (!majorId) {
+    classes.value = []
+    return
+  }
+  const items = await api.get(`/catalog/CLASS?majorId=${encodeURIComponent(majorId)}`)
+  classes.value = Array.isArray(items) ? items : []
+  if (user.value.majorId === majorId && user.value.classId
+      && !classes.value.some(item => item.id === user.value.classId)) {
+    classes.value.unshift({
+      id: user.value.classId,
+      classNumber: user.value.classNumber,
+      status: 0
+    })
+  }
+}
+
+function selectProfileClass(event) {
+  profile.classId = availableClasses.value[Number(event.detail.value)]?.id || ''
 }
 
 function loadFeedback(reset = false) {
@@ -174,15 +203,16 @@ async function logout() {
           <view class="form-input picker-value">{{ selectedMajor?.name || (profile.majorId === user.majorId ? user.major : '') || '选择本学院专业' }}⌄</view>
         </picker>
         <view v-else class="form-input picker-value muted">请先选择学院</view>
-        <text class="field-label">班级序号</text>
-        <input
+        <text class="field-label">班级</text>
+        <picker
           v-if="profile.majorId"
-          v-model="profile.classNumber"
-          class="form-input"
-          type="number"
-          placeholder="例如：01"
-          maxlength="20"
-        />
+          :range="availableClasses"
+          range-key="classNumber"
+          :value="Math.max(0, availableClasses.findIndex(item => item.id === profile.classId))"
+          @change="selectProfileClass"
+        >
+          <view class="form-input picker-value">{{ selectedClass ? `${selectedClass.classNumber}班` : '选择本专业班级（选填）' }}⌄</view>
+        </picker>
         <view v-else class="form-input picker-value muted">请先选择专业</view>
       </template>
       <picker

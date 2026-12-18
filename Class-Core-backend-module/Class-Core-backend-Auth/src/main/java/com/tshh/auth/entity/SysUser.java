@@ -27,6 +27,7 @@ public class SysUser {
     private String department;
     private String departmentId;
     private String majorId;
+    private String classId;
     private String classNumber;
     /** 用户职称或岗位名称。 */
     private String title;

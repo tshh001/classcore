@@ -43,10 +43,12 @@ import com.tshh.classCore.common.entity.PageEntity;
 import com.tshh.classCore.course.entity.CatalogItem;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.DepartmentDictionary;
+import com.tshh.classCore.course.entity.MajorClassDictionary;
 import com.tshh.classCore.course.entity.MajorDictionary;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
+import com.tshh.classCore.course.mapper.MajorClassDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
 import com.tshh.classCore.discussion.entity.ContentReport;
 import com.tshh.classCore.discussion.entity.Discussion;
@@ -96,6 +98,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     private final SysUserRoleMapper userRoleMapper;
     private final CatalogItemMapper catalogMapper;
     private final DepartmentDictionaryMapper departmentMapper;
+    private final MajorClassDictionaryMapper majorClassMapper;
     private final MajorDictionaryMapper majorMapper;
     private final CourseMapper courseMapper;
     private final QuestionMapper questionMapper;
@@ -276,6 +279,89 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
+    public SaResult majorClasses(String majorId) {
+        boolean administrator = isAdmin();
+        if (blank(majorId) && !administrator) return SaResult.data(List.of());
+        QueryWrapper<MajorClassDictionary> query = new QueryWrapper<MajorClassDictionary>()
+                .orderByAsc("major_id", "sort_order", "class_number");
+        if (!blank(majorId)) {
+            query.eq("major_id", majorId.trim());
+            if (!administrator) {
+                MajorDictionary major = majorMapper.selectById(majorId.trim());
+                if (major == null || !Integer.valueOf(1).equals(major.getStatus())
+                        || !validMajorDepartment(major.getDepartmentId())) {
+                    return SaResult.data(List.of());
+                }
+            }
+        }
+        if (!administrator) query.eq("status", 1);
+        List<MajorClassDictionary> items = majorClassMapper.selectList(query);
+        List<String> majorIds = items.stream().map(MajorClassDictionary::getMajorId).distinct().toList();
+        Map<String, String> majorNames = majorIds.isEmpty() ? Map.of()
+                : majorMapper.selectBatchIds(majorIds).stream().collect(
+                java.util.stream.Collectors.toMap(MajorDictionary::getId, MajorDictionary::getName));
+        return SaResult.data(items.stream().map(item -> new MajorClassItem(
+                item.getId(), item.getMajorId(), majorNames.get(item.getMajorId()),
+                item.getClassNumber(), item.getStatus(), item.getSortOrder())).toList());
+    }
+
+    @Override
+    @Transactional
+    public SaResult createMajorClass(MajorClassRequest request) {
+        if (!isAdmin()) return forbidden();
+        if (!validMajorClass(request)) return AdministrationResponseCodes.error("专业或班级序号无效");
+        MajorClassDictionary item = new MajorClassDictionary();
+        item.setId(UUID.randomUUID().toString());
+        item.setMajorId(request.majorId().trim());
+        item.setClassNumber(request.classNumber().trim());
+        item.setStatus(request.status() == null ? 1 : request.status());
+        item.setSortOrder(request.sortOrder() == null ? 0 : request.sortOrder());
+        try {
+            majorClassMapper.insert(item);
+        } catch (DuplicateKeyException exception) {
+            return AdministrationResponseCodes.error("该专业下已存在此班级序号");
+        }
+        audit("MAJOR_CLASS_CREATE", "MAJOR_CLASS", item.getId());
+        return SaResult.data(toMajorClassItem(item));
+    }
+
+    @Override
+    @Transactional
+    public SaResult updateMajorClass(String classId, MajorClassRequest request) {
+        if (!isAdmin()) return forbidden();
+        if (!validMajorClass(request)) return AdministrationResponseCodes.error("专业或班级序号无效");
+        MajorClassDictionary item = majorClassMapper.selectById(classId);
+        if (item == null) return AdministrationResponseCodes.error("专业班级不存在");
+        String majorId = request.majorId().trim();
+        if (!Objects.equals(item.getMajorId(), majorId)
+                && userMapper.selectCount(new QueryWrapper<SysUser>().eq("class_id", classId)) > 0) {
+            return AdministrationResponseCodes.error("已有学生属于此班级，不能更改其所属专业");
+        }
+        MajorDictionary major = majorMapper.selectById(majorId);
+        String classNumber = request.classNumber().trim();
+        boolean classNumberChanged = !Objects.equals(item.getClassNumber(), classNumber);
+        item.setMajorId(majorId);
+        item.setClassNumber(classNumber);
+        if (request.status() != null) item.setStatus(request.status());
+        if (request.sortOrder() != null) item.setSortOrder(request.sortOrder());
+        try {
+            majorClassMapper.updateById(item);
+        } catch (DuplicateKeyException exception) {
+            return AdministrationResponseCodes.error("该专业下已存在此班级序号");
+        }
+        if (classNumberChanged) {
+            userMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<SysUser>()
+                    .eq("class_id", classId)
+                    .set("class_number", classNumber)
+                    .set("class_name", major.getName() + " " + classNumber + "班")
+                    .set("updated_at", LocalDateTime.now()));
+        }
+        audit("MAJOR_CLASS_UPDATE", "MAJOR_CLASS", classId);
+        return SaResult.data(toMajorClassItem(item));
+    }
+
+    @Override
+    @Transactional
     public SaResult createCatalogItem(String kind, CatalogItem request) {
         if (!isAdmin()) return forbidden();
         String normalizedKind = normalizeKind(kind);
@@ -313,6 +399,7 @@ public class AdministrationServiceImpl implements AdministrationService {
             } catch (DuplicateKeyException exception) {
                 return AdministrationResponseCodes.error("该考研专业代码或六位课程号已存在");
             }
+            createDefaultMajorClasses(item.getId());
             audit("MAJOR_CREATE", "MAJOR", item.getId());
             return SaResult.data(toMajorCatalog(item));
         }
@@ -979,6 +1066,27 @@ public class AdministrationServiceImpl implements AdministrationService {
                 item.getCourseNo(), item.getDepartmentId(), department == null ? null : department.getName());
     }
 
+    private MajorClassItem toMajorClassItem(MajorClassDictionary item) {
+        MajorDictionary major = majorMapper.selectById(item.getMajorId());
+        return new MajorClassItem(item.getId(), item.getMajorId(),
+                major == null ? null : major.getName(), item.getClassNumber(),
+                item.getStatus(), item.getSortOrder());
+    }
+
+    private void createDefaultMajorClasses(String majorId) {
+        for (int index = 1; index <= 2; index++) {
+            MajorClassDictionary item = new MajorClassDictionary();
+            item.setId(UUID.randomUUID().toString());
+            item.setMajorId(majorId);
+            item.setClassNumber(String.format("%02d", index));
+            item.setStatus(1);
+            item.setSortOrder(index * 10);
+            if (majorClassMapper.insert(item) != 1) {
+                throw new IllegalStateException("Failed to create default classes for a new major");
+            }
+        }
+    }
+
     private List<com.tshh.classCore.administration.entity.dto.AdministrationDtos.CatalogItem> toMajorCatalogs(
             List<MajorDictionary> items) {
         List<String> departmentIds = items.stream().map(MajorDictionary::getDepartmentId)
@@ -1087,6 +1195,18 @@ public class AdministrationServiceImpl implements AdministrationService {
         }
         String expectedCourseNo = code.length() == 4 ? code + "00" : code;
         return expectedCourseNo.equals(courseNo);
+    }
+
+    private boolean validMajorClass(MajorClassRequest request) {
+        if (request == null || blank(request.majorId()) || blank(request.classNumber())
+                || !request.classNumber().trim().matches("\\d{1,20}")) {
+            return false;
+        }
+        if (request.status() != null && !List.of(0, 1).contains(request.status())
+                || request.sortOrder() != null && request.sortOrder() < 0) {
+            return false;
+        }
+        return majorMapper.selectById(request.majorId().trim()) != null;
     }
 
     private boolean validMajorDepartment(String departmentId) {

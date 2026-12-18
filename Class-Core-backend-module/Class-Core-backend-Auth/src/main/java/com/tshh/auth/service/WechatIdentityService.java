@@ -63,8 +63,10 @@ public class WechatIdentityService {
         List<String> roles = authorizationService.rolesFor(user.getId());
         List<String> permissions = authorizationService.permissionsFor(user.getId());
         String major = user.getMajorId() == null ? null : profileCatalogMapper.findMajorName(user.getMajorId());
+        String classNumber = user.getClassId() == null ? user.getClassNumber()
+                : profileCatalogMapper.findClassNumber(user.getClassId(), user.getMajorId());
         String className = major == null ? user.getClassName()
-                : user.getClassNumber() == null ? major : major + " " + user.getClassNumber() + "班";
+                : classNumber == null ? major : major + " " + classNumber + "班";
         StpUtil.login(user.getId());
         User userInfo = new User(
                 user.getId(),
@@ -76,8 +78,9 @@ public class WechatIdentityService {
                         : profileCatalogMapper.findDepartmentName(user.getDepartmentId()),
                 user.getDepartmentId(),
                 user.getMajorId(),
+                user.getClassId(),
                 major,
-                user.getClassNumber(),
+                classNumber,
                 user.getTitle(),
                 className,
                 user.getContact()

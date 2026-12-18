@@ -23,6 +23,12 @@ const otherMajor = {
   status: 1,
   sort: 20
 }
+const classes = [
+  { id: 'ui-class-01', majorId: major.id, majorName: major.name, classNumber: '01', status: 1, sortOrder: 10 },
+  { id: 'ui-class-02', majorId: major.id, majorName: major.name, classNumber: '02', status: 1, sortOrder: 20 },
+  { id: 'ui-class-other-01', majorId: otherMajor.id, majorName: otherMajor.name, classNumber: '01', status: 1, sortOrder: 10 },
+  { id: 'ui-class-other-02', majorId: otherMajor.id, majorName: otherMajor.name, classNumber: '02', status: 1, sortOrder: 20 }
+]
 const course = {
   id: 'ui-course',
   name: 'UI 自动化测试课程',
@@ -67,6 +73,7 @@ function currentUser(role) {
     departmentId: department.id,
     majorId: role === 'student' ? major.id : null,
     major: role === 'student' ? major.name : null,
+    classId: role === 'student' ? classes[0].id : null,
     classNumber: role === 'student' ? '01' : null,
     className: role === 'student' ? `${major.name} 01班` : null,
     title: role === 'teacher' ? '讲师' : null
@@ -77,11 +84,15 @@ function pageResult(rows = []) {
   return { data: rows, total: rows.length, pageNum: 1, pageSize: 20 }
 }
 
-function mockData(method, path, role) {
+function mockData(method, path, role, query) {
   if (method !== 'GET') return path === '/courses' ? { id: 'ui-created-course' } : {}
   if (path === '/user/captcha') return { captchaKey: 'ui-captcha', captchaImg: '' }
   if (path === '/catalog/DEPARTMENT') return [department, otherDepartment]
   if (path === '/catalog/MAJOR') return [major, otherMajor]
+  if (path === '/catalog/CLASS') {
+    const majorId = query.get('majorId')
+    return classes.filter(item => !majorId || item.majorId === majorId)
+  }
   if (path === '/catalog/TITLE') return [{ id: 'ui-title', name: '讲师', status: 1 }]
   if (path === '/users/me') return currentUser(role || 'student')
   if (path === '/heartbeat') return { pendingNotifications: [] }
@@ -140,7 +151,7 @@ async function installApiMocks(page, role) {
       status: 200,
       contentType: 'application/json; charset=utf-8',
       headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ code: 200, msg: 'ok', data: mockData(request.method(), path, role) })
+      body: JSON.stringify({ code: 200, msg: 'ok', data: mockData(request.method(), path, role, url.searchParams) })
     })
   })
   return calls
@@ -193,6 +204,12 @@ test.describe('Full registered-page UI smoke', () => {
 test.describe('Core user journeys', () => {
   test('registration links a selected college to its majors and class number', async ({ page }) => {
     const runtimeErrors = []
+    let submitted
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/core/user/register')) {
+        submitted = request.postDataJSON()
+      }
+    })
     page.on('pageerror', error => runtimeErrors.push(error.message))
     await installApiMocks(page, null)
     await page.goto('/')
@@ -206,17 +223,50 @@ test.describe('Core user journeys', () => {
     await page.locator('.picker-value').nth(1).click()
     await page.getByText(major.name, { exact: true }).last().click()
     await expect(page.locator('.picker-value').nth(1)).toContainText(major.name)
-    await expect(page.locator('input[type="number"]')).toBeVisible()
+    await page.locator('.picker-value').nth(2).click()
+    await page.getByText('02', { exact: true }).last().click()
+    await expect(page.locator('.picker-value').nth(2)).toContainText('02班')
 
-    await page.locator('input[type="number"]').fill('02')
     await page.locator('.picker-value').nth(0).click()
     await page.getByText(otherDepartment.name, { exact: true }).last().click()
     await expect(page.locator('.picker-value').nth(1)).toContainText('选择本学院专业')
-    await expect(page.locator('input[type="number"]')).toHaveCount(0)
+    await expect(page.locator('.picker-value').nth(2)).toContainText('请先选择专业')
     await page.locator('.picker-value').nth(1).click()
     await page.getByText(otherMajor.name, { exact: true }).last().click()
     await expect(page.locator('.picker-value').nth(1)).toContainText(otherMajor.name)
+    await page.locator('.picker-value').nth(2).click()
+    await page.getByText('02', { exact: true }).last().click()
+    await page.locator('.login-card input').nth(0).fill('ui-student')
+    await page.locator('.login-card input').nth(1).fill('password123')
+    await page.locator('.login-card input').nth(2).fill('1234')
+    await page.locator('.login-card .primary-button').click()
+    await expect.poll(() => submitted).toBeTruthy()
+    expect(submitted).toMatchObject({
+      departmentId: otherDepartment.id,
+      majorId: otherMajor.id,
+      classId: 'ui-class-other-02'
+    })
     expect(runtimeErrors).toEqual([])
+  })
+
+  test('administrator can add another class to a major', async ({ page }) => {
+    let submitted
+    page.on('request', request => {
+      if (request.method() === 'POST'
+          && new URL(request.url()).pathname.endsWith('/core/admin/major-classes')) {
+        submitted = request.postDataJSON()
+      }
+    })
+    await installApiMocks(page, 'admin')
+    await openPage(page, 'pages/admin-tools/index', 'admin')
+    await page.getByText('目录', { exact: true }).click()
+    await page.getByText('班级', { exact: true }).click()
+    await page.locator('.tool-card .picker-value').nth(0).click()
+    await page.getByText(major.name, { exact: true }).last().click()
+    await page.locator('.tool-card input[type="number"]').nth(0).fill('03')
+    await page.locator('.tool-card .primary-button').click()
+    await expect.poll(() => submitted).toBeTruthy()
+    expect(submitted).toMatchObject({ majorId: major.id, classNumber: '03', status: 1 })
   })
 
   test('teacher creates a course with the selected six-digit code and college', async ({ page }) => {

@@ -95,6 +95,7 @@ class UserServiceImplTest {
         stubRole("student", "student-role");
         when(profileCatalogMapper.findEnabledDepartmentName("department-id")).thenReturn("计算机学院");
         when(profileCatalogMapper.findEnabledMajorName("major-id", "department-id")).thenReturn("软件工程");
+        when(profileCatalogMapper.findEnabledClassId("major-id", "02")).thenReturn("class-id");
 
         userService.registerUser(new UserDto(
                 "new-student", "password123", "captcha-key", "1234",
@@ -104,8 +105,42 @@ class UserServiceImplTest {
         verify(sysUserMapper).insert(userCaptor.capture());
         assertEquals("department-id", userCaptor.getValue().getDepartmentId());
         assertEquals("major-id", userCaptor.getValue().getMajorId());
+        assertEquals("class-id", userCaptor.getValue().getClassId());
         assertEquals("02", userCaptor.getValue().getClassNumber());
         assertEquals("软件工程 02班", userCaptor.getValue().getClassName());
+    }
+
+    @Test
+    void studentRegistrationStoresOnlyAClassBelongingToTheSelectedMajor() {
+        stubRegistrationChecks();
+        stubRole("student", "student-role");
+        when(profileCatalogMapper.findEnabledDepartmentName("department-id")).thenReturn("计算机学院");
+        when(profileCatalogMapper.findEnabledMajorName("major-id", "department-id")).thenReturn("软件工程");
+        when(profileCatalogMapper.findEnabledClassNumber("class-id", "major-id")).thenReturn("02");
+
+        userService.registerUser(new UserDto(
+                "new-student", "password123", "captcha-key", "1234",
+                "student", null, null, null, "department-id", "major-id", null, "class-id"));
+
+        ArgumentCaptor<SysUser> userCaptor = ArgumentCaptor.forClass(SysUser.class);
+        verify(sysUserMapper).insert(userCaptor.capture());
+        assertEquals("class-id", userCaptor.getValue().getClassId());
+        assertEquals("02", userCaptor.getValue().getClassNumber());
+    }
+
+    @Test
+    void studentRegistrationRejectsAClassFromAnotherMajor() {
+        when(profileCatalogMapper.findEnabledDepartmentName("department-id")).thenReturn("计算机学院");
+        when(profileCatalogMapper.findEnabledMajorName("major-id", "department-id")).thenReturn("软件工程");
+        when(profileCatalogMapper.findEnabledClassNumber("other-class-id", "major-id")).thenReturn(null);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> userService.registerUser(new UserDto(
+                        "new-student", "password123", "captcha-key", "1234",
+                        "student", null, null, null, "department-id", "major-id", null, "other-class-id")));
+
+        assertEquals("所选班级不属于该专业或已停用", exception.getMessage());
+        verify(sysUserMapper, never()).insert(any(SysUser.class));
     }
 
     @Test

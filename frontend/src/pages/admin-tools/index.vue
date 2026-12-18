@@ -23,7 +23,11 @@ const statisticsFilter = reactive({ semester: '', departmentId: '' })
 const catalogKind = ref('DEPARTMENT')
 const catalogItems = ref([])
 const departments = ref([])
-const catalogForm = reactive({ id: '', name: '', code: '', courseNo: '', departmentId: '', status: 1, sort: 0 })
+const majors = ref([])
+const catalogForm = reactive({
+  id: '', name: '', code: '', courseNo: '', departmentId: '', majorId: '',
+  classNumber: '', status: 1, sort: 0
+})
 const questionFilter = reactive({ status: 'PENDING' })
 const feedbackFilter = reactive({ status: 'PENDING', category: '' })
 const activityFilter = reactive({ type: '', status: '' })
@@ -86,9 +90,11 @@ async function loadTab(reset = true) {
     } else if (activeTab.value === 'catalog') {
       const requests = [api.get(`/catalog/${catalogKind.value}`)]
       if (catalogKind.value === 'MAJOR') requests.push(api.get('/catalog/DEPARTMENT'))
-      const [result, departmentItems] = await Promise.all(requests)
+      if (catalogKind.value === 'CLASS') requests.push(api.get('/catalog/MAJOR'))
+      const [result, relatedItems] = await Promise.all(requests)
       catalogItems.value = Array.isArray(result) ? result : []
-      if (departmentItems) departments.value = Array.isArray(departmentItems) ? departmentItems : []
+      if (catalogKind.value === 'MAJOR') departments.value = Array.isArray(relatedItems) ? relatedItems : []
+      if (catalogKind.value === 'CLASS') majors.value = Array.isArray(relatedItems) ? relatedItems : []
     } else if (activeTab.value === 'questions') {
       await loadPage(questionPage, '/admin/question-reviews', questionFilter, reset)
     } else if (activeTab.value === 'feedback') {
@@ -124,8 +130,15 @@ function query(params) {
 
 function changeCatalogKind(kind) {
   catalogKind.value = kind
-  Object.assign(catalogForm, { id: '', name: '', code: '', courseNo: '', departmentId: '', status: 1, sort: 0 })
+  resetCatalogForm()
   loadTab(true)
+}
+
+function resetCatalogForm() {
+  Object.assign(catalogForm, {
+    id: '', name: '', code: '', courseNo: '', departmentId: '', majorId: '',
+    classNumber: '', status: 1, sort: 0
+  })
 }
 
 function editCatalog(item) {
@@ -135,13 +148,21 @@ function editCatalog(item) {
     code: item.code || '',
     courseNo: item.courseNo || '',
     departmentId: item.departmentId || '',
+    majorId: item.majorId || '',
+    classNumber: item.classNumber || '',
     status: item.status,
-    sort: item.sort
+    sort: item.sort ?? item.sortOrder
   })
 }
 
 async function saveCatalog() {
-  if (!catalogForm.name.trim()) return uni.showToast({ title: '请填写名称', icon: 'none' })
+  if (catalogKind.value === 'CLASS') {
+    if (!catalogForm.majorId || !/^\d{1,20}$/.test(catalogForm.classNumber.trim())) {
+      return uni.showToast({ title: '请选择专业，并填写数字班级序号', icon: 'none' })
+    }
+  } else if (!catalogForm.name.trim()) {
+    return uni.showToast({ title: '请填写名称', icon: 'none' })
+  }
   if (catalogKind.value === 'MAJOR'
       && (!/^(?:\d{4}|\d{6})$/.test(catalogForm.code.trim())
         || !/^\d{6}$/.test(catalogForm.courseNo.trim())
@@ -150,20 +171,31 @@ async function saveCatalog() {
   }
   busy.value = true
   try {
-    const body = { name: catalogForm.name.trim(), status: Number(catalogForm.status), sortOrder: Number(catalogForm.sort) || 0 }
+    const body = catalogKind.value === 'CLASS'
+      ? {
+          majorId: catalogForm.majorId,
+          classNumber: catalogForm.classNumber.trim(),
+          status: Number(catalogForm.status),
+          sortOrder: Number(catalogForm.sort) || 0
+        }
+      : { name: catalogForm.name.trim(), status: Number(catalogForm.status), sortOrder: Number(catalogForm.sort) || 0 }
     if (catalogKind.value === 'MAJOR') {
       body.code = catalogForm.code.trim()
       body.courseNo = catalogForm.courseNo.trim()
       body.departmentId = catalogForm.departmentId
     }
-    if (catalogForm.id) {
+    if (catalogForm.id && catalogKind.value === 'CLASS') {
+      await api.put(`/admin/major-classes/${encodeURIComponent(catalogForm.id)}`, body)
+    } else if (catalogForm.id) {
       await api.put(`/admin/catalog/${catalogKind.value}/${encodeURIComponent(catalogForm.id)}`, body)
+    } else if (catalogKind.value === 'CLASS') {
+      await api.post('/admin/major-classes', body)
     } else {
       await api.post(`/admin/catalog/${catalogKind.value}`, body)
     }
-    Object.assign(catalogForm, { id: '', name: '', code: '', courseNo: '', departmentId: '', status: 1, sort: 0 })
+    resetCatalogForm()
     await loadTab(true)
-    uni.showToast({ title: '目录已保存', icon: 'success' })
+    uni.showToast({ title: catalogKind.value === 'CLASS' ? '班级已保存' : '目录已保存', icon: 'success' })
   } catch (error) { notifyError(error) }
   finally { busy.value = false }
 }
@@ -288,10 +320,11 @@ function loadMore() {
         <text :class="{ active: catalogKind === 'TITLE' }" @tap="changeCatalogKind('TITLE')">职称</text>
         <text :class="{ active: catalogKind === 'CATEGORY' }" @tap="changeCatalogKind('CATEGORY')">课程分类</text>
         <text :class="{ active: catalogKind === 'MAJOR' }" @tap="changeCatalogKind('MAJOR')">专业</text>
+        <text :class="{ active: catalogKind === 'CLASS' }" @tap="changeCatalogKind('CLASS')">班级</text>
       </view>
       <view class="surface tool-card">
-        <text class="section-title">{{ catalogForm.id ? '编辑目录项' : '新增目录项' }}</text>
-        <input v-model="catalogForm.name" class="form-input" placeholder="名称" maxlength="100" />
+        <text class="section-title">{{ catalogForm.id ? (catalogKind === 'CLASS' ? '编辑班级' : '编辑目录项') : (catalogKind === 'CLASS' ? '新增班级' : '新增目录项') }}</text>
+        <input v-if="catalogKind !== 'CLASS'" v-model="catalogForm.name" class="form-input" placeholder="名称" maxlength="100" />
         <template v-if="catalogKind === 'MAJOR'">
           <picker
             :range="departments.filter(item => item.status === 1)"
@@ -304,6 +337,17 @@ function loadMore() {
           <input v-model="catalogForm.code" class="form-input" placeholder="研究生专业代码（4 位或 6 位）" maxlength="6" />
           <input v-model="catalogForm.courseNo" class="form-input" placeholder="六位课程号（4 位专业代码后补 00）" maxlength="6" />
         </template>
+        <template v-if="catalogKind === 'CLASS'">
+          <picker
+            :range="majors.filter(item => item.status === 1)"
+            range-key="name"
+            :value="Math.max(0, majors.filter(item => item.status === 1).findIndex(item => item.id === catalogForm.majorId))"
+            @change="catalogForm.majorId = majors.filter(item => item.status === 1)[Number($event.detail.value)]?.id || ''"
+          >
+            <view class="form-input picker-value">{{ majors.find(item => item.id === catalogForm.majorId)?.name || '选择所属专业' }}⌄</view>
+          </picker>
+          <input v-model="catalogForm.classNumber" class="form-input" type="number" placeholder="班级序号，例如 03" maxlength="20" />
+        </template>
         <view class="filter-row">
           <picker :range="['启用', '停用']" @change="catalogForm.status = Number($event.detail.value) === 0 ? 1 : 0">
             <view class="form-input picker-value">状态：{{ catalogForm.status === 1 ? '启用' : '停用' }}⌄</view>
@@ -311,16 +355,17 @@ function loadMore() {
           <input v-model.number="catalogForm.sort" class="form-input" type="number" placeholder="排序（数值越小越靠前）" />
         </view>
         <view class="form-actions">
-          <button v-if="catalogForm.id" class="secondary-button" @tap="Object.assign(catalogForm, { id: '', name: '', code: '', courseNo: '', departmentId: '', status: 1, sort: 0 })">取消</button>
+          <button v-if="catalogForm.id" class="secondary-button" @tap="resetCatalogForm">取消</button>
           <button class="primary-button" :loading="busy" @tap="saveCatalog">保存</button>
         </view>
       </view>
       <view v-for="item in catalogItems" :key="item.id" class="surface tool-row">
         <view>
-          <text class="row-title">{{ item.name }}</text>
+          <text class="row-title">{{ catalogKind === 'CLASS' ? `${item.classNumber}班` : item.name }}</text>
           <text class="muted">
             <template v-if="catalogKind === 'MAJOR'">{{ item.departmentName || '待归属学院' }} · 课程号 {{ item.courseNo }} · 考研代码 {{ item.code }} · </template>
-            排序 {{ item.sort }} · {{ item.status === 1 ? '启用' : '停用' }}
+            <template v-if="catalogKind === 'CLASS'">{{ item.majorName }} · {{ item.classNumber }}班 · </template>
+            排序 {{ item.sort ?? item.sortOrder }} · {{ item.status === 1 ? '启用' : '停用' }}
           </text>
         </view>
         <text class="action-link" @tap="editCatalog(item)">编辑</text>

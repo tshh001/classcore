@@ -20,6 +20,7 @@ public final class IdentityDtos {
                        String department,
                        String departmentId,
                        String majorId,
+                       String classId,
                        String major,
                        String classNumber,
                        String title,

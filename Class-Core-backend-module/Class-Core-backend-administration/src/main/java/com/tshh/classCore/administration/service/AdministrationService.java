@@ -30,6 +30,12 @@ public interface AdministrationService {
 
     SaResult catalog(String kind, String departmentId);
 
+    SaResult majorClasses(String majorId);
+
+    SaResult createMajorClass(MajorClassRequest request);
+
+    SaResult updateMajorClass(String classId, MajorClassRequest request);
+
     SaResult createCatalogItem(String kind, CatalogItem request);
 
     SaResult updateCatalogItem(String kind, String itemId, CatalogItem request);

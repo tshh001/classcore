@@ -74,22 +74,36 @@ public class UserServiceImpl implements UserService {
             throw authError("学生账号不能设置教师职称");
         }
         String majorId = null;
+        String classId = null;
         String classNumber = null;
         String className = null;
         if ("student".equals(roleCode)) {
             majorId = optionalText(userDto.majorId(), "专业");
-            classNumber = normalizeClassNumber(userDto.classNumber());
+            String requestedClassId = optionalText(userDto.classId(), "班级");
+            String requestedClassNumber = normalizeClassNumber(userDto.classNumber());
             if (majorId != null) {
                 if (departmentId == null) throw authError("选择专业前请先选择学院");
                 className = profileCatalogMapper.findEnabledMajorName(majorId, departmentId);
                 if (className == null) throw authError("专业不属于所选学院或已停用");
+                if (requestedClassId != null) {
+                    classNumber = profileCatalogMapper.findEnabledClassNumber(requestedClassId, majorId);
+                    if (classNumber == null) throw authError("所选班级不属于该专业或已停用");
+                    if (requestedClassNumber != null && !requestedClassNumber.equals(classNumber)) {
+                        throw authError("班级序号与所选班级不一致");
+                    }
+                    classId = requestedClassId;
+                } else if (requestedClassNumber != null) {
+                    classId = profileCatalogMapper.findEnabledClassId(majorId, requestedClassNumber);
+                    if (classId == null) throw authError("班级序号不属于该专业或已停用");
+                    classNumber = requestedClassNumber;
+                }
                 className = formatClassName(className, classNumber);
-            } else if (classNumber != null) {
-                throw authError("请先选择专业再填写班级序号");
+            } else if (requestedClassId != null || requestedClassNumber != null) {
+                throw authError("请先选择专业再选择班级");
             } else if (!isBlank(userDto.className())) {
-                throw authError("请通过专业和班级序号设置班级");
+                throw authError("请通过专业和班级选择设置班级");
             }
-        } else if (!isBlank(userDto.majorId()) || !isBlank(userDto.classNumber())
+        } else if (!isBlank(userDto.majorId()) || !isBlank(userDto.classId()) || !isBlank(userDto.classNumber())
                 || !isBlank(userDto.className())) {
             throw authError("教师账号不能设置学生专业或班级");
         }
@@ -121,6 +135,7 @@ public class UserServiceImpl implements UserService {
         user.setDepartment(department);
         user.setDepartmentId(departmentId);
         user.setMajorId(majorId);
+        user.setClassId(classId);
         user.setClassNumber(classNumber);
         user.setTitle(title);
         user.setClassName(className);

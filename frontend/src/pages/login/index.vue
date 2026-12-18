@@ -15,12 +15,13 @@ const form = reactive({
   department: '',
   departmentId: '',
   majorId: '',
-  classNumber: '',
+  classId: '',
   title: '',
   className: ''
 })
 const departments = ref([])
 const majors = ref([])
+const classes = ref([])
 const titles = ref([])
 const registrationCatalogsLoaded = ref(false)
 const registrationCatalogsLoading = ref(false)
@@ -79,7 +80,8 @@ function selectRegistrationRole(roleCode) {
   if (roleCode === 'student') form.title = ''
   else {
     form.majorId = ''
-    form.classNumber = ''
+    form.classId = ''
+    classes.value = []
     form.className = ''
   }
 }
@@ -89,11 +91,25 @@ function selectRegistrationDepartment(event) {
   form.department = department?.name || ''
   form.departmentId = department?.id || ''
   form.majorId = ''
-  form.classNumber = ''
+  form.classId = ''
+  classes.value = []
 }
 
-function selectRegistrationMajor(event) {
+async function selectRegistrationMajor(event) {
   form.majorId = availableMajors.value[Number(event.detail.value)]?.id || ''
+  form.classId = ''
+  classes.value = []
+  if (!form.majorId) return
+  try {
+    const items = await api.get(`/catalog/CLASS?majorId=${encodeURIComponent(form.majorId)}`)
+    classes.value = Array.isArray(items) ? items : []
+  } catch (error) {
+    notifyError(error)
+  }
+}
+
+function selectRegistrationClass(event) {
+  form.classId = classes.value[Number(event.detail.value)]?.id || ''
 }
 
 function selectRegistrationTitle(event) {
@@ -104,6 +120,7 @@ const availableMajors = computed(() => majors.value.filter(item =>
   item.departmentId === form.departmentId && item.status === 1
 ))
 const selectedMajor = computed(() => availableMajors.value.find(item => item.id === form.majorId))
+const selectedClass = computed(() => classes.value.find(item => item.id === form.classId))
 
 async function submitAccount(register = false) {
   if (busy.value) return
@@ -121,14 +138,15 @@ async function submitAccount(register = false) {
       body.departmentId = form.departmentId
       body.title = form.roleCode === 'teacher' ? form.title : ''
       body.majorId = form.roleCode === 'student' ? form.majorId : ''
-      body.classNumber = form.roleCode === 'student' ? form.classNumber : ''
+      body.classId = form.roleCode === 'student' ? form.classId : ''
       body.className = ''
       await api.post('/user/register', body)
       mode.value = 'account'
       form.department = ''
       form.departmentId = ''
       form.majorId = ''
-      form.classNumber = ''
+      form.classId = ''
+      classes.value = []
       form.title = ''
       form.className = ''
       uni.showToast({ title: '账号已创建，请登录', icon: 'none' })
@@ -241,15 +259,15 @@ function enter(result, wechatBound) {
               <view class="form-input picker-value">{{ selectedMajor?.name || '选择本学院专业' }}⌄</view>
             </picker>
             <view v-else class="form-input picker-value muted">请先选择学院</view>
-            <text class="field-label">班级序号（选填）</text>
-            <input
+            <text class="field-label">班级（选填）</text>
+            <picker
               v-if="form.majorId"
-              v-model="form.classNumber"
-              class="form-input"
-              type="number"
-              placeholder="例如：01"
-              maxlength="20"
-            />
+              :range="classes"
+              range-key="classNumber"
+              @change="selectRegistrationClass"
+            >
+              <view class="form-input picker-value">{{ selectedClass ? `${selectedClass.classNumber}班` : (classes.length ? '选择本专业班级' : '该专业暂无可选班级') }}⌄</view>
+            </picker>
             <view v-else class="form-input picker-value muted">请先选择专业</view>
           </template>
         </view>

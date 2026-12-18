@@ -47,4 +47,25 @@ public interface ProfileCatalogMapper {
             WHERE id = #{id}
             """)
     String findMajorName(@Param("id") String id);
+
+    @Select("""
+            SELECT id
+            FROM major_class_dictionary
+            WHERE major_id = #{majorId} AND class_number = #{classNumber} AND status = 1
+            """)
+    String findEnabledClassId(@Param("majorId") String majorId, @Param("classNumber") String classNumber);
+
+    @Select("""
+            SELECT class_number
+            FROM major_class_dictionary
+            WHERE id = #{id} AND major_id = #{majorId} AND status = 1
+            """)
+    String findEnabledClassNumber(@Param("id") String id, @Param("majorId") String majorId);
+
+    @Select("""
+            SELECT class_number
+            FROM major_class_dictionary
+            WHERE id = #{id} AND major_id = #{majorId}
+            """)
+    String findClassNumber(@Param("id") String id, @Param("majorId") String majorId);
 }
