@@ -6,6 +6,7 @@
   "scripts": {
     "dev:h5": "uni",
     "build:h5": "uni build",
+    "test:ui": "playwright test",
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin",
     "build:app": "uni build -p app-plus"
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@dcloudio/types": "^3.4.8",
     "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "@playwright/test": "^1.66.1",
     "sass": "^1.77.6",
     "vite": "5.2.8"
   }

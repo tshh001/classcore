@@ -2,6 +2,9 @@ target/
 resource/
 frontend/node_modules/
 frontend/dist/
+frontend/.playwright-results/
+frontend/playwright-report/
+frontend/test-results/
 frontend/.env.local
 frontend/.env.*.local
 .env

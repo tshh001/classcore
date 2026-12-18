@@ -1,0 +1,300 @@
+import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const department = { id: 'ui-department', name: '计算机学院', status: 1, sort: 10 }
+const otherDepartment = { id: 'ui-department-other', name: '法学院', status: 1, sort: 20 }
+const major = {
+  id: 'ui-major',
+  name: '计算机科学与技术',
+  code: '0812',
+  courseNo: '081200',
+  departmentId: department.id,
+  departmentName: department.name,
+  status: 1,
+  sort: 10
+}
+const otherMajor = {
+  id: 'ui-major-other',
+  name: '法学',
+  code: '0301',
+  courseNo: '030100',
+  departmentId: otherDepartment.id,
+  departmentName: otherDepartment.name,
+  status: 1,
+  sort: 20
+}
+const course = {
+  id: 'ui-course',
+  name: 'UI 自动化测试课程',
+  courseNo: major.courseNo,
+  majorCode: major.code,
+  departmentId: department.id,
+  status: 'PUBLISHED',
+  teacherId: 'ui-teacher',
+  teacherName: '测试教师'
+}
+
+const pageCases = [
+  { path: 'pages/login/index', title: '登录页' },
+  { path: 'pages/home/index', title: '学习概览', role: 'student' },
+  { path: 'pages/courses/index', title: '课程', role: 'student' },
+  { path: 'pages/course-detail/index', title: '课程空间', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/course-members/index', title: '课程成员', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/course-applications/index', title: '加入申请', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/quiz-list/index', title: '测验', role: 'student', query: 'courseId=ui-course' },
+  { path: 'pages/quiz-attempt/index', title: '开始测验', role: 'student', query: 'quizId=ui-quiz&attemptId=ui-attempt' },
+  { path: 'pages/question-bank/index', title: '题库', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/discussion-list/index', title: '课程讨论', role: 'student', query: 'courseId=ui-course' },
+  { path: 'pages/discussion-detail/index', title: '研讨空间', role: 'student', query: 'discussionId=ui-discussion' },
+  { path: 'pages/vote-list/index', title: '课程投票', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/vote-detail/index', title: '参与投票', role: 'student', query: 'voteId=ui-vote' },
+  { path: 'pages/materials/index', title: '课程资料', role: 'student', query: 'courseId=ui-course' },
+  { path: 'pages/notifications/index', title: '通知中心', role: 'student' },
+  { path: 'pages/profile/index', title: '我的空间', role: 'student' },
+  { path: 'pages/admin/index', title: '管理工作台', role: 'admin' },
+  { path: 'pages/admin-users/index', title: '用户与角色', role: 'admin' },
+  { path: 'pages/admin-tools/index', title: '审核与系统管理', role: 'admin' }
+]
+
+function currentUser(role) {
+  return {
+    id: `ui-${role}`,
+    account: `ui-${role}`,
+    name: '自动化检查',
+    roles: [role],
+    status: 1,
+    department: department.name,
+    departmentId: department.id,
+    majorId: role === 'student' ? major.id : null,
+    major: role === 'student' ? major.name : null,
+    classNumber: role === 'student' ? '01' : null,
+    className: role === 'student' ? `${major.name} 01班` : null,
+    title: role === 'teacher' ? '讲师' : null
+  }
+}
+
+function pageResult(rows = []) {
+  return { data: rows, total: rows.length, pageNum: 1, pageSize: 20 }
+}
+
+function mockData(method, path, role) {
+  if (method !== 'GET') return path === '/courses' ? { id: 'ui-created-course' } : {}
+  if (path === '/user/captcha') return { captchaKey: 'ui-captcha', captchaImg: '' }
+  if (path === '/catalog/DEPARTMENT') return [department, otherDepartment]
+  if (path === '/catalog/MAJOR') return [major, otherMajor]
+  if (path === '/catalog/TITLE') return [{ id: 'ui-title', name: '讲师', status: 1 }]
+  if (path === '/users/me') return currentUser(role || 'student')
+  if (path === '/heartbeat') return { pendingNotifications: [] }
+  if (path === '/courses') return pageResult([course])
+  if (path.startsWith('/courses/')) {
+    const segments = path.split('/').filter(Boolean)
+    return segments.length === 2 ? { ...course, id: segments[1] } : pageResult([])
+  }
+  if (path.startsWith('/discussions/ui-discussion')) {
+    return { id: 'ui-discussion', title: '课程讨论主题', content: '测试内容', status: 'OPEN' }
+  }
+  if (path.startsWith('/votes/ui-vote')) {
+    if (path.endsWith('/results')) return { totalVoters: 1, options: [] }
+    return {
+      id: 'ui-vote',
+      title: '课程投票',
+      status: 'OPEN',
+      selectionMode: 'SINGLE',
+      options: [{ id: 'ui-vote-option', content: '选项一' }]
+    }
+  }
+  if (path.startsWith('/quizzes/ui-quiz')) {
+    return { id: 'ui-quiz', title: '随堂测验', status: 'PUBLISHED', questions: [] }
+  }
+  if (path.startsWith('/quiz-attempts/') || path.startsWith('/teacher/quiz-attempts/')) {
+    return { id: 'ui-attempt', quizId: 'ui-quiz', status: 'IN_PROGRESS', answers: [] }
+  }
+  if (path === '/admin/roles' || path === '/admin/permissions') return []
+  if (/^\/admin\/roles\/[^/]+\/permissions$/.test(path)) return []
+  if (path === '/admin/backup-policy') return { enabled: false, retentionDays: 30 }
+  if (path === '/admin/storage-policy') return { maxFileBytes: 10485760, allowedExtensions: [], retentionDays: 30 }
+  if (path === '/admin/settings') return { defaultActivityMinutes: 60, reminderMinutesBefore: 10 }
+  if (path.startsWith('/admin/statistics/overview')) return {}
+  return pageResult([])
+}
+
+async function installApiMocks(page, role) {
+  const calls = []
+  await page.route('**/core/**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const path = decodeURIComponent(url.pathname.replace(/^\/core/, ''))
+    calls.push(`${request.method()} ${path}`)
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+          'Access-Control-Allow-Headers': '*'
+        }
+      })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ code: 200, msg: 'ok', data: mockData(request.method(), path, role) })
+    })
+  })
+  return calls
+}
+
+async function openPage(page, path, role, query = '') {
+  await page.goto('/')
+  await page.waitForFunction(() => window.uni && typeof uni.setStorageSync === 'function')
+  await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/login/index')
+  if (role) {
+    await page.evaluate(user => {
+      uni.setStorageSync('tokenName', 'Authorization')
+      uni.setStorageSync('tokenValue', 'mock-session')
+      uni.setStorageSync('currentUser', user)
+    }, currentUser(role))
+    const url = `/${path}${query ? `?${query}` : ''}`
+    await page.evaluate(target => new Promise((resolve, reject) => {
+      uni.reLaunch({ url: target, success: resolve, fail: reject })
+    }), url)
+    await page.waitForFunction(expected => getCurrentPages().at(-1)?.route === expected, path)
+  }
+  await page.waitForTimeout(100)
+}
+
+test.describe('Full registered-page UI smoke', () => {
+  test('covers every route registered in pages.json', () => {
+    const registered = JSON.parse(readFileSync(new URL('../../src/pages.json', import.meta.url), 'utf8'))
+      .pages.map(page => page.path).sort()
+    expect(pageCases.map(pageCase => pageCase.path).sort()).toEqual(registered)
+  })
+
+  for (const pageCase of pageCases) {
+    test(`${pageCase.title} renders for ${pageCase.role || 'anonymous'} users`, async ({ page }) => {
+      const runtimeErrors = []
+      page.on('pageerror', error => runtimeErrors.push(error.message))
+      const calls = await installApiMocks(page, pageCase.role)
+      await openPage(page, pageCase.path, pageCase.role, pageCase.query)
+
+      const bodyText = await page.locator('body').innerText()
+      expect(bodyText.trim().length).toBeGreaterThan(20)
+      expect(calls.length).toBeGreaterThan(0)
+      if (pageCase.role) {
+        expect(await page.evaluate(() => getCurrentPages().at(-1)?.route)).toBe(pageCase.path)
+      }
+      expect(runtimeErrors).toEqual([])
+    })
+  }
+})
+
+test.describe('Core user journeys', () => {
+  test('registration links a selected college to its majors and class number', async ({ page }) => {
+    const runtimeErrors = []
+    page.on('pageerror', error => runtimeErrors.push(error.message))
+    await installApiMocks(page, null)
+    await page.goto('/')
+    await page.locator('.mode-tabs > *').nth(1).click()
+
+    await expect(page.locator('.picker-value')).toHaveCount(3)
+    await page.locator('.picker-value').nth(0).click()
+    await page.getByText(department.name, { exact: true }).last().click()
+    await expect(page.locator('.picker-value').nth(1)).toContainText('选择本学院专业')
+
+    await page.locator('.picker-value').nth(1).click()
+    await page.getByText(major.name, { exact: true }).last().click()
+    await expect(page.locator('.picker-value').nth(1)).toContainText(major.name)
+    await expect(page.locator('input[type="number"]')).toBeVisible()
+
+    await page.locator('input[type="number"]').fill('02')
+    await page.locator('.picker-value').nth(0).click()
+    await page.getByText(otherDepartment.name, { exact: true }).last().click()
+    await expect(page.locator('.picker-value').nth(1)).toContainText('选择本学院专业')
+    await expect(page.locator('input[type="number"]')).toHaveCount(0)
+    await page.locator('.picker-value').nth(1).click()
+    await page.getByText(otherMajor.name, { exact: true }).last().click()
+    await expect(page.locator('.picker-value').nth(1)).toContainText(otherMajor.name)
+    expect(runtimeErrors).toEqual([])
+  })
+
+  test('teacher creates a course with the selected six-digit code and college', async ({ page }) => {
+    const runtimeErrors = []
+    let submitted
+    page.on('pageerror', error => runtimeErrors.push(error.message))
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/core/courses')) {
+        submitted = request.postDataJSON()
+      }
+    })
+    await installApiMocks(page, 'teacher')
+    await openPage(page, 'pages/courses/index', 'teacher')
+
+    await page.locator('.create-toggle').click()
+    await page.locator('.create-card input').nth(0).fill('UI 测试课程')
+    await page.locator('.picker-value').click()
+    await page.getByText(/081200.*0812.*计算机科学与技术/).last().click()
+    await page.locator('.create-card input').nth(1).fill('2026 秋季')
+    await page.locator('.create-card .primary-button').click()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail/index')
+
+    expect(submitted).toMatchObject({
+      name: 'UI 测试课程',
+      courseNo: '081200',
+      majorCode: '0812',
+      departmentId: department.id,
+      semester: '2026 秋季'
+    })
+    expect(submitted.courseNo).toHaveLength(6)
+    expect(runtimeErrors).toEqual([])
+  })
+
+  test('student can select and submit a vote', async ({ page }) => {
+    const runtimeErrors = []
+    const calls = []
+    page.on('pageerror', error => runtimeErrors.push(error.message))
+    await installApiMocks(page, 'student')
+    page.on('request', request => {
+      if (request.url().includes('/votes/ui-vote')) calls.push(`${request.method()} ${request.url()}`)
+    })
+    await openPage(page, 'pages/vote-detail/index', 'student', 'voteId=ui-vote')
+
+    await expect(page.locator('.option')).toContainText('选项一')
+    await page.locator('.option').click()
+    await page.locator('.primary-button').click()
+    await expect(page.locator('.total-card')).toContainText('共有 1 人参与')
+    expect(calls.some(call => call.startsWith('POST ') && call.includes('/ballots'))).toBe(true)
+    expect(runtimeErrors).toEqual([])
+  })
+
+  test('home quick action navigates to courses and role-specific tools stay gated', async ({ page }) => {
+    const runtimeErrors = []
+    page.on('pageerror', error => runtimeErrors.push(error.message))
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/home/index', 'student')
+    await expect(page.locator('.admin-link, .teacher-link')).toHaveCount(0)
+    await page.locator('.hero-action').click()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/courses/index')
+    expect(runtimeErrors).toEqual([])
+  })
+
+  test('teacher and admin dashboards expose only their own tools', async ({ page }) => {
+    const runtimeErrors = []
+    page.on('pageerror', error => runtimeErrors.push(error.message))
+    await installApiMocks(page, 'teacher')
+    await openPage(page, 'pages/home/index', 'teacher')
+    await expect(page.locator('.teacher-link')).toBeVisible()
+    await expect(page.locator('.admin-link')).toHaveCount(0)
+
+    await page.evaluate(user => uni.setStorageSync('currentUser', user), currentUser('admin'))
+    await page.evaluate(() => new Promise(resolve => uni.reLaunch({
+      url: '/pages/home/index',
+      success: resolve,
+      fail: resolve
+    })))
+    await expect(page.locator('.admin-link')).toBeVisible()
+    await expect(page.locator('.teacher-link')).toBeVisible()
+    expect(runtimeErrors).toEqual([])
+  })
+})
