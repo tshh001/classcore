@@ -1,6 +1,7 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
+import SelectField from '../../components/SelectField.vue'
 import { api } from '../../services/api'
 import { isAdmin, notifyError, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
@@ -326,26 +327,22 @@ function loadMore() {
         <text class="section-title">{{ catalogForm.id ? (catalogKind === 'CLASS' ? '编辑班级' : '编辑目录项') : (catalogKind === 'CLASS' ? '新增班级' : '新增目录项') }}</text>
         <input v-if="catalogKind !== 'CLASS'" v-model="catalogForm.name" class="form-input" placeholder="名称" maxlength="100" />
         <template v-if="catalogKind === 'MAJOR'">
-          <picker
-            :range="departments.filter(item => item.status === 1)"
-            range-key="name"
-            :value="Math.max(0, departments.filter(item => item.status === 1).findIndex(item => item.id === catalogForm.departmentId))"
-            @change="catalogForm.departmentId = departments.filter(item => item.status === 1)[Number($event.detail.value)]?.id || ''"
-          >
-            <view class="form-input picker-value">{{ departments.find(item => item.id === catalogForm.departmentId)?.name || '选择所属学院' }}⌄</view>
-          </picker>
+          <SelectField
+            :model-value="catalogForm.departmentId"
+            :options="departments.filter(item => item.status === 1)"
+            placeholder="选择所属学院"
+            @change="catalogForm.departmentId = $event"
+          />
           <input v-model="catalogForm.code" class="form-input" placeholder="研究生专业代码（4 位或 6 位）" maxlength="6" />
           <input v-model="catalogForm.courseNo" class="form-input" placeholder="六位课程号（4 位专业代码后补 00）" maxlength="6" />
         </template>
         <template v-if="catalogKind === 'CLASS'">
-          <picker
-            :range="majors.filter(item => item.status === 1)"
-            range-key="name"
-            :value="Math.max(0, majors.filter(item => item.status === 1).findIndex(item => item.id === catalogForm.majorId))"
-            @change="catalogForm.majorId = majors.filter(item => item.status === 1)[Number($event.detail.value)]?.id || ''"
-          >
-            <view class="form-input picker-value">{{ majors.find(item => item.id === catalogForm.majorId)?.name || '选择所属专业' }}⌄</view>
-          </picker>
+          <SelectField
+            :model-value="catalogForm.majorId"
+            :options="majors.filter(item => item.status === 1)"
+            placeholder="选择所属专业"
+            @change="catalogForm.majorId = $event"
+          />
           <input v-model="catalogForm.classNumber" class="form-input" type="number" placeholder="班级序号，例如 03" maxlength="20" />
         </template>
         <view class="filter-row">

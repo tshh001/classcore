@@ -1,6 +1,7 @@
 <script setup>
 import { onLoad } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
+import SelectField from '../../components/SelectField.vue'
 import { api } from '../../services/api'
 import { notifyError } from '../../services/format'
 
@@ -86,17 +87,17 @@ function selectRegistrationRole(roleCode) {
   }
 }
 
-function selectRegistrationDepartment(event) {
-  const department = departments.value[Number(event.detail.value)]
+function selectRegistrationDepartment(departmentId) {
+  const department = departments.value.find(item => item.id === departmentId)
   form.department = department?.name || ''
-  form.departmentId = department?.id || ''
+  form.departmentId = departmentId || ''
   form.majorId = ''
   form.classId = ''
   classes.value = []
 }
 
-async function selectRegistrationMajor(event) {
-  form.majorId = availableMajors.value[Number(event.detail.value)]?.id || ''
+async function selectRegistrationMajor(majorId) {
+  form.majorId = majorId || ''
   form.classId = ''
   classes.value = []
   if (!form.majorId) return
@@ -108,19 +109,21 @@ async function selectRegistrationMajor(event) {
   }
 }
 
-function selectRegistrationClass(event) {
-  form.classId = classes.value[Number(event.detail.value)]?.id || ''
+function selectRegistrationClass(classId) {
+  form.classId = classId || ''
 }
 
-function selectRegistrationTitle(event) {
-  form.title = titles.value[Number(event.detail.value)]?.name || ''
+function selectRegistrationTitle(titleName) {
+  form.title = titleName || ''
 }
 
 const availableMajors = computed(() => majors.value.filter(item =>
   item.departmentId === form.departmentId && item.status === 1
 ))
-const selectedMajor = computed(() => availableMajors.value.find(item => item.id === form.majorId))
-const selectedClass = computed(() => classes.value.find(item => item.id === form.classId))
+const selectableClasses = computed(() => classes.value.map(item => ({
+  ...item,
+  displayLabel: `${item.classNumber}班`
+})))
 
 async function submitAccount(register = false) {
   if (busy.value) return
@@ -239,36 +242,42 @@ function enter(result, wechatBound) {
             </view>
           </view>
           <text class="field-label">学院（选填）</text>
-          <picker :range="departments" range-key="name" @change="selectRegistrationDepartment">
-            <view class="form-input picker-value">{{ form.department || (registrationCatalogsLoading ? '正在加载学院…' : '从目录选择学院') }}⌄</view>
-          </picker>
+          <SelectField
+            :model-value="form.departmentId"
+            :options="departments"
+            :disabled="registrationCatalogsLoading"
+            placeholder="从目录选择学院"
+            @change="selectRegistrationDepartment"
+          />
           <template v-if="form.roleCode === 'teacher'">
             <text class="field-label">职称（选填）</text>
-            <picker :range="titles" range-key="name" @change="selectRegistrationTitle">
-              <view class="form-input picker-value">{{ form.title || (registrationCatalogsLoading ? '正在加载职称…' : '从目录选择职称') }}⌄</view>
-            </picker>
+            <SelectField
+              :model-value="form.title"
+              :options="titles"
+              :disabled="registrationCatalogsLoading"
+              value-key="name"
+              placeholder="从目录选择职称"
+              @change="selectRegistrationTitle"
+            />
           </template>
           <template v-else>
             <text class="field-label">专业（选填）</text>
-            <picker
-              v-if="form.departmentId"
-              :range="availableMajors"
-              range-key="name"
+            <SelectField
+              :model-value="form.majorId"
+              :options="availableMajors"
+              :disabled="!form.departmentId"
+              placeholder="请先选择学院"
               @change="selectRegistrationMajor"
-            >
-              <view class="form-input picker-value">{{ selectedMajor?.name || '选择本学院专业' }}⌄</view>
-            </picker>
-            <view v-else class="form-input picker-value muted">请先选择学院</view>
+            />
             <text class="field-label">班级（选填）</text>
-            <picker
-              v-if="form.majorId"
-              :range="classes"
-              range-key="classNumber"
+            <SelectField
+              :model-value="form.classId"
+              :options="selectableClasses"
+              label-key="displayLabel"
+              :disabled="!form.majorId || !selectableClasses.length"
+              :placeholder="!form.majorId ? '请先选择专业' : '该专业暂无可选班级'"
               @change="selectRegistrationClass"
-            >
-              <view class="form-input picker-value">{{ selectedClass ? `${selectedClass.classNumber}班` : (classes.length ? '选择本专业班级' : '该专业暂无可选班级') }}⌄</view>
-            </picker>
-            <view v-else class="form-input picker-value muted">请先选择专业</view>
+            />
           </template>
         </view>
       </template>
