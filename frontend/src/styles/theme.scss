@@ -20,7 +20,7 @@ page {
 
 .app-shell {
   width: 100%;
-  max-width: 1040rpx;
+  max-width: 920rpx;
   min-height: 100vh;
   margin: 0 auto;
   padding: 38rpx 34rpx calc(58rpx + env(safe-area-inset-bottom));
@@ -204,6 +204,7 @@ page {
 
 @media screen and (min-width: 768px) {
   .app-shell {
+    max-width: 760px;
     padding-right: 56rpx;
     padding-left: 56rpx;
   }

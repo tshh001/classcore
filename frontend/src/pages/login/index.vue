@@ -1,7 +1,6 @@
 <script setup>
 import { onLoad } from '@dcloudio/uni-app'
-import { computed, reactive, ref } from 'vue'
-import SelectField from '../../components/SelectField.vue'
+import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { api } from '../../services/api'
 import { notifyError } from '../../services/format'
 
@@ -12,20 +11,8 @@ const form = reactive({
   account: '',
   password: '',
   captchaCode: '',
-  roleCode: 'student',
-  department: '',
-  departmentId: '',
-  majorId: '',
-  classId: '',
-  title: '',
-  className: ''
+  roleCode: 'student'
 })
-const departments = ref([])
-const majors = ref([])
-const classes = ref([])
-const titles = ref([])
-const registrationCatalogsLoaded = ref(false)
-const registrationCatalogsLoading = ref(false)
 const registrationRoles = [
   { code: 'student', label: '学生', description: '加入课程并参与学习活动' },
   { code: 'teacher', label: '教师', description: '创建课程并管理本人负责的课程' }
@@ -53,77 +40,11 @@ async function refreshCaptcha() {
 
 function changeMode(nextMode) {
   mode.value = nextMode
-  if (nextMode === 'register') loadRegistrationCatalogs()
-}
-
-async function loadRegistrationCatalogs() {
-  if (registrationCatalogsLoaded.value || registrationCatalogsLoading.value) return
-  registrationCatalogsLoading.value = true
-  try {
-    const [departmentItems, titleItems, majorItems] = await Promise.all([
-      api.get('/catalog/DEPARTMENT'),
-      api.get('/catalog/TITLE'),
-      api.get('/catalog/MAJOR')
-    ])
-    departments.value = Array.isArray(departmentItems) ? departmentItems : []
-    titles.value = Array.isArray(titleItems) ? titleItems : []
-    majors.value = Array.isArray(majorItems) ? majorItems : []
-    registrationCatalogsLoaded.value = true
-  } catch (error) {
-    notifyError(error)
-  } finally {
-    registrationCatalogsLoading.value = false
-  }
 }
 
 function selectRegistrationRole(roleCode) {
   form.roleCode = roleCode
-  if (roleCode === 'student') form.title = ''
-  else {
-    form.majorId = ''
-    form.classId = ''
-    classes.value = []
-    form.className = ''
-  }
 }
-
-function selectRegistrationDepartment(departmentId) {
-  const department = departments.value.find(item => item.id === departmentId)
-  form.department = department?.name || ''
-  form.departmentId = departmentId || ''
-  form.majorId = ''
-  form.classId = ''
-  classes.value = []
-}
-
-async function selectRegistrationMajor(majorId) {
-  form.majorId = majorId || ''
-  form.classId = ''
-  classes.value = []
-  if (!form.majorId) return
-  try {
-    const items = await api.get(`/catalog/CLASS?majorId=${encodeURIComponent(form.majorId)}`)
-    classes.value = Array.isArray(items) ? items : []
-  } catch (error) {
-    notifyError(error)
-  }
-}
-
-function selectRegistrationClass(classId) {
-  form.classId = classId || ''
-}
-
-function selectRegistrationTitle(titleName) {
-  form.title = titleName || ''
-}
-
-const availableMajors = computed(() => majors.value.filter(item =>
-  item.departmentId === form.departmentId && item.status === 1
-))
-const selectableClasses = computed(() => classes.value.map(item => ({
-  ...item,
-  displayLabel: `${item.classNumber}班`
-})))
 
 async function submitAccount(register = false) {
   if (busy.value) return
@@ -137,22 +58,9 @@ async function submitAccount(register = false) {
     }
     if (register) {
       body.roleCode = form.roleCode
-      body.department = form.department
-      body.departmentId = form.departmentId
-      body.title = form.roleCode === 'teacher' ? form.title : ''
-      body.majorId = form.roleCode === 'student' ? form.majorId : ''
-      body.classId = form.roleCode === 'student' ? form.classId : ''
-      body.className = ''
       await api.post('/user/register', body)
       mode.value = 'account'
-      form.department = ''
-      form.departmentId = ''
-      form.majorId = ''
-      form.classId = ''
-      classes.value = []
-      form.title = ''
-      form.className = ''
-      uni.showToast({ title: '账号已创建，请登录', icon: 'none' })
+      uni.showToast({ title: '账号已创建，登录后完善资料', icon: 'none' })
       await refreshCaptcha()
       return
     }
@@ -164,6 +72,34 @@ async function submitAccount(register = false) {
     busy.value = false
   }
 }
+
+function submitCurrentMode() {
+  if (mode.value === 'wechat') {
+    // #ifdef MP-WEIXIN
+    submitWechat()
+    // #endif
+    return
+  }
+  submitAccount(mode.value === 'register')
+}
+
+function handleKeyboardShortcut(event) {
+  if (event.key !== 'Enter' || event.repeat || busy.value) return
+  event.preventDefault()
+  submitCurrentMode()
+}
+
+onMounted(() => {
+  // #ifdef H5
+  window.addEventListener('keydown', handleKeyboardShortcut)
+  // #endif
+})
+
+onUnmounted(() => {
+  // #ifdef H5
+  window.removeEventListener('keydown', handleKeyboardShortcut)
+  // #endif
+})
 
 // #ifdef MP-WEIXIN
 async function submitWechat() {
@@ -220,7 +156,7 @@ function enter(result, wechatBound) {
 
       <text class="card-title">{{ mode === 'wechat' ? '微信继续' : mode === 'register' ? '创建你的账号' : '欢迎回来' }}</text>
       <text class="card-subtitle">用一个账号，连接你的全部课程</text>
-      <text v-if="mode === 'register'" class="registration-role-hint">选择注册身份后，系统将按对应角色开放功能。管理员账号仅由现有管理员管理，不能公开注册。</text>
+      <text v-if="mode === 'register'" class="registration-role-hint">这里只选择身份。注册后可在“我的空间”补充学院、专业、班级或职称；管理员账号由数据库脚本创建。</text>
 
       <template v-if="mode !== 'wechat'">
         <text class="field-label">账号</text>
@@ -228,7 +164,6 @@ function enter(result, wechatBound) {
         <text class="field-label">密码</text>
         <input v-model="form.password" class="form-input" password placeholder="至少 8 位" maxlength="72" />
         <view v-if="mode === 'register'" class="registration-role-picker">
-          <text class="field-label">注册身份</text>
           <view class="registration-role-options">
             <view
               v-for="role in registrationRoles"
@@ -241,50 +176,12 @@ function enter(result, wechatBound) {
               <text class="registration-role-description">{{ role.description }}</text>
             </view>
           </view>
-          <text class="field-label">学院（选填）</text>
-          <SelectField
-            :model-value="form.departmentId"
-            :options="departments"
-            :disabled="registrationCatalogsLoading"
-            placeholder="从目录选择学院"
-            @change="selectRegistrationDepartment"
-          />
-          <template v-if="form.roleCode === 'teacher'">
-            <text class="field-label">职称（选填）</text>
-            <SelectField
-              :model-value="form.title"
-              :options="titles"
-              :disabled="registrationCatalogsLoading"
-              value-key="name"
-              placeholder="从目录选择职称"
-              @change="selectRegistrationTitle"
-            />
-          </template>
-          <template v-else>
-            <text class="field-label">专业（选填）</text>
-            <SelectField
-              :model-value="form.majorId"
-              :options="availableMajors"
-              :disabled="!form.departmentId"
-              placeholder="请先选择学院"
-              @change="selectRegistrationMajor"
-            />
-            <text class="field-label">班级（选填）</text>
-            <SelectField
-              :model-value="form.classId"
-              :options="selectableClasses"
-              label-key="displayLabel"
-              :disabled="!form.majorId || !selectableClasses.length"
-              :placeholder="!form.majorId ? '请先选择专业' : '该专业暂无可选班级'"
-              @change="selectRegistrationClass"
-            />
-          </template>
         </view>
       </template>
 
       <text v-else class="wechat-hint">使用已绑定的微信账号进入学习空间</text>
       <view class="captcha-row">
-        <input v-model="form.captchaCode" class="form-input captcha-field" placeholder="输入图形验证码" maxlength="8" />
+        <input v-model="form.captchaCode" class="form-input captcha-field" placeholder="输入图形验证码" maxlength="8" confirm-type="done" @confirm="submitCurrentMode" />
         <image class="captcha-image" :src="captcha.captchaImg" mode="aspectFill" @tap="refreshCaptcha" />
       </view>
 
@@ -295,6 +192,7 @@ function enter(result, wechatBound) {
         {{ mode === 'register' ? '创建账号' : '登录' }}
       </button>
       <text class="hint" @tap="refreshCaptcha">验证码看不清？轻触图片刷新</text>
+      <text class="shortcut-hint">Enter 快速提交</text>
       <!-- #ifdef MP-WEIXIN -->
       <text v-if="mode === 'wechat'" class="hint">首次使用微信，请先账号登录后绑定</text>
       <!-- #endif -->
@@ -343,9 +241,10 @@ function enter(result, wechatBound) {
 .wechat-button { background: #315a46; }
 .wechat-glyph { margin-right: 16rpx; color: #c7df8c; font: 700 32rpx Georgia, serif; }
 .hint { display: block; margin-top: 18rpx; color: #8c8f87; font-size: 20rpx; text-align: center; }
+.shortcut-hint { display: block; margin-top: 8rpx; color: #aaa99f; font-size: 17rpx; text-align: center; }
 .login-footer { display: flex; justify-content: space-between; margin-top: 34rpx; color: #a0a097; font-size: 17rpx; letter-spacing: 1rpx; }
 @media screen and (min-width: 768px) {
-  .login-shell { max-width: 620px; margin: 0 auto; padding-top: 8vh; }
+  .login-shell { max-width: 520px; margin: 0 auto; padding-top: 6vh; }
   .hero-copy { margin-top: 80px; }
   .login-card { padding: 16px 28px 30px; }
 }

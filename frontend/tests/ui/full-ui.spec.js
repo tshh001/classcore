@@ -222,7 +222,7 @@ test.describe('Full registered-page UI smoke', () => {
 })
 
 test.describe('Core user journeys', () => {
-  test('registration links a selected college to its majors and class number', async ({ page }) => {
+  test('registration requests only account credentials and a role', async ({ page }) => {
     const runtimeErrors = []
     let submitted
     page.on('request', request => {
@@ -235,40 +235,45 @@ test.describe('Core user journeys', () => {
     await page.goto('/')
     await page.locator('.mode-tabs > *').nth(1).click()
 
-    const selects = page.locator('.login-card .el-select')
-    await expect(selects).toHaveCount(3)
-    await selects.nth(0).click()
-    await page.locator('.classcore-select-popper').getByText(department.name, { exact: true }).click()
-    await expect(selects.nth(1)).toContainText('请先选择学院')
-
-    await selects.nth(1).click()
-    await page.locator('.classcore-select-popper').getByText(major.name, { exact: true }).click()
-    await expect(selects.nth(1)).toContainText(major.name)
-    await selects.nth(2).click()
-    await page.locator('.classcore-select-popper').getByText('02班', { exact: true }).click()
-    await expect(selects.nth(2)).toContainText('02班')
-
-    await selects.nth(0).click()
-    await page.locator('.classcore-select-popper').getByText(otherDepartment.name, { exact: true }).click()
-    await expect(selects.nth(1)).toContainText('请先选择学院')
-    await expect(selects.nth(2)).toContainText('请先选择专业')
-    await selects.nth(1).click()
-    await page.locator('.classcore-select-popper').getByText(otherMajor.name, { exact: true }).click()
-    await expect(selects.nth(1)).toContainText(otherMajor.name)
-    await selects.nth(2).click()
-    await page.locator('.classcore-select-popper').getByText('02班', { exact: true }).click()
+    await expect(page.locator('.login-card .el-select')).toHaveCount(0)
+    await page.getByText('教师', { exact: true }).click()
     const textboxes = page.locator('.login-card').getByRole('textbox')
     await textboxes.nth(0).fill('ui-student')
     await textboxes.nth(1).fill('password123')
     await textboxes.nth(2).fill('1234')
     await page.locator('.login-card .primary-button').click()
     await expect.poll(() => submitted).toBeTruthy()
-    expect(submitted).toMatchObject({
-      departmentId: otherDepartment.id,
-      majorId: otherMajor.id,
-      classId: 'ui-class-other-02'
-    })
+    expect(submitted).toMatchObject({ roleCode: 'teacher' })
+    expect(submitted).not.toHaveProperty('departmentId')
+    expect(submitted).not.toHaveProperty('majorId')
+    expect(submitted).not.toHaveProperty('classId')
     expect(runtimeErrors).toEqual([])
+  })
+
+  test('Enter submits the active login form', async ({ page }) => {
+    let submitted
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/core/auth/login')) {
+        submitted = request.postDataJSON()
+      }
+    })
+    await installApiMocks(page, null)
+    await page.goto('/')
+    const textboxes = page.locator('.login-card').getByRole('textbox')
+    await textboxes.nth(0).fill('ui-student')
+    await textboxes.nth(1).fill('password123')
+    await textboxes.nth(2).fill('1234')
+    await textboxes.nth(2).press('Enter')
+    await expect.poll(() => submitted).toBeTruthy()
+    expect(submitted).toMatchObject({ account: 'ui-student', captchaCode: '1234' })
+  })
+
+  test('desktop pages keep a compact content width', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/home/index', 'student')
+    const width = await page.locator('.app-shell').evaluate(element => element.getBoundingClientRect().width)
+    expect(width).toBeLessThanOrEqual(760)
   })
 
   test('administrator can add another class to a major', async ({ page }) => {

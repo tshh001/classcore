@@ -27,7 +27,6 @@ public class WebConfig implements WebMvcConfigurer {
                         "/auth/wechat/login",
                         "/user/captcha",
                         "/user/register",
-                        "/user/bootstrap-admin",
                         "/catalog/DEPARTMENT",
                         "/catalog/TITLE",
                         "/catalog/MAJOR",
@@ -48,7 +47,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addMapping("/**")
                 .allowedOrigins(origins)
                 .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                .allowedHeaders("Authorization", "Content-Type", "Accept", "X-ClassCore-Bootstrap-Token")
+                .allowedHeaders("Authorization", "Content-Type", "Accept")
                 .maxAge(3600);
     }
 }

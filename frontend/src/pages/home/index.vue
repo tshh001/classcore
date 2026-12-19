@@ -145,5 +145,5 @@ function openAdmin() {
 .admin-link { display: flex; justify-content: space-between; margin-top: 14rpx; padding: 20rpx; color: var(--forest); font-size: 21rpx; }
 .teacher-link { display: flex; justify-content: space-between; margin-top: 14rpx; padding: 20rpx; color: var(--forest); font-size: 21rpx; }
 .footnote { margin-top: 34rpx; color: #92958b; font-size: 16rpx; letter-spacing: 1rpx; }
-@media screen and (min-width: 768px) { .home-page { max-width: 820px; } .hero { min-height: 300px; padding: 36px; } }
+@media screen and (min-width: 768px) { .home-page { max-width: 760px; } .hero { min-height: 300px; padding: 36px; } }
 </style>

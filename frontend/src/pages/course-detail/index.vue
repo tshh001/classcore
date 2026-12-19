@@ -157,5 +157,5 @@ function viewApplications() {
 .meta-label { color: #94968e; font-size: 17rpx; }
 .meta-value { max-width: 300rpx; margin-top: 8rpx; overflow: hidden; color: #414a42; font-size: 19rpx; text-overflow: ellipsis; white-space: nowrap; }
 .loading { padding: 50rpx; color: var(--muted); text-align: center; }
-@media screen and (min-width: 768px) { .detail-page { max-width: 900px; } .activity-grid { grid-template-columns: repeat(3, 1fr); } }
+@media screen and (min-width: 768px) { .detail-page { max-width: 760px; } .activity-grid { grid-template-columns: repeat(3, 1fr); } }
 </style>

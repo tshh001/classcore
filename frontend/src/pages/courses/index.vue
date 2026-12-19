@@ -324,5 +324,5 @@ function statusLabel(status) {
 .application-row .muted { display: block; margin-top: 5rpx; color: #999b93; font-size: 15rpx; }
 .application-status { color: var(--clay); font-size: 17rpx; }
 .application-status.approved { color: #5a705e; }
-@media screen and (min-width: 768px) { .courses-page { max-width: 820px; } .course-list { display: grid; grid-template-columns: repeat(2, 1fr); } }
+@media screen and (min-width: 768px) { .courses-page { max-width: 760px; } .course-list { display: grid; grid-template-columns: repeat(2, 1fr); } }
 </style>
