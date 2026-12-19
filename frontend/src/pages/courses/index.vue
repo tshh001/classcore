@@ -9,6 +9,7 @@ import { usePageTransition } from '../../services/page-transition'
 
 const courses = ref([])
 const majors = ref([])
+const classes = ref([])
 const pageEntering = usePageTransition()
 const applicationPage = usePagedList(10)
 const applications = applicationPage.items
@@ -20,7 +21,10 @@ const keyword = ref('')
 const joinCode = ref('')
 const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
-const courseForm = reactive({ name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '', departmentId: '' })
+const courseForm = reactive({
+  name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '',
+  departmentId: '', classId: ''
+})
 const majorOptions = computed(() => majors.value.map(item => ({
   ...item,
   displayLabel: `${item.courseNo} · 考研代码 ${item.code} · ${item.name}`
@@ -28,6 +32,11 @@ const majorOptions = computed(() => majors.value.map(item => ({
 const selectedMajor = computed(() => majors.value.find(item =>
   item.code === courseForm.majorCode && item.courseNo === courseForm.courseNo
 ))
+const classOptions = computed(() => classes.value.map(item => ({
+  ...item,
+  displayLabel: `${item.classNumber}班`
+})))
+const selectedClass = computed(() => classes.value.find(item => item.id === courseForm.classId))
 const pageNum = ref(1)
 const total = ref(0)
 
@@ -91,12 +100,25 @@ async function applyWithCode() {
   }
 }
 
-function selectMajor(majorId) {
+async function selectMajor(majorId) {
   const major = majors.value.find(item => item.id === majorId)
-  if (!major) return
+  courseForm.classId = ''
+  classes.value = []
+  if (!major) {
+    courseForm.courseNo = ''
+    courseForm.majorCode = ''
+    courseForm.departmentId = ''
+    return
+  }
   courseForm.courseNo = major.courseNo
   courseForm.majorCode = major.code
   courseForm.departmentId = major.departmentId
+  try {
+    const result = await api.get(`/catalog/CLASS?majorId=${encodeURIComponent(major.id)}`)
+    classes.value = Array.isArray(result) ? result.filter(item => item.status === 1) : []
+  } catch (error) {
+    notifyError(error)
+  }
 }
 
 async function createCourse() {
@@ -104,7 +126,10 @@ async function createCourse() {
     return uni.showToast({ title: '课程名称和学期不能为空', icon: 'none' })
   }
   if (!selectedMajor.value) {
-    return uni.showToast({ title: '请先选择专业课程号', icon: 'none' })
+    return uni.showToast({ title: '请先选择专业', icon: 'none' })
+  }
+  if (!selectedClass.value) {
+    return uni.showToast({ title: '请选择该专业下的教学班', icon: 'none' })
   }
   try {
     const result = await api.post('/courses', {
@@ -112,11 +137,16 @@ async function createCourse() {
       courseNo: courseForm.courseNo,
       majorCode: courseForm.majorCode,
       departmentId: courseForm.departmentId,
+      classId: courseForm.classId,
       semester: courseForm.semester.trim(),
       assessmentMethod: courseForm.assessmentMethod.trim()
     })
     showCreate.value = false
-    Object.assign(courseForm, { name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '', departmentId: '' })
+    Object.assign(courseForm, {
+      name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '',
+      departmentId: '', classId: ''
+    })
+    classes.value = []
     await loadCourses(true)
     uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(result.id)}` })
   } catch (error) {
@@ -141,16 +171,16 @@ function statusLabel(status) {
       <text class="search-action" @tap="loadCourses(true)">搜索</text>
     </view>
     <view class="join-row">
-      <view class="join-copy"><text class="join-title">加入一个班级</text><text class="muted">输入老师分享的班级加入码</text></view>
-      <input v-model="joinCode" class="join-input" placeholder="班级加入码" maxlength="100" />
-      <button class="join-button" @tap="applyWithCode">加入</button>
+      <view class="join-copy"><text class="join-title">加入课程教学班</text><text class="muted">输入授课教师分享的 8 位加入码</text></view>
+      <input v-model="joinCode" class="join-input" placeholder="8 位加入码" maxlength="100" />
+      <button class="join-button" @tap="applyWithCode">申请加入</button>
     </view>
-    <text class="join-note">六位专业课程号可以被不同教师复用；加入码只对应一个具体课程班级。</text>
+    <text class="join-note">加入码只对应一个教师创建的课程教学班；提交后需由授课教师审核。</text>
 
     <view class="row-between course-heading"><text>我的课程</text><text>{{ total }} 门</text></view>
     <view v-if="courses.length" class="course-list">
       <view v-for="course in courses" :key="course.id" class="course-card surface" @tap="openCourse(course)">
-        <view class="course-card-head"><text class="course-mark">{{ course.courseNo ? `课程号 ${course.courseNo} · 考研代码 ${course.majorCode}` : '课程班级' }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
+        <view class="course-card-head"><text class="course-mark">{{ course.courseNo ? `专业号 ${course.courseNo} · ${course.classNumber ? `${course.classNumber}班` : '历史课程'}` : '课程教学班' }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
         <text class="semester">{{ course.semester || '课程空间' }}</text>
         <text class="course-name">{{ course.name }}</text>
         <view class="bottom-line"><text>{{ course.assessmentMethod || '持续学习' }}</text><text class="arrow">↗</text></view>
@@ -163,7 +193,10 @@ function statusLabel(status) {
     <view v-if="applications.length" class="applications">
       <view class="row-between course-heading"><text>加入申请</text><text>{{ applicationTotal }} 条</text></view>
       <view v-for="application in applications" :key="application.id" class="surface application-row">
-        <view><text class="application-title">{{ application.courseName || application.courseId }}</text><text class="muted">{{ application.createdAt }}</text></view>
+        <view>
+          <text class="application-title">{{ application.courseName || application.courseId }}</text>
+          <text class="muted">{{ application.classNumber ? `${application.classNumber}班 · ` : '' }}{{ application.createdAt }}</text>
+        </view>
         <text :class="['application-status', { approved: application.status === 'APPROVED' }]">{{ application.status === 'PENDING' ? '待审核' : application.status === 'APPROVED' ? '已通过' : application.status === 'REJECTED' ? '未通过' : application.status }}</text>
       </view>
       <view class="pagination-control">
@@ -183,11 +216,19 @@ function statusLabel(status) {
         :model-value="selectedMajor?.id || ''"
         :options="majorOptions"
         label-key="displayLabel"
-        placeholder="选择专业课程号（6位）"
+        placeholder="选择所属专业"
         @change="selectMajor"
       />
       <text v-else class="major-empty">专业目录尚无启用项，请联系管理员补充。</text>
-      <text class="major-note">专业代码依照研究生教育学科专业目录；六位课程号仅用于专业归类，不代表班级。</text>
+      <SelectField
+        :model-value="courseForm.classId"
+        :options="classOptions"
+        label-key="displayLabel"
+        :disabled="!selectedMajor"
+        :placeholder="selectedMajor ? '选择教学班' : '请先选择专业'"
+        @change="courseForm.classId = $event"
+      />
+      <text class="major-note">专业和班级由管理员维护；创建后系统会自动生成该课程教学班的唯一加入码。</text>
       <input v-model="courseForm.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />
       <input v-model="courseForm.assessmentMethod" class="form-input" placeholder="考核方式（可选）" maxlength="100" />
       <button class="primary-button" @tap="createCourse">保存草稿</button>

@@ -24,7 +24,7 @@ public interface CourseService {
 
     SaResult submitReview(String courseId);
 
-    SaResult updateJoinCode(String courseId, JoinCode request);
+    SaResult refreshJoinCode(String courseId);
 
     SaResult apply(JoinCode request);
 

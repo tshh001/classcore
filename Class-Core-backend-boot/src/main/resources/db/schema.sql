@@ -93,6 +93,7 @@ CREATE TABLE course (
     name VARCHAR(200) NOT NULL COMMENT '名称或显示标题。',
     course_no CHAR(6) COMMENT '六位专业课程号，可由不同教师的不同班级复用。',
     major_code VARCHAR(6) COMMENT '对应的研究生教育学科专业目录代码。',
+    class_id VARCHAR(64) COMMENT '对应的专业班级字典项 id；历史课程允许为空。',
     semester VARCHAR(50) NOT NULL COMMENT '课程所属学期，如 2026-2027-1。',
     department_id VARCHAR(64) COMMENT '课程所属院系字典项 id。',
     category_id VARCHAR(64) COMMENT '课程分类字典项 id。',
@@ -104,6 +105,7 @@ CREATE TABLE course (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '记录最后更新时间。',
     KEY idx_course_course_no (course_no),
+    KEY idx_course_class (class_id),
     FOREIGN KEY (teacher_id) REFERENCES sys_user(id),
     FOREIGN KEY (department_id) REFERENCES department_dictionary(id),
     FOREIGN KEY (category_id) REFERENCES catalog_item(id)

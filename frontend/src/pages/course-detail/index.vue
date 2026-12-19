@@ -6,8 +6,7 @@ import { canManageCourse, notifyError, requireSession } from '../../services/for
 
 const courseId = ref('')
 const course = ref(null)
-const joinCode = ref('')
-const showJoinCode = ref(false)
+const refreshingJoinCode = ref(false)
 const activities = [
   { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quiz-list', color: 'sand' },
   { title: '题库', subtitle: '知识点与练习题', route: 'question-bank', color: 'clay' },
@@ -41,13 +40,33 @@ async function submitReview() {
   } catch (error) { notifyError(error) }
 }
 
-async function saveJoinCode() {
-  if (joinCode.value.trim().length < 6) return uni.showToast({ title: '班级加入码至少需要 6 个字符', icon: 'none' })
+async function refreshJoinCode() {
+  const confirmed = !course.value?.joinCode || await new Promise(resolve => uni.showModal({
+    title: '重新生成加入码',
+    content: '旧加入码将立即失效，是否继续？',
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  refreshingJoinCode.value = true
   try {
-    await api.put(`/courses/${encodeURIComponent(courseId.value)}/join-code`, { joinCode: joinCode.value.trim() })
-    showJoinCode.value = false
-    uni.showToast({ title: '班级加入码已更新', icon: 'success' })
-  } catch (error) { notifyError(error) }
+    const result = await api.put(`/courses/${encodeURIComponent(courseId.value)}/join-code`)
+    course.value.joinCode = result.joinCode
+    uni.showToast({ title: '已生成新的加入码', icon: 'success' })
+  } catch (error) {
+    notifyError(error)
+  } finally {
+    refreshingJoinCode.value = false
+  }
+}
+
+function copyJoinCode() {
+  if (!course.value?.joinCode) return
+  uni.setClipboardData({
+    data: course.value.joinCode,
+    success: () => uni.showToast({ title: '加入码已复制', icon: 'success' }),
+    fail: () => uni.showToast({ title: '复制失败，请手动记录', icon: 'none' })
+  })
 }
 
 function managePeople() {
@@ -76,11 +95,14 @@ function viewApplications() {
         <button class="secondary-button" @tap="viewApplications">加入申请</button>
       </view>
       <view v-if="canManage" class="join-code-card surface">
-        <view><text class="join-title">班级加入码</text><text class="muted">此码只用于申请加入当前课程班级</text></view>
-        <button class="text-action" @tap="showJoinCode = !showJoinCode">{{ showJoinCode ? '收起' : '设置' }}</button>
-        <view v-if="showJoinCode" class="join-code-form">
-          <input v-model="joinCode" class="form-input" placeholder="输入 6–100 位班级加入码" maxlength="100" />
-          <button class="primary-button" @tap="saveJoinCode">保存班级加入码</button>
+        <view class="join-code-copy">
+          <text class="join-title">课程教学班加入码</text>
+          <text class="join-code-value">{{ course.joinCode || '尚未生成' }}</text>
+          <text class="muted">系统生成的 8 位唯一代码；学生提交后仍需教师审核</text>
+        </view>
+        <view class="join-code-actions">
+          <button v-if="course.joinCode" class="secondary-button" @tap="copyJoinCode">复制</button>
+          <button class="primary-button" :loading="refreshingJoinCode" @tap="refreshJoinCode">{{ course.joinCode ? '重新生成' : '生成加入码' }}</button>
         </view>
       </view>
 
@@ -94,8 +116,9 @@ function viewApplications() {
         </view>
       </view>
       <view class="course-meta surface">
-        <view><text class="meta-label">六位专业课程号</text><text class="meta-value">{{ course.courseNo || '旧课程未设置' }}</text></view>
+        <view><text class="meta-label">六位专业号</text><text class="meta-value">{{ course.courseNo || '旧课程未设置' }}</text></view>
         <view><text class="meta-label">研究生专业代码</text><text class="meta-value">{{ course.majorCode || '旧课程未设置' }}</text></view>
+        <view><text class="meta-label">教学班</text><text class="meta-value">{{ course.classNumber ? `${course.classNumber}班` : '历史课程未关联' }}</text></view>
         <view><text class="meta-label">授课教师</text><text class="meta-value">{{ course.teacherId }}</text></view>
         <view><text class="meta-label">考核方式</text><text class="meta-value">{{ course.assessmentMethod || '未设置' }}</text></view>
       </view>
@@ -113,13 +136,14 @@ function viewApplications() {
 .course-monogram { position: absolute; right: 4rpx; bottom: -96rpx; color: rgba(41,61,52,.08); font: 390rpx/1 Georgia, serif; }
 .management-row { display: flex; gap: 10rpx; margin-top: 15rpx; }
 .management-row button { min-width: 0; flex: 1; height: 66rpx; margin: 0; padding: 0 8rpx; font-size: 18rpx; }
-.join-code-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 16rpx; padding: 18rpx; }
+.join-code-card { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 16rpx; padding: 20rpx; }
+.join-code-copy { min-width: 0; flex: 1; }
 .join-title, .muted { display: block; }
 .join-title { color: #3d473f; font-size: 21rpx; font-weight: 600; }
+.join-code-value { display: block; margin: 10rpx 0 7rpx; color: var(--forest); font: 700 34rpx/1 Georgia, serif; letter-spacing: 5rpx; }
 .join-code-card .muted { margin-top: 6rpx; font-size: 17rpx; }
-.text-action { margin: 0; padding: 8rpx 16rpx; background: transparent; color: var(--clay); font-size: 20rpx; }
-.join-code-form { width: 100%; }
-.join-code-form .primary-button { min-height: 72rpx; }
+.join-code-actions { display: flex; flex-direction: column; gap: 8rpx; }
+.join-code-actions button { min-width: 150rpx; min-height: 62rpx; margin: 0; font-size: 18rpx; }
 .section-head { margin: 35rpx 0 16rpx; }
 .section-title { display: block; margin-top: 7rpx; color: var(--ink); font: 500 34rpx Georgia, serif; }
 .activity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13rpx; }

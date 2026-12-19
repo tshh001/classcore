@@ -15,12 +15,15 @@ import com.tshh.classCore.course.entity.CatalogItem;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseJoinApplication;
 import com.tshh.classCore.course.entity.CourseMember;
+import com.tshh.classCore.course.entity.MajorClassDictionary;
+import com.tshh.classCore.course.entity.MajorDictionary;
 import com.tshh.classCore.course.entity.dto.CourseDtos.*;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
 import com.tshh.classCore.course.mapper.CourseJoinApplicationMapper;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.course.mapper.MajorClassDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
 import com.tshh.classCore.course.service.CourseService;
 import lombok.RequiredArgsConstructor;
@@ -34,10 +37,14 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.CodingErrorAction;
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +59,10 @@ public class CourseServiceImpl implements CourseService {
     private static final String REJECTED_APPLICATION = "REJECTED";
     private static final long MAX_IMPORT_BYTES = 10 * 1024 * 1024;
     private static final int MAX_IMPORT_ROWS = 500;
+    private static final int JOIN_CODE_LENGTH = 8;
+    private static final int JOIN_CODE_ATTEMPTS = 10;
+    private static final char[] JOIN_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray();
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final CourseMapper courseMapper;
     private final CourseMemberMapper memberMapper;
@@ -59,6 +70,7 @@ public class CourseServiceImpl implements CourseService {
     private final CatalogItemMapper catalogItemMapper;
     private final DepartmentDictionaryMapper departmentDictionaryMapper;
     private final MajorDictionaryMapper majorDictionaryMapper;
+    private final MajorClassDictionaryMapper majorClassDictionaryMapper;
     private final SysUserMapper userMapper;
 
     @Override
@@ -89,7 +101,7 @@ public class CourseServiceImpl implements CourseService {
                 pageNum,
                 pageSize,
                 result.getTotal(),
-                result.getRecords().stream().map(this::toCourseDto).toList()
+                toCourseDtos(result.getRecords())
         ));
     }
 
@@ -102,8 +114,14 @@ public class CourseServiceImpl implements CourseService {
         if (validationError != null) {
             return CourseResponseCodes.error(validationError);
         }
-        if (!validMajor(request.getCourseNo(), request.getMajorCode(), request.getDepartmentId())) {
+        MajorDictionary major = findValidMajor(
+                request.getCourseNo(), request.getMajorCode(), request.getDepartmentId());
+        if (major == null) {
             return CourseResponseCodes.error("请选择学院所属的有效专业课程号和考研专业代码");
+        }
+        MajorClassDictionary classItem = findValidClass(request.getClassId(), major.getId(), true);
+        if (classItem == null) {
+            return CourseResponseCodes.error("请选择该专业下有效的教学班");
         }
         if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
@@ -115,6 +133,7 @@ public class CourseServiceImpl implements CourseService {
         course.setName(request.getName().trim());
         course.setCourseNo(request.getCourseNo().trim());
         course.setMajorCode(request.getMajorCode().trim());
+        course.setClassId(classItem.getId());
         course.setSemester(request.getSemester().trim());
         course.setDepartmentId(blankToNull(request.getDepartmentId()));
         course.setCategoryId(blankToNull(request.getCategoryId()));
@@ -123,10 +142,8 @@ public class CourseServiceImpl implements CourseService {
         course.setStatus("DRAFT");
         course.setCreatedAt(now);
         course.setUpdatedAt(now);
-        if (courseMapper.insert(course) != 1) {
-            throw new IllegalStateException("Failed to create course");
-        }
-        return SaResult.data(toCourseDto(course));
+        insertWithGeneratedJoinCode(course);
+        return SaResult.data(toCourseDto(course, classItem.getClassNumber(), true));
     }
 
     @Override
@@ -138,7 +155,7 @@ public class CourseServiceImpl implements CourseService {
         if (!PUBLISHED.equals(course.getStatus()) && !canManage(course)) {
             return forbidden();
         }
-        return SaResult.data(toCourseDto(course));
+        return SaResult.data(toCourseDto(course, findClassNumber(course.getClassId()), canManage(course)));
     }
 
     @Override
@@ -157,8 +174,14 @@ public class CourseServiceImpl implements CourseService {
         if (validationError != null) {
             return CourseResponseCodes.error(validationError);
         }
-        if (!validMajor(request.getCourseNo(), request.getMajorCode(), request.getDepartmentId())) {
+        MajorDictionary major = findValidMajor(
+                request.getCourseNo(), request.getMajorCode(), request.getDepartmentId());
+        if (major == null) {
             return CourseResponseCodes.error("请选择学院所属的有效专业课程号和考研专业代码");
+        }
+        MajorClassDictionary classItem = findValidClass(request.getClassId(), major.getId(), true);
+        if (classItem == null) {
+            return CourseResponseCodes.error("请选择该专业下有效的教学班");
         }
         if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
@@ -167,6 +190,7 @@ public class CourseServiceImpl implements CourseService {
         course.setName(request.getName().trim());
         course.setCourseNo(request.getCourseNo().trim());
         course.setMajorCode(request.getMajorCode().trim());
+        course.setClassId(classItem.getId());
         course.setSemester(request.getSemester().trim());
         course.setDepartmentId(blankToNull(request.getDepartmentId()));
         course.setCategoryId(blankToNull(request.getCategoryId()));
@@ -177,7 +201,7 @@ public class CourseServiceImpl implements CourseService {
         if (courseMapper.updateById(course) != 1) {
             return CourseResponseCodes.error("课程更新失败");
         }
-        return SaResult.data(toCourseDto(course));
+        return SaResult.data(toCourseDto(course, classItem.getClassNumber(), true));
     }
 
     @Override
@@ -198,11 +222,11 @@ public class CourseServiceImpl implements CourseService {
         if (courseMapper.updateById(course) != 1) {
             return CourseResponseCodes.error("课程提交审核失败");
         }
-        return SaResult.data(toCourseDto(course));
+        return SaResult.data(toCourseDto(course, findClassNumber(course.getClassId()), true));
     }
 
     @Override
-    public SaResult updateJoinCode(String courseId, JoinCode request) {
+    public SaResult refreshJoinCode(String courseId) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
             return CourseResponseCodes.error("课程不存在");
@@ -210,20 +234,20 @@ public class CourseServiceImpl implements CourseService {
         if (!canManage(course)) {
             return forbidden();
         }
-        String joinCode = request == null ? null : request.joinCode();
-        if (isBlank(joinCode) || joinCode.trim().length() < 6 || joinCode.trim().length() > 100) {
-            return CourseResponseCodes.error("课程码长度必须为 6 到 100 个字符");
-        }
-        course.setJoinCode(joinCode.trim());
-        course.setUpdatedAt(LocalDateTime.now());
-        try {
-            if (courseMapper.updateById(course) != 1) {
-                return CourseResponseCodes.error("课程码更新失败");
+        for (int attempt = 0; attempt < JOIN_CODE_ATTEMPTS; attempt++) {
+            String joinCode = generateJoinCode();
+            course.setJoinCode(joinCode);
+            course.setUpdatedAt(LocalDateTime.now());
+            try {
+                if (courseMapper.updateById(course) != 1) {
+                    return CourseResponseCodes.error("班级加入码更新失败");
+                }
+                return SaResult.data(new JoinCode(joinCode));
+            } catch (DuplicateKeyException ignored) {
+                // Retry a new code when another course claimed the same candidate concurrently.
             }
-        } catch (DuplicateKeyException exception) {
-            return CourseResponseCodes.error("课程码已被使用");
         }
-        return SaResult.ok();
+        return CourseResponseCodes.error("暂时无法生成唯一班级加入码，请稍后重试");
     }
 
     @Override
@@ -233,17 +257,22 @@ public class CourseServiceImpl implements CourseService {
             return forbidden();
         }
         if (request == null || isBlank(request.joinCode())) {
-            return CourseResponseCodes.error("课程码不能为空");
+            return CourseResponseCodes.error("班级加入码不能为空");
         }
         Course course = courseMapper.selectOne(new QueryWrapper<Course>()
                 .eq("join_code", request.joinCode().trim())
                 .eq("status", PUBLISHED));
         if (course == null) {
-            return CourseResponseCodes.error("课程码无效或课程未开放");
+            return CourseResponseCodes.error("班级加入码无效或课程未开放");
         }
         String userId = StpUtil.getLoginIdAsString();
         if (course.getTeacherId().equals(userId)) {
             return CourseResponseCodes.error("课程负责人不能申请加入自己的课程");
+        }
+        SysUser applicant = userMapper.selectById(userId);
+        if (!isBlank(course.getClassId())
+                && (applicant == null || !course.getClassId().equals(applicant.getClassId()))) {
+            return CourseResponseCodes.error("该加入码不属于你当前所在的专业班级");
         }
         CourseMember member = memberMapper.selectOne(new QueryWrapper<CourseMember>()
                 .eq("course_id", course.getId())
@@ -273,7 +302,8 @@ public class CourseServiceImpl implements CourseService {
             previous.setReviewedAt(null);
             previous.setReviewerId(null);
             applicationMapper.updateById(previous);
-            return SaResult.data(toApplicationDto(previous, userMapper.selectById(userId)));
+            return SaResult.data(toApplicationDto(
+                    previous, applicant, course, findClassNumber(course.getClassId())));
         }
         CourseJoinApplication application = new CourseJoinApplication();
         application.setId(UUID.randomUUID().toString());
@@ -284,7 +314,8 @@ public class CourseServiceImpl implements CourseService {
         if (applicationMapper.insert(application) != 1) {
             throw new IllegalStateException("Failed to submit course join application");
         }
-        return SaResult.data(toApplicationDto(application, userMapper.selectById(userId)));
+        return SaResult.data(toApplicationDto(
+                application, applicant, course, findClassNumber(course.getClassId())));
     }
 
     @Override
@@ -301,13 +332,30 @@ public class CourseServiceImpl implements CourseService {
         List<String> userIds = result.getRecords().stream()
                 .map(CourseJoinApplication::getUserId).distinct().toList();
         List<SysUser> users = userIds.isEmpty() ? List.of() : userMapper.selectBatchIds(userIds);
+        List<String> courseIds = result.getRecords().stream()
+                .map(CourseJoinApplication::getCourseId).distinct().toList();
+        Map<String, Course> courses = courseIds.isEmpty()
+                ? Map.of()
+                : courseMapper.selectBatchIds(courseIds).stream()
+                .collect(Collectors.toMap(Course::getId, Function.identity()));
+        List<String> classIds = courses.values().stream()
+                .map(Course::getClassId)
+                .filter(classId -> !isBlank(classId))
+                .distinct()
+                .toList();
+        Map<String, MajorClassDictionary> classItems = classIds.isEmpty()
+                ? Map.of()
+                : majorClassDictionaryMapper.selectBatchIds(classIds).stream()
+                .collect(Collectors.toMap(MajorClassDictionary::getId, Function.identity()));
         return SaResult.data(toPageEntity(
                 pageNum,
                 pageSize,
                 result.getTotal(),
                 result.getRecords().stream().map(application -> toApplicationDto(
                         application,
-                        users.stream().filter(user -> user.getId().equals(application.getUserId())).findFirst().orElse(null)
+                        users.stream().filter(user -> user.getId().equals(application.getUserId())).findFirst().orElse(null),
+                        courses.get(application.getCourseId()),
+                        classNumber(courses.get(application.getCourseId()), classItems)
                 )).toList()
         ));
     }
@@ -338,13 +386,16 @@ public class CourseServiceImpl implements CourseService {
         List<String> userIds = result.getRecords().stream()
                 .map(CourseJoinApplication::getUserId).distinct().toList();
         List<SysUser> users = userIds.isEmpty() ? List.of() : userMapper.selectBatchIds(userIds);
+        String classNumber = findClassNumber(course.getClassId());
         return SaResult.data(toPageEntity(
                 pageNum,
                 pageSize,
                 result.getTotal(),
                 result.getRecords().stream().map(application -> toApplicationDto(
                         application,
-                        users.stream().filter(user -> user.getId().equals(application.getUserId())).findFirst().orElse(null)
+                        users.stream().filter(user -> user.getId().equals(application.getUserId())).findFirst().orElse(null),
+                        course,
+                        classNumber
                 )).toList()
         ));
     }
@@ -575,20 +626,75 @@ public class CourseServiceImpl implements CourseService {
         return item != null;
     }
 
-    private boolean validMajor(String courseNo, String majorCode, String departmentId) {
+    private MajorDictionary findValidMajor(String courseNo, String majorCode, String departmentId) {
         if (isBlank(courseNo) || !courseNo.trim().matches("\\d{6}")
                 || isBlank(majorCode) || !majorCode.trim().matches("(\\d{4}|\\d{6})")
                 || isBlank(departmentId)) {
-            return false;
+            return null;
         }
         String normalizedCode = majorCode.trim();
         String expectedCourseNo = normalizedCode.length() == 4 ? normalizedCode + "00" : normalizedCode;
-        return expectedCourseNo.equals(courseNo.trim())
-                && majorDictionaryMapper.selectCount(new QueryWrapper<com.tshh.classCore.course.entity.MajorDictionary>()
+        if (!expectedCourseNo.equals(courseNo.trim())) {
+            return null;
+        }
+        return majorDictionaryMapper.selectOne(new QueryWrapper<MajorDictionary>()
                 .eq("code", normalizedCode)
                 .eq("course_no", expectedCourseNo)
                 .eq("department_id", departmentId.trim())
-                .eq("status", 1)) > 0;
+                .eq("status", 1)
+                .last("LIMIT 1"));
+    }
+
+    private MajorClassDictionary findValidClass(String classId, String majorId, boolean activeOnly) {
+        if (isBlank(classId) || isBlank(majorId)) {
+            return null;
+        }
+        QueryWrapper<MajorClassDictionary> query = new QueryWrapper<MajorClassDictionary>()
+                .eq("id", classId.trim())
+                .eq("major_id", majorId.trim());
+        if (activeOnly) {
+            query.eq("status", 1);
+        }
+        return majorClassDictionaryMapper.selectOne(query.last("LIMIT 1"));
+    }
+
+    private void insertWithGeneratedJoinCode(Course course) {
+        for (int attempt = 0; attempt < JOIN_CODE_ATTEMPTS; attempt++) {
+            course.setJoinCode(generateJoinCode());
+            try {
+                if (courseMapper.insert(course) != 1) {
+                    throw new IllegalStateException("Failed to create course");
+                }
+                return;
+            } catch (DuplicateKeyException ignored) {
+                // Retry a new code when another course claimed the same candidate concurrently.
+            }
+        }
+        throw new IllegalStateException("Failed to generate a unique course join code");
+    }
+
+    private String generateJoinCode() {
+        StringBuilder code = new StringBuilder(JOIN_CODE_LENGTH);
+        for (int index = 0; index < JOIN_CODE_LENGTH; index++) {
+            code.append(JOIN_CODE_ALPHABET[SECURE_RANDOM.nextInt(JOIN_CODE_ALPHABET.length)]);
+        }
+        return code.toString();
+    }
+
+    private String findClassNumber(String classId) {
+        if (isBlank(classId)) {
+            return null;
+        }
+        MajorClassDictionary classItem = majorClassDictionaryMapper.selectById(classId);
+        return classItem == null ? null : classItem.getClassNumber();
+    }
+
+    private String classNumber(Course course, Map<String, MajorClassDictionary> classItems) {
+        if (course == null || isBlank(course.getClassId())) {
+            return null;
+        }
+        MajorClassDictionary classItem = classItems.get(course.getClassId());
+        return classItem == null ? null : classItem.getClassNumber();
     }
 
     private String validateCourse(Course request) {
@@ -622,26 +728,50 @@ public class CourseServiceImpl implements CourseService {
         return CourseResponseCodes.error("无权执行此操作");
     }
 
-    private com.tshh.classCore.course.entity.dto.CourseDtos.Course toCourseDto(Course course) {
+    private List<com.tshh.classCore.course.entity.dto.CourseDtos.Course> toCourseDtos(List<Course> courses) {
+        List<String> classIds = courses.stream()
+                .map(Course::getClassId)
+                .filter(classId -> !isBlank(classId))
+                .distinct()
+                .toList();
+        Map<String, MajorClassDictionary> classItems = classIds.isEmpty()
+                ? Map.of()
+                : majorClassDictionaryMapper.selectBatchIds(classIds).stream()
+                .collect(Collectors.toMap(MajorClassDictionary::getId, Function.identity()));
+        return courses.stream().map(course -> {
+            MajorClassDictionary classItem = isBlank(course.getClassId())
+                    ? null : classItems.get(course.getClassId());
+            return toCourseDto(course, classItem == null ? null : classItem.getClassNumber(), false);
+        }).toList();
+    }
+
+    private com.tshh.classCore.course.entity.dto.CourseDtos.Course toCourseDto(
+            Course course, String classNumber, boolean includeJoinCode) {
         return new com.tshh.classCore.course.entity.dto.CourseDtos.Course(
                 course.getId(),
                 course.getName(),
                 course.getCourseNo(),
                 course.getMajorCode(),
+                course.getClassId(),
+                classNumber,
                 course.getSemester(),
                 course.getDepartmentId(),
                 course.getCategoryId(),
                 course.getAssessmentMethod(),
                 course.getTeacherId(),
                 course.getStatus(),
+                includeJoinCode ? course.getJoinCode() : null,
                 course.getCreatedAt()
         );
     }
 
-    private JoinApplication toApplicationDto(CourseJoinApplication application, SysUser user) {
+    private JoinApplication toApplicationDto(
+            CourseJoinApplication application, SysUser user, Course course, String classNumber) {
         return new JoinApplication(
                 application.getId(),
                 application.getCourseId(),
+                course == null ? null : course.getName(),
+                classNumber,
                 application.getUserId(),
                 user == null ? null : user.getName(),
                 application.getStatus(),

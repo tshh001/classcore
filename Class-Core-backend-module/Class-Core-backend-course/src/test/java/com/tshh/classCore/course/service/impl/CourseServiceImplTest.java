@@ -3,13 +3,19 @@ package com.tshh.classCore.course.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.classCore.course.entity.Course;
+import com.tshh.classCore.course.entity.CourseJoinApplication;
+import com.tshh.classCore.course.entity.MajorClassDictionary;
+import com.tshh.classCore.course.entity.MajorDictionary;
+import com.tshh.classCore.course.entity.dto.CourseDtos.JoinCode;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.CourseJoinApplicationMapper;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
+import com.tshh.classCore.course.mapper.MajorClassDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +27,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -42,6 +50,8 @@ class CourseServiceImplTest {
     @Mock
     private MajorDictionaryMapper majorDictionaryMapper;
     @Mock
+    private MajorClassDictionaryMapper majorClassDictionaryMapper;
+    @Mock
     private SysUserMapper userMapper;
 
     private CourseServiceImpl courseService;
@@ -50,12 +60,13 @@ class CourseServiceImplTest {
     void setUp() {
         courseService = new CourseServiceImpl(
                 courseMapper, memberMapper, applicationMapper, catalogItemMapper,
-                departmentDictionaryMapper, majorDictionaryMapper, userMapper);
+                departmentDictionaryMapper, majorDictionaryMapper, majorClassDictionaryMapper, userMapper);
     }
 
     @Test
     void differentTeachersCanReuseSameSixDigitMajorCourseNumber() {
-        when(majorDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L, 1L);
+        when(majorDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(major(), major());
+        when(majorClassDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(majorClass(), majorClass());
         when(departmentDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L, 1L);
         when(courseMapper.insert(any(Course.class))).thenReturn(1, 1);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
@@ -73,7 +84,10 @@ class CourseServiceImplTest {
         verify(courseMapper, org.mockito.Mockito.times(2)).insert(courses.capture());
         assertEquals("081200", courses.getAllValues().get(0).getCourseNo());
         assertEquals("081200", courses.getAllValues().get(1).getCourseNo());
+        assertEquals("class-id", courses.getAllValues().get(0).getClassId());
+        assertTrue(courses.getAllValues().get(0).getJoinCode().matches("[2-9A-HJ-NP-Z]{8}"));
         assertNotEquals(courses.getAllValues().get(0).getTeacherId(), courses.getAllValues().get(1).getTeacherId());
+        assertNotEquals(courses.getAllValues().get(0).getJoinCode(), courses.getAllValues().get(1).getJoinCode());
     }
 
     @Test
@@ -92,7 +106,7 @@ class CourseServiceImplTest {
 
     @Test
     void rejectsMajorCodeThatBelongsToAnotherDepartment() {
-        when(majorDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
+        when(majorDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
 
@@ -104,6 +118,67 @@ class CourseServiceImplTest {
         verify(courseMapper, never()).insert(any(Course.class));
     }
 
+    @Test
+    void rejectsClassThatDoesNotBelongToSelectedMajor() {
+        when(majorDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(major());
+        when(majorClassDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+
+            SaResult result = courseService.create(courseRequest("081200", "0812"));
+
+            assertEquals(2100, result.getCode());
+        }
+
+        verify(courseMapper, never()).insert(any(Course.class));
+    }
+
+    @Test
+    void refreshesJoinCodeForCourseOwner() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        course.setJoinCode("OLD23456");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(courseMapper.updateById(course)).thenReturn(1);
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            SaResult result = courseService.refreshJoinCode("course-id");
+
+            assertEquals(200, result.getCode());
+            assertNotNull(result.getData());
+            assertTrue(course.getJoinCode().matches("[2-9A-HJ-NP-Z]{8}"));
+            assertNotEquals("OLD23456", course.getJoinCode());
+        }
+    }
+
+    @Test
+    void rejectsJoinCodeWhenStudentBelongsToAnotherClass() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        course.setStatus("PUBLISHED");
+        SysUser student = new SysUser();
+        student.setId("student-id");
+        student.setClassId("another-class-id");
+        when(courseMapper.selectOne(any(QueryWrapper.class))).thenReturn(course);
+        when(userMapper.selectById("student-id")).thenReturn(student);
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+
+            SaResult result = courseService.apply(new JoinCode("ABCD2345"));
+
+            assertEquals(2100, result.getCode());
+        }
+
+        verify(applicationMapper, never()).insert(any(CourseJoinApplication.class));
+        verify(memberMapper, never()).selectOne(any(QueryWrapper.class));
+    }
+
     private Course courseRequest(String courseNo, String majorCode) {
         Course course = new Course();
         course.setName("计算机基础");
@@ -111,6 +186,26 @@ class CourseServiceImplTest {
         course.setCourseNo(courseNo);
         course.setMajorCode(majorCode);
         course.setDepartmentId("department-id");
+        course.setClassId("class-id");
         return course;
+    }
+
+    private MajorDictionary major() {
+        MajorDictionary major = new MajorDictionary();
+        major.setId("major-id");
+        major.setCode("0812");
+        major.setCourseNo("081200");
+        major.setDepartmentId("department-id");
+        major.setStatus(1);
+        return major;
+    }
+
+    private MajorClassDictionary majorClass() {
+        MajorClassDictionary item = new MajorClassDictionary();
+        item.setId("class-id");
+        item.setMajorId("major-id");
+        item.setClassNumber("01");
+        item.setStatus(1);
+        return item;
     }
 }

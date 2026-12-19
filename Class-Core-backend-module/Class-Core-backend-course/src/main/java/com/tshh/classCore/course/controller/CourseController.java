@@ -64,9 +64,9 @@ public class CourseController {
         return courseService.submitReview(courseId);
     }
 
-    @PutMapping(value = "/courses/{courseId}/join-code", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public SaResult updateJoinCode(@PathVariable("courseId") String courseId, @RequestBody JoinCode request) {
-        return courseService.updateJoinCode(courseId, request);
+    @PutMapping("/courses/{courseId}/join-code")
+    public SaResult refreshJoinCode(@PathVariable("courseId") String courseId) {
+        return courseService.refreshJoinCode(courseId);
     }
 
     @PostMapping(value = "/course-join-applications", consumes = MediaType.APPLICATION_JSON_VALUE)

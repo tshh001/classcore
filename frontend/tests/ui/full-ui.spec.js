@@ -34,8 +34,11 @@ const course = {
   name: 'UI 自动化测试课程',
   courseNo: major.courseNo,
   majorCode: major.code,
+  classId: classes[0].id,
+  classNumber: classes[0].classNumber,
   departmentId: department.id,
   status: 'PUBLISHED',
+  joinCode: 'ABCD2345',
   teacherId: 'ui-teacher',
   teacherName: '测试教师'
 }
@@ -85,7 +88,11 @@ function pageResult(rows = []) {
 }
 
 function mockData(method, path, role, query) {
-  if (method !== 'GET') return path === '/courses' ? { id: 'ui-created-course' } : {}
+  if (method !== 'GET') {
+    if (path === '/courses') return { id: 'ui-created-course' }
+    if (method === 'PUT' && path === '/courses/ui-course/join-code') return { joinCode: 'WXYZ6789' }
+    return {}
+  }
   if (path === '/user/captcha') return { captchaKey: 'ui-captcha', captchaImg: '' }
   if (path === '/catalog/DEPARTMENT') return [department, otherDepartment]
   if (path === '/catalog/MAJOR') return [major, otherMajor]
@@ -271,7 +278,7 @@ test.describe('Core user journeys', () => {
     expect(submitted).toMatchObject({ majorId: major.id, classNumber: '03', status: 1 })
   })
 
-  test('teacher creates a course with the selected six-digit code and college', async ({ page }) => {
+  test('teacher creates a course linked to a major class', async ({ page }) => {
     const runtimeErrors = []
     let submitted
     page.on('pageerror', error => runtimeErrors.push(error.message))
@@ -286,8 +293,12 @@ test.describe('Core user journeys', () => {
     await page.locator('.create-toggle').click()
     const courseTextboxes = page.locator('.create-card').getByRole('textbox')
     await courseTextboxes.nth(0).fill('UI 测试课程')
-    await page.locator('.create-card .el-select').click()
+    const courseSelects = page.locator('.create-card .el-select')
+    await expect(courseSelects).toHaveCount(2)
+    await courseSelects.nth(0).click()
     await page.locator('.classcore-select-popper').getByText(/081200.*0812.*计算机科学与技术/).click()
+    await courseSelects.nth(1).click()
+    await page.locator('.classcore-select-popper').getByText('02班', { exact: true }).click()
     await courseTextboxes.nth(1).fill('2026 秋季')
     await page.locator('.create-card .primary-button').click()
     await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail/index')
@@ -297,10 +308,21 @@ test.describe('Core user journeys', () => {
       courseNo: '081200',
       majorCode: '0812',
       departmentId: department.id,
+      classId: classes[1].id,
       semester: '2026 秋季'
     })
     expect(submitted.courseNo).toHaveLength(6)
     expect(runtimeErrors).toEqual([])
+  })
+
+  test('teacher can refresh the generated class join code', async ({ page }) => {
+    await installApiMocks(page, 'teacher')
+    await openPage(page, 'pages/course-detail/index', 'teacher', 'courseId=ui-course')
+
+    await expect(page.getByText('ABCD2345', { exact: true })).toBeVisible()
+    await page.getByText('重新生成', { exact: true }).click()
+    await page.getByText('OK', { exact: true }).click()
+    await expect(page.getByText('WXYZ6789', { exact: true })).toBeVisible()
   })
 
   test('student can select and submit a vote', async ({ page }) => {

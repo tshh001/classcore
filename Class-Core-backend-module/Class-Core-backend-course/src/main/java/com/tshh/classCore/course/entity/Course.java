@@ -21,6 +21,8 @@ public class Course {
     private String courseNo;
     /** 对应的研究生教育学科专业目录代码。 */
     private String majorCode;
+    /** 课程对应的专业班级字典项 id。 */
+    private String classId;
     /** 课程所属学期，如 2026-2027-1。 */
     private String semester;
     /** 课程所属院系字典项 id。 */
