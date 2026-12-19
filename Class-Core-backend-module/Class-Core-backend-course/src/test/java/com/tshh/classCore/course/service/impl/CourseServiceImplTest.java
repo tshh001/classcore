@@ -177,7 +177,7 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void rejectsJoinCodeWhenStudentBelongsToAnotherClass() {
+    void acceptsJoinCodeWhenStudentBelongsToAnotherAdministrativeClass() {
         Course course = courseRequest("081200", "0812");
         course.setId("course-id");
         course.setTeacherId("teacher-id");
@@ -187,17 +187,17 @@ class CourseServiceImplTest {
         student.setClassId("another-class-id");
         when(courseMapper.selectOne(any(QueryWrapper.class))).thenReturn(course);
         when(userMapper.selectById("student-id")).thenReturn(student);
+        when(applicationMapper.insert(any(CourseJoinApplication.class))).thenReturn(1);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
 
             SaResult result = courseService.apply(new JoinCode("ABCD2345"));
 
-            assertEquals(2100, result.getCode());
+            assertEquals(200, result.getCode());
         }
 
-        verify(applicationMapper, never()).insert(any(CourseJoinApplication.class));
-        verify(memberMapper, never()).selectOne(any(QueryWrapper.class));
+        verify(applicationMapper).insert(any(CourseJoinApplication.class));
     }
 
     private Course courseRequest(String courseNo, String majorCode) {

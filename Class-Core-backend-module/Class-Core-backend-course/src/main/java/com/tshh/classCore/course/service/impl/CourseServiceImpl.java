@@ -276,10 +276,6 @@ public class CourseServiceImpl implements CourseService {
             return CourseResponseCodes.error("课程负责人不能申请加入自己的课程");
         }
         SysUser applicant = userMapper.selectById(userId);
-        if (!isBlank(course.getClassId())
-                && (applicant == null || !course.getClassId().equals(applicant.getClassId()))) {
-            return CourseResponseCodes.error("该加入码不属于你当前所在的专业班级");
-        }
         CourseMember member = memberMapper.selectOne(new QueryWrapper<CourseMember>()
                 .eq("course_id", course.getId())
                 .eq("user_id", userId));
