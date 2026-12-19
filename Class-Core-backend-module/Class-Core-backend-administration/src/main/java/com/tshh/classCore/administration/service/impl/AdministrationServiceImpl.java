@@ -1162,6 +1162,12 @@ public class AdministrationServiceImpl implements AdministrationService {
                 || blank(request.getContent()) || blank(request.getType()) || request.getType().trim().length() > 32) {
             return "公告标题、正文或类型无效";
         }
+        if (catalogMapper.selectCount(new QueryWrapper<CatalogItem>()
+                .eq("kind", "ANNOUNCEMENT_TYPE")
+                .eq("name", request.getType().trim())
+                .eq("status", 1)) != 1) {
+            return "请选择有效的公告类型";
+        }
         if (request.getStartsAt() != null && request.getEndsAt() != null
                 && !request.getEndsAt().isAfter(request.getStartsAt())) return "公告结束时间必须晚于开始时间";
         return null;

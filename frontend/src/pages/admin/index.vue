@@ -1,6 +1,7 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
+import SelectField from '../../components/SelectField.vue'
 import { api } from '../../services/api'
 import { isAdmin, notifyError, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
@@ -23,7 +24,8 @@ const backupLoading = backupPage.loading
 const backupTotal = backupPage.total
 const operation = ref(null)
 const backupPolicy = reactive({ enabled: false, cron: '0 0 2 * * *', retentionCount: 7 })
-const announcementForm = reactive({ title: '', content: '', type: 'SYSTEM', pinned: false })
+const announcementTypes = ref([])
+const announcementForm = reactive({ title: '', content: '', type: '', pinned: false })
 const rejectReason = ref('')
 const restoringId = ref('')
 const confirmation = ref('')
@@ -49,7 +51,16 @@ async function load(reset = true) {
     catch (error) { notifyError(error) }
   } else if (activeTab.value === 'announcements') {
     try {
-      await announcementPage.load((pageNum, pageSize) => api.get(pagedUrl('/admin/announcements', pageNum, pageSize)), reset)
+      const tasks = [announcementPage.load((pageNum, pageSize) => api.get(pagedUrl('/admin/announcements', pageNum, pageSize)), reset)]
+      if (reset) {
+        tasks.push(api.get('/catalog/ANNOUNCEMENT_TYPE').then(items => {
+          announcementTypes.value = Array.isArray(items) ? items.filter(item => item.status === 1) : []
+          if (!announcementTypes.value.some(item => item.name === announcementForm.type)) {
+            announcementForm.type = announcementTypes.value[0]?.name || ''
+          }
+        }))
+      }
+      await Promise.all(tasks)
     }
     catch (error) { notifyError(error) }
   } else if (activeTab.value === 'backups') {
@@ -86,9 +97,17 @@ async function createAnnouncement() {
   if (!announcementForm.title.trim() || !announcementForm.content.trim()) {
     return uni.showToast({ title: '公告标题和正文不能为空', icon: 'none' })
   }
+  if (!announcementForm.type) {
+    return uni.showToast({ title: '请选择公告类型', icon: 'none' })
+  }
   try {
     await api.post('/admin/announcements', { ...announcementForm, title: announcementForm.title.trim(), content: announcementForm.content.trim() })
-    Object.assign(announcementForm, { title: '', content: '', type: 'SYSTEM', pinned: false })
+    Object.assign(announcementForm, {
+      title: '',
+      content: '',
+      type: announcementTypes.value[0]?.name || '',
+      pinned: false
+    })
     await load()
     uni.showToast({ title: '公告已发布', icon: 'success' })
   } catch (error) { notifyError(error) }
@@ -197,7 +216,13 @@ async function restoreBackup(backup) {
         <text class="section-title">发布公告</text>
         <input v-model="announcementForm.title" class="form-input" placeholder="公告标题" maxlength="200" />
         <textarea v-model="announcementForm.content" class="text-area" placeholder="公告正文" />
-        <input v-model="announcementForm.type" class="form-input" placeholder="公告类型" maxlength="32" />
+        <SelectField
+          :model-value="announcementForm.type"
+          :options="announcementTypes"
+          value-key="name"
+          placeholder="选择公告类型"
+          @change="announcementForm.type = $event"
+        />
         <label class="pin-toggle"><switch :checked="announcementForm.pinned" color="#57705d" @change="announcementForm.pinned = $event.detail.value" />置顶公告</label>
         <button class="primary-button" @tap="createAnnouncement">发布公告</button>
       </view>

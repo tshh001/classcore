@@ -33,6 +33,12 @@ const assessmentMethods = [
   { id: 'ui-assessment-exam', name: '考试（平时成绩 + 期末考试）', status: 1, sortOrder: 10 },
   { id: 'ui-assessment-process', name: '考查（过程性评价）', status: 1, sortOrder: 20 }
 ]
+const courseCategories = [
+  { id: 'ui-category-core', name: '专业核心课', status: 1, sortOrder: 20 }
+]
+const announcementTypes = [
+  { id: 'ui-announcement-system', name: '系统通知', status: 1, sortOrder: 10 }
+]
 const course = {
   id: 'ui-course',
   name: 'UI 自动化测试课程',
@@ -106,6 +112,8 @@ function mockData(method, path, role, query) {
   }
   if (path === '/catalog/TITLE') return [{ id: 'ui-title', name: '讲师', status: 1 }]
   if (path === '/catalog/ASSESSMENT_METHOD') return assessmentMethods
+  if (path === '/catalog/CATEGORY') return courseCategories
+  if (path === '/catalog/ANNOUNCEMENT_TYPE') return announcementTypes
   if (path === '/users/me') return currentUser(role || 'student')
   if (path === '/heartbeat') return { pendingNotifications: [] }
   if (path === '/courses') return pageResult([course])
@@ -299,13 +307,15 @@ test.describe('Core user journeys', () => {
     const courseTextboxes = page.locator('.create-card').getByRole('textbox')
     await courseTextboxes.nth(0).fill('UI 测试课程')
     const courseSelects = page.locator('.create-card .el-select')
-    await expect(courseSelects).toHaveCount(3)
+    await expect(courseSelects).toHaveCount(4)
     await courseSelects.nth(0).click()
     await page.locator('.classcore-select-popper').getByText(/081200.*0812.*计算机科学与技术/).click()
     await expect(courseSelects.nth(1)).not.toHaveClass(/is-disabled/)
     await courseSelects.nth(1).click()
     await page.locator('.classcore-select-popper').getByText('02班', { exact: true }).click()
     await courseSelects.nth(2).click()
+    await page.locator('.classcore-select-popper').getByText(courseCategories[0].name, { exact: true }).click()
+    await courseSelects.nth(3).click()
     await page.locator('.classcore-select-popper').getByText(assessmentMethods[0].name, { exact: true }).click()
     const expectedSemester = await courseTextboxes.nth(1).inputValue()
     expect(expectedSemester).toMatch(/^\d{4} (春季|秋季)$/)
@@ -318,6 +328,7 @@ test.describe('Core user journeys', () => {
       majorCode: '0812',
       departmentId: department.id,
       classId: classes[1].id,
+      categoryId: courseCategories[0].id,
       semester: expectedSemester,
       assessmentMethod: assessmentMethods[0].name
     })
@@ -404,5 +415,25 @@ test.describe('Core user journeys', () => {
     await openPage(page, 'pages/admin/index', 'admin')
 
     await expect(page.locator('.course-management-link')).toContainText('课程教学管理')
+  })
+
+  test('administrator publishes an announcement with a dictionary type', async ({ page }) => {
+    let submitted
+    page.on('request', request => {
+      if (request.method() === 'POST'
+          && new URL(request.url()).pathname.endsWith('/core/admin/announcements')) {
+        submitted = request.postDataJSON()
+      }
+    })
+    await installApiMocks(page, 'admin')
+    await openPage(page, 'pages/admin/index', 'admin')
+
+    await page.getByText('公告', { exact: true }).click()
+    await expect(page.locator('.create-card .el-select')).toContainText(announcementTypes[0].name)
+    await page.locator('.create-card input.uni-input-input').fill('字典公告')
+    await page.locator('.create-card textarea').fill('公告正文')
+    await page.locator('.create-card .primary-button').click()
+    await expect.poll(() => submitted).toBeTruthy()
+    expect(submitted).toMatchObject({ title: '字典公告', type: announcementTypes[0].name })
   })
 })

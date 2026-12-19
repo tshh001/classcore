@@ -617,9 +617,7 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private boolean validCatalogItem(String id, String kind) {
-        if (isBlank(id)) {
-            return true;
-        }
+        if (isBlank(id)) return false;
         if ("DEPARTMENT".equals(kind)) {
             return departmentDictionaryMapper.selectCount(
                     new QueryWrapper<com.tshh.classCore.course.entity.DepartmentDictionary>()

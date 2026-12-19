@@ -11,6 +11,7 @@ const courses = ref([])
 const majors = ref([])
 const classes = ref([])
 const assessmentMethods = ref([])
+const courseCategories = ref([])
 const classLoading = ref(false)
 let classRequestId = 0
 const pageEntering = usePageTransition()
@@ -26,7 +27,7 @@ const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
 const courseForm = reactive({
   name: '', semester: currentSemester(), assessmentMethod: '', courseNo: '', majorCode: '',
-  departmentId: '', classId: ''
+  departmentId: '', classId: '', categoryId: ''
 })
 const majorOptions = computed(() => majors.value.map(item => ({
   ...item,
@@ -57,15 +58,19 @@ function currentSemester(now = new Date()) {
 
 async function loadCourseCatalogs() {
   try {
-    const [majorItems, assessmentItems] = await Promise.all([
+    const [majorItems, assessmentItems, categoryItems] = await Promise.all([
       api.get('/catalog/MAJOR'),
-      api.get('/catalog/ASSESSMENT_METHOD')
+      api.get('/catalog/ASSESSMENT_METHOD'),
+      api.get('/catalog/CATEGORY')
     ])
     majors.value = Array.isArray(majorItems)
       ? majorItems.filter(item => item.status === 1 && item.departmentId)
       : []
     assessmentMethods.value = Array.isArray(assessmentItems)
       ? assessmentItems.filter(item => item.status === 1)
+      : []
+    courseCategories.value = Array.isArray(categoryItems)
+      ? categoryItems.filter(item => item.status === 1)
       : []
   } catch (error) { notifyError(error) }
 }
@@ -152,6 +157,9 @@ async function createCourse() {
   if (!selectedClass.value) {
     return uni.showToast({ title: '请选择该专业下的教学班', icon: 'none' })
   }
+  if (!courseForm.categoryId) {
+    return uni.showToast({ title: '请选择课程分类', icon: 'none' })
+  }
   try {
     const result = await api.post('/courses', {
       name: courseForm.name.trim(),
@@ -159,13 +167,14 @@ async function createCourse() {
       majorCode: courseForm.majorCode,
       departmentId: courseForm.departmentId,
       classId: courseForm.classId,
+      categoryId: courseForm.categoryId,
       semester: courseForm.semester.trim(),
       assessmentMethod: courseForm.assessmentMethod.trim()
     })
     showCreate.value = false
     Object.assign(courseForm, {
       name: '', semester: currentSemester(), assessmentMethod: '', courseNo: '', majorCode: '',
-      departmentId: '', classId: ''
+      departmentId: '', classId: '', categoryId: ''
     })
     classes.value = []
     await loadCourses(true)
@@ -251,6 +260,12 @@ function statusLabel(status) {
       />
       <text class="major-note">专业和班级由管理员维护；创建后系统会自动生成该课程教学班的唯一加入码。</text>
       <input v-model="courseForm.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />
+      <SelectField
+        :model-value="courseForm.categoryId"
+        :options="courseCategories"
+        placeholder="选择课程分类"
+        @change="courseForm.categoryId = $event"
+      />
       <SelectField
         :model-value="courseForm.assessmentMethod"
         :options="assessmentMethods"

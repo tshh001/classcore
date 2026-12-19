@@ -68,6 +68,7 @@ class CourseServiceImplTest {
         when(majorDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(major(), major());
         when(majorClassDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(majorClass(), majorClass());
         when(departmentDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L, 1L);
+        when(catalogItemMapper.selectOne(any(QueryWrapper.class))).thenReturn(category(), category());
         when(courseMapper.insert(any(Course.class))).thenReturn(1, 1);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
@@ -138,6 +139,7 @@ class CourseServiceImplTest {
         when(majorDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(major());
         when(majorClassDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(majorClass());
         when(departmentDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L);
+        when(catalogItemMapper.selectOne(any(QueryWrapper.class))).thenReturn(category());
         when(catalogItemMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
         Course request = courseRequest("081200", "0812");
         request.setAssessmentMethod("随意填写");
@@ -205,8 +207,18 @@ class CourseServiceImplTest {
         course.setCourseNo(courseNo);
         course.setMajorCode(majorCode);
         course.setDepartmentId("department-id");
+        course.setCategoryId("category-id");
         course.setClassId("class-id");
         return course;
+    }
+
+    private com.tshh.classCore.course.entity.CatalogItem category() {
+        com.tshh.classCore.course.entity.CatalogItem item = new com.tshh.classCore.course.entity.CatalogItem();
+        item.setId("category-id");
+        item.setKind("CATEGORY");
+        item.setName("专业核心课");
+        item.setStatus(1);
+        return item;
     }
 
     private MajorDictionary major() {
