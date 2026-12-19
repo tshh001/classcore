@@ -29,6 +29,10 @@ const classes = [
   { id: 'ui-class-other-01', majorId: otherMajor.id, majorName: otherMajor.name, classNumber: '01', status: 1, sortOrder: 10 },
   { id: 'ui-class-other-02', majorId: otherMajor.id, majorName: otherMajor.name, classNumber: '02', status: 1, sortOrder: 20 }
 ]
+const assessmentMethods = [
+  { id: 'ui-assessment-exam', name: '考试（平时成绩 + 期末考试）', status: 1, sortOrder: 10 },
+  { id: 'ui-assessment-process', name: '考查（过程性评价）', status: 1, sortOrder: 20 }
+]
 const course = {
   id: 'ui-course',
   name: 'UI 自动化测试课程',
@@ -101,6 +105,7 @@ function mockData(method, path, role, query) {
     return classes.filter(item => !majorId || item.majorId === majorId)
   }
   if (path === '/catalog/TITLE') return [{ id: 'ui-title', name: '讲师', status: 1 }]
+  if (path === '/catalog/ASSESSMENT_METHOD') return assessmentMethods
   if (path === '/users/me') return currentUser(role || 'student')
   if (path === '/heartbeat') return { pendingNotifications: [] }
   if (path === '/courses') return pageResult([course])
@@ -294,12 +299,16 @@ test.describe('Core user journeys', () => {
     const courseTextboxes = page.locator('.create-card').getByRole('textbox')
     await courseTextboxes.nth(0).fill('UI 测试课程')
     const courseSelects = page.locator('.create-card .el-select')
-    await expect(courseSelects).toHaveCount(2)
+    await expect(courseSelects).toHaveCount(3)
     await courseSelects.nth(0).click()
     await page.locator('.classcore-select-popper').getByText(/081200.*0812.*计算机科学与技术/).click()
+    await expect(courseSelects.nth(1)).not.toHaveClass(/is-disabled/)
     await courseSelects.nth(1).click()
     await page.locator('.classcore-select-popper').getByText('02班', { exact: true }).click()
-    await courseTextboxes.nth(1).fill('2026 秋季')
+    await courseSelects.nth(2).click()
+    await page.locator('.classcore-select-popper').getByText(assessmentMethods[0].name, { exact: true }).click()
+    const expectedSemester = await courseTextboxes.nth(1).inputValue()
+    expect(expectedSemester).toMatch(/^\d{4} (春季|秋季)$/)
     await page.locator('.create-card .primary-button').click()
     await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail/index')
 
@@ -309,7 +318,8 @@ test.describe('Core user journeys', () => {
       majorCode: '0812',
       departmentId: department.id,
       classId: classes[1].id,
-      semester: '2026 秋季'
+      semester: expectedSemester,
+      assessmentMethod: assessmentMethods[0].name
     })
     expect(submitted.courseNo).toHaveLength(6)
     expect(runtimeErrors).toEqual([])
@@ -369,7 +379,30 @@ test.describe('Core user journeys', () => {
       fail: resolve
     })))
     await expect(page.locator('.admin-link')).toBeVisible()
-    await expect(page.locator('.teacher-link')).toBeVisible()
+    await expect(page.locator('.teacher-link')).toHaveCount(0)
     expect(runtimeErrors).toEqual([])
+  })
+
+  test('profile fields do not masquerade as saved login credentials', async ({ page }) => {
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/profile/index', 'student')
+
+    const profileInputs = page.locator('.profile-form-card input.uni-input-input')
+    const passwordInputs = page.locator('.password-form-card input.uni-input-input')
+    await expect(profileInputs).toHaveCount(2)
+    await expect(profileInputs.nth(0)).toHaveValue('自动化检查')
+    await expect(profileInputs.nth(1)).toHaveValue('')
+    await expect(passwordInputs).toHaveCount(2)
+    await expect(passwordInputs.nth(0)).toHaveValue('')
+    await expect(passwordInputs.nth(1)).toHaveValue('')
+    for (const input of await profileInputs.all()) await expect(input).toHaveAttribute('autocomplete', 'off')
+    for (const input of await passwordInputs.all()) await expect(input).toHaveAttribute('autocomplete', 'off')
+  })
+
+  test('admin dashboard includes course management in the unified workspace', async ({ page }) => {
+    await installApiMocks(page, 'admin')
+    await openPage(page, 'pages/admin/index', 'admin')
+
+    await expect(page.locator('.course-management-link')).toContainText('课程教学管理')
   })
 })

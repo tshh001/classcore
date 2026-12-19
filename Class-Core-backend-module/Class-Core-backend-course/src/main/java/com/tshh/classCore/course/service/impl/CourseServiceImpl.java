@@ -127,6 +127,9 @@ public class CourseServiceImpl implements CourseService {
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
             return CourseResponseCodes.error("院系或课程分类无效");
         }
+        if (!validAssessmentMethod(request.getAssessmentMethod())) {
+            return CourseResponseCodes.error("请选择有效的考核方式");
+        }
         LocalDateTime now = LocalDateTime.now();
         Course course = new Course();
         course.setId(UUID.randomUUID().toString());
@@ -186,6 +189,9 @@ public class CourseServiceImpl implements CourseService {
         if (!validCatalogItem(request.getDepartmentId(), "DEPARTMENT")
                 || !validCatalogItem(request.getCategoryId(), "CATEGORY")) {
             return CourseResponseCodes.error("院系或课程分类无效");
+        }
+        if (!validAssessmentMethod(request.getAssessmentMethod())) {
+            return CourseResponseCodes.error("请选择有效的考核方式");
         }
         course.setName(request.getName().trim());
         course.setCourseNo(request.getCourseNo().trim());
@@ -624,6 +630,16 @@ public class CourseServiceImpl implements CourseService {
                 .eq("kind", kind)
                 .eq("status", 1));
         return item != null;
+    }
+
+    private boolean validAssessmentMethod(String assessmentMethod) {
+        if (isBlank(assessmentMethod)) {
+            return true;
+        }
+        return catalogItemMapper.selectCount(new QueryWrapper<CatalogItem>()
+                .eq("kind", "ASSESSMENT_METHOD")
+                .eq("name", assessmentMethod.trim())
+                .eq("status", 1)) == 1;
     }
 
     private MajorDictionary findValidMajor(String courseNo, String majorCode, String departmentId) {

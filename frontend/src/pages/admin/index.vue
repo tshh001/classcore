@@ -66,6 +66,10 @@ async function selectTab(tab) {
   await load()
 }
 
+function openCourseManagement() {
+  uni.switchTab({ url: '/pages/courses/index' })
+}
+
 async function reviewCourse(course, status) {
   const reason = status === 'REJECTED' ? rejectReason.value.trim() : null
   if (status === 'REJECTED' && !reason) return uni.showToast({ title: '驳回时请填写原因', icon: 'none' })
@@ -158,6 +162,9 @@ async function restoreBackup(backup) {
     </view>
 
     <template v-if="activeTab === 'overview'">
+      <view class="surface admin-link course-management-link" @tap="openCourseManagement">
+        <view><text class="link-title">课程教学管理</text><text class="muted">创建课程、维护教学班课程与加入码</text></view><text class="arrow">↗</text>
+      </view>
       <view class="surface admin-link" @tap="uni.navigateTo({ url: '/pages/admin-users/index' })">
         <view><text class="link-title">用户与角色</text><text class="muted">账号、状态与访问角色</text></view><text class="arrow">↗</text>
       </view>

@@ -10,6 +10,9 @@ import { usePageTransition } from '../../services/page-transition'
 const courses = ref([])
 const majors = ref([])
 const classes = ref([])
+const assessmentMethods = ref([])
+const classLoading = ref(false)
+let classRequestId = 0
 const pageEntering = usePageTransition()
 const applicationPage = usePagedList(10)
 const applications = applicationPage.items
@@ -22,7 +25,7 @@ const joinCode = ref('')
 const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
 const courseForm = reactive({
-  name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '',
+  name: '', semester: currentSemester(), assessmentMethod: '', courseNo: '', majorCode: '',
   departmentId: '', classId: ''
 })
 const majorOptions = computed(() => majors.value.map(item => ({
@@ -44,14 +47,25 @@ onShow(() => {
   if (!requireSession()) return
   loadCourses(true)
   loadApplications(true)
-  if (canCreate.value) loadMajors()
+  if (canCreate.value) loadCourseCatalogs()
 })
 
-async function loadMajors() {
+function currentSemester(now = new Date()) {
+  const season = now.getMonth() < 7 ? '春季' : '秋季'
+  return `${now.getFullYear()} ${season}`
+}
+
+async function loadCourseCatalogs() {
   try {
-    const result = await api.get('/catalog/MAJOR')
-    majors.value = Array.isArray(result)
-      ? result.filter(item => item.status === 1 && item.departmentId)
+    const [majorItems, assessmentItems] = await Promise.all([
+      api.get('/catalog/MAJOR'),
+      api.get('/catalog/ASSESSMENT_METHOD')
+    ])
+    majors.value = Array.isArray(majorItems)
+      ? majorItems.filter(item => item.status === 1 && item.departmentId)
+      : []
+    assessmentMethods.value = Array.isArray(assessmentItems)
+      ? assessmentItems.filter(item => item.status === 1)
       : []
   } catch (error) { notifyError(error) }
 }
@@ -101,10 +115,12 @@ async function applyWithCode() {
 }
 
 async function selectMajor(majorId) {
+  const requestId = ++classRequestId
   const major = majors.value.find(item => item.id === majorId)
   courseForm.classId = ''
   classes.value = []
   if (!major) {
+    classLoading.value = false
     courseForm.courseNo = ''
     courseForm.majorCode = ''
     courseForm.departmentId = ''
@@ -113,11 +129,16 @@ async function selectMajor(majorId) {
   courseForm.courseNo = major.courseNo
   courseForm.majorCode = major.code
   courseForm.departmentId = major.departmentId
+  classLoading.value = true
   try {
     const result = await api.get(`/catalog/CLASS?majorId=${encodeURIComponent(major.id)}`)
-    classes.value = Array.isArray(result) ? result.filter(item => item.status === 1) : []
+    if (requestId === classRequestId) {
+      classes.value = Array.isArray(result) ? result.filter(item => item.status === 1) : []
+    }
   } catch (error) {
-    notifyError(error)
+    if (requestId === classRequestId) notifyError(error)
+  } finally {
+    if (requestId === classRequestId) classLoading.value = false
   }
 }
 
@@ -143,7 +164,7 @@ async function createCourse() {
     })
     showCreate.value = false
     Object.assign(courseForm, {
-      name: '', semester: '', assessmentMethod: '', courseNo: '', majorCode: '',
+      name: '', semester: currentSemester(), assessmentMethod: '', courseNo: '', majorCode: '',
       departmentId: '', classId: ''
     })
     classes.value = []
@@ -224,13 +245,19 @@ function statusLabel(status) {
         :model-value="courseForm.classId"
         :options="classOptions"
         label-key="displayLabel"
-        :disabled="!selectedMajor"
-        :placeholder="selectedMajor ? '选择教学班' : '请先选择专业'"
+        :disabled="!selectedMajor || classLoading || !classOptions.length"
+        :placeholder="!selectedMajor ? '请先选择专业' : classLoading ? '正在加载教学班…' : classOptions.length ? '选择教学班' : '该专业暂无启用教学班'"
         @change="courseForm.classId = $event"
       />
       <text class="major-note">专业和班级由管理员维护；创建后系统会自动生成该课程教学班的唯一加入码。</text>
       <input v-model="courseForm.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />
-      <input v-model="courseForm.assessmentMethod" class="form-input" placeholder="考核方式（可选）" maxlength="100" />
+      <SelectField
+        :model-value="courseForm.assessmentMethod"
+        :options="assessmentMethods"
+        value-key="name"
+        placeholder="选择考核方式（选填）"
+        @change="courseForm.assessmentMethod = $event"
+      />
       <button class="primary-button" @tap="createCourse">保存草稿</button>
     </view>
     <text v-if="loading" class="loading">正在整理课程…</text>

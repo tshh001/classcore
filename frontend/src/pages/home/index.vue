@@ -12,7 +12,10 @@ const pendingCount = ref(0)
 const connection = ref('正在连接')
 const hour = new Date().getHours()
 const greeting = computed(() => hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好')
-const canAccessTeacherTools = computed(() => (user.value.roles || []).some(role => ['teacher', 'admin'].includes(role)))
+const isAdministrator = computed(() => (user.value.roles || []).includes('admin'))
+const canAccessTeacherTools = computed(() =>
+  (user.value.roles || []).includes('teacher') && !isAdministrator.value
+)
 
 async function load() {
   if (!requireSession()) return

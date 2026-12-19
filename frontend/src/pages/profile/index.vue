@@ -181,7 +181,15 @@ async function logout() {
 
     <view class="surface form-card profile-form-card">
       <text class="section-title">个人资料</text>
-      <input v-model="profile.name" class="form-input" placeholder="姓名" maxlength="100" />
+      <input
+        v-model="profile.name"
+        class="form-input"
+        type="text"
+        name="classcore-profile-display-name"
+        autocomplete="off"
+        placeholder="姓名"
+        maxlength="100"
+      />
       <SelectField
         :model-value="profile.departmentId"
         :options="departments"
@@ -219,7 +227,7 @@ async function logout() {
         v-model="profile.contact"
         class="form-input"
         type="text"
-        name="profile-contact"
+        name="classcore-profile-contact"
         autocomplete="off"
         placeholder="联系方式"
         maxlength="255"
@@ -232,8 +240,8 @@ async function logout() {
       <input
         v-model="password.oldPassword"
         class="form-input"
-        name="current-password"
-        autocomplete="current-password"
+        name="classcore-current-password"
+        autocomplete="off"
         password
         placeholder="当前密码"
         maxlength="72"
@@ -242,7 +250,7 @@ async function logout() {
         v-model="password.newPassword"
         class="form-input"
         name="new-password"
-        autocomplete="new-password"
+        autocomplete="off"
         password
         placeholder="新密码，至少 8 位"
         maxlength="72"

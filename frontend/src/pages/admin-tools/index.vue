@@ -320,6 +320,7 @@ function loadMore() {
         <text :class="{ active: catalogKind === 'DEPARTMENT' }" @tap="changeCatalogKind('DEPARTMENT')">学院</text>
         <text :class="{ active: catalogKind === 'TITLE' }" @tap="changeCatalogKind('TITLE')">职称</text>
         <text :class="{ active: catalogKind === 'CATEGORY' }" @tap="changeCatalogKind('CATEGORY')">课程分类</text>
+        <text :class="{ active: catalogKind === 'ASSESSMENT_METHOD' }" @tap="changeCatalogKind('ASSESSMENT_METHOD')">考核方式</text>
         <text :class="{ active: catalogKind === 'MAJOR' }" @tap="changeCatalogKind('MAJOR')">专业</text>
         <text :class="{ active: catalogKind === 'CLASS' }" @tap="changeCatalogKind('CLASS')">班级</text>
       </view>

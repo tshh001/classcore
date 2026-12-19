@@ -134,6 +134,25 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void rejectsAssessmentMethodOutsideTheEnabledDictionary() {
+        when(majorDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(major());
+        when(majorClassDictionaryMapper.selectOne(any(QueryWrapper.class))).thenReturn(majorClass());
+        when(departmentDictionaryMapper.selectCount(any(QueryWrapper.class))).thenReturn(1L);
+        when(catalogItemMapper.selectCount(any(QueryWrapper.class))).thenReturn(0L);
+        Course request = courseRequest("081200", "0812");
+        request.setAssessmentMethod("随意填写");
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+
+            SaResult result = courseService.create(request);
+
+            assertEquals(2100, result.getCode());
+        }
+
+        verify(courseMapper, never()).insert(any(Course.class));
+    }
+
+    @Test
     void refreshesJoinCodeForCourseOwner() {
         Course course = courseRequest("081200", "0812");
         course.setId("course-id");
