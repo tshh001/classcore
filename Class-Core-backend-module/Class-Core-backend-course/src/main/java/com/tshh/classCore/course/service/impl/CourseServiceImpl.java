@@ -79,14 +79,25 @@ public class CourseServiceImpl implements CourseService {
             return CourseResponseCodes.error("分页参数无效");
         }
         String userId = StpUtil.getLoginIdAsString();
-        QueryWrapper<Course> query = new QueryWrapper<Course>()
-                .and(condition -> {
-                    condition.eq("status", PUBLISHED);
-                    if (isTeacherOrAdmin()) {
-                        condition.or().eq("teacher_id", userId);
-                    }
-                })
-                .orderByDesc("updated_at", "id");
+        QueryWrapper<Course> query = new QueryWrapper<>();
+        if (isTeacherOrAdmin()) {
+            query.and(condition -> condition.eq("status", PUBLISHED)
+                    .or().eq("teacher_id", userId));
+        } else {
+            List<String> joinedCourseIds = memberMapper.selectList(new QueryWrapper<CourseMember>()
+                            .select("course_id")
+                            .eq("user_id", userId)
+                            .eq("status", ACTIVE_MEMBER))
+                    .stream()
+                    .map(CourseMember::getCourseId)
+                    .distinct()
+                    .toList();
+            if (joinedCourseIds.isEmpty()) {
+                return SaResult.data(toPageEntity(pageNum, pageSize, 0, List.of()));
+            }
+            query.eq("status", PUBLISHED).in("id", joinedCourseIds);
+        }
+        query.orderByDesc("updated_at", "id");
         if (!isBlank(keyword)) {
             query.like("name", keyword.trim());
         }
@@ -155,10 +166,11 @@ public class CourseServiceImpl implements CourseService {
         if (course == null) {
             return CourseResponseCodes.error("课程不存在");
         }
-        if (!PUBLISHED.equals(course.getStatus()) && !canManage(course)) {
+        boolean manageable = canManage(course);
+        if (!manageable && (!PUBLISHED.equals(course.getStatus()) || !isActiveMember(courseId))) {
             return forbidden();
         }
-        return SaResult.data(toCourseDto(course, findClassNumber(course.getClassId()), canManage(course)));
+        return SaResult.data(toCourseDto(course, findClassNumber(course.getClassId()), manageable));
     }
 
     @Override
@@ -728,6 +740,14 @@ public class CourseServiceImpl implements CourseService {
 
     private boolean isOwner(Course course) {
         return course != null && StpUtil.getLoginIdAsString().equals(course.getTeacherId());
+    }
+
+    private boolean isActiveMember(String courseId) {
+        return memberMapper.selectOne(new QueryWrapper<CourseMember>()
+                .eq("course_id", courseId)
+                .eq("user_id", StpUtil.getLoginIdAsString())
+                .eq("status", ACTIVE_MEMBER)
+                .last("LIMIT 1")) != null;
     }
 
     private boolean isAdmin() {

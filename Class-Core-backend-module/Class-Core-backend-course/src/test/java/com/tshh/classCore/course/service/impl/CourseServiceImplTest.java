@@ -3,10 +3,12 @@ package com.tshh.classCore.course.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseJoinApplication;
+import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.entity.MajorClassDictionary;
 import com.tshh.classCore.course.entity.MajorDictionary;
 import com.tshh.classCore.course.entity.dto.CourseDtos.JoinCode;
@@ -24,6 +26,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -198,6 +202,64 @@ class CourseServiceImplTest {
         }
 
         verify(applicationMapper).insert(any(CourseJoinApplication.class));
+    }
+
+    @Test
+    void studentCourseListIsEmptyBeforeJoinApproval() {
+        when(memberMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of());
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.courses(1L, 20L, null, null, null);
+
+            assertEquals(200, result.getCode());
+        }
+
+        verify(courseMapper, never()).selectPage(any(Page.class), any(QueryWrapper.class));
+    }
+
+    @Test
+    void studentCanOpenPublishedCourseAfterJoinApproval() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        course.setStatus("PUBLISHED");
+        CourseMember member = new CourseMember();
+        member.setCourseId("course-id");
+        member.setUserId("student-id");
+        member.setStatus("ACTIVE");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(memberMapper.selectOne(any(QueryWrapper.class))).thenReturn(member);
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.detail("course-id");
+
+            assertEquals(200, result.getCode());
+        }
+    }
+
+    @Test
+    void studentCannotOpenPublishedCourseBeforeJoinApproval() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        course.setStatus("PUBLISHED");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(memberMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.detail("course-id");
+
+            assertEquals(2100, result.getCode());
+        }
     }
 
     private Course courseRequest(String courseNo, String majorCode) {
