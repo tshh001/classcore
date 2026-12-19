@@ -1,6 +1,7 @@
 package com.tshh.auth.service;
 
 import com.tshh.auth.entity.dto.UserDto;
+import com.tshh.auth.entity.dto.AdminBootstrapRequest;
 import com.tshh.auth.entity.vo.CaptchaVO;
 
 /**
@@ -12,4 +13,6 @@ public interface UserService {
     boolean verifyCaptcha(String captchaKey, String captchaCode);
 
     void registerUser(UserDto userDto);
+
+    void bootstrapAdmin(AdminBootstrapRequest request, String token);
 }

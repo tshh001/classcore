@@ -4,6 +4,7 @@ import com.tshh.auth.entity.SysRole;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.entity.SysUserRole;
 import com.tshh.auth.entity.dto.UserDto;
+import com.tshh.auth.entity.dto.AdminBootstrapRequest;
 import com.tshh.auth.mapper.SysRoleMapper;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.auth.mapper.SysUserRoleMapper;
@@ -18,6 +19,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -177,6 +179,60 @@ class UserServiceImplTest {
 
         assertEquals("自助注册仅支持学生或教师角色", exception.getMessage());
         verify(sysRoleMapper, never()).selectOne(any());
+        verify(sysUserMapper, never()).insert(any(SysUser.class));
+        verify(sysUserRoleMapper, never()).insert(any(SysUserRole.class));
+    }
+
+    @Test
+    void bootstrapCreatesTheOnlyAdministratorAtomically() throws NoSuchMethodException {
+        String token = "12345678901234567890123456789012";
+        ReflectionTestUtils.setField(userService, "adminBootstrapToken", token);
+        when(sysUserMapper.selectCount(null)).thenReturn(0L);
+        when(passwordEncoder.encode("password123")).thenReturn("hashed-password");
+        when(sysUserMapper.insert(any(SysUser.class))).thenReturn(1);
+        when(sysUserRoleMapper.insert(any(SysUserRole.class))).thenReturn(1);
+        stubRole("admin", "admin-role");
+
+        userService.bootstrapAdmin(new AdminBootstrapRequest("first-admin", "password123"), token);
+
+        ArgumentCaptor<SysUser> userCaptor = ArgumentCaptor.forClass(SysUser.class);
+        ArgumentCaptor<SysUserRole> roleCaptor = ArgumentCaptor.forClass(SysUserRole.class);
+        verify(sysUserMapper).insert(userCaptor.capture());
+        verify(sysUserRoleMapper).insert(roleCaptor.capture());
+        assertEquals("first-admin", userCaptor.getValue().getAccount());
+        assertEquals("admin-role", roleCaptor.getValue().getRoleId());
+        Transactional transaction = UserServiceImpl.class
+                .getMethod("bootstrapAdmin", AdminBootstrapRequest.class, String.class)
+                .getAnnotation(Transactional.class);
+        assertNotNull(transaction);
+        assertEquals(org.springframework.transaction.annotation.Isolation.SERIALIZABLE, transaction.isolation());
+    }
+
+    @Test
+    void bootstrapRejectsInvalidTokenWithoutInspectingUsers() {
+        ReflectionTestUtils.setField(userService, "adminBootstrapToken",
+                "12345678901234567890123456789012");
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> userService.bootstrapAdmin(
+                        new AdminBootstrapRequest("first-admin", "password123"), "wrong-token"));
+
+        assertEquals("管理员引导不可用", exception.getMessage());
+        verify(sysUserMapper, never()).selectCount(any());
+        verify(sysUserMapper, never()).insert(any(SysUser.class));
+    }
+
+    @Test
+    void bootstrapRejectsWhenAnyUserAlreadyExists() {
+        String token = "12345678901234567890123456789012";
+        ReflectionTestUtils.setField(userService, "adminBootstrapToken", token);
+        when(sysUserMapper.selectCount(null)).thenReturn(1L);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> userService.bootstrapAdmin(
+                        new AdminBootstrapRequest("first-admin", "password123"), token));
+
+        assertEquals("管理员引导不可用", exception.getMessage());
         verify(sysUserMapper, never()).insert(any(SysUser.class));
         verify(sysUserRoleMapper, never()).insert(any(SysUserRole.class));
     }

@@ -34,6 +34,8 @@ spring:
       # 关闭静态资源兜底映射，避免无效请求被静态资源处理器拦截
       add-mappings: false
 classcore:
+  bootstrap:
+    admin-token: ${CLASSCORE_BOOTSTRAP_ADMIN_TOKEN:}
   storage:
     root: ${CLASSCORE_STORAGE_ROOT:./resource}
   web:

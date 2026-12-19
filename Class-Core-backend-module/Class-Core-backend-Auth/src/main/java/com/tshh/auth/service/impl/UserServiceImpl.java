@@ -10,17 +10,21 @@ import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.auth.mapper.SysUserRoleMapper;
 import com.tshh.auth.mapper.ProfileCatalogMapper;
 import com.tshh.auth.entity.dto.UserDto;
+import com.tshh.auth.entity.dto.AdminBootstrapRequest;
 import com.tshh.auth.entity.vo.CaptchaVO;
 import com.tshh.auth.service.CaptchaService;
 import com.tshh.auth.service.UserService;
 import com.tshh.classCore.common.exception.BusinessException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.beans.factory.annotation.Value;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
@@ -39,6 +43,9 @@ public class UserServiceImpl implements UserService {
     private final SysUserRoleMapper sysUserRoleMapper;
     private final ProfileCatalogMapper profileCatalogMapper;
     private final PasswordEncoder passwordEncoder;
+
+    @Value("${classcore.bootstrap.admin-token:}")
+    private String adminBootstrapToken;
 
     @Override
     public CaptchaVO getCaptcha(String ip) {
@@ -125,11 +132,52 @@ public class UserServiceImpl implements UserService {
             throw authError("系统未配置所选注册角色，无法完成注册");
         }
 
+        createUser(account, userDto.password(), role, department, departmentId, majorId,
+                classId, classNumber, title, className);
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public void bootstrapAdmin(AdminBootstrapRequest request, String token) {
+        if (adminBootstrapToken == null || adminBootstrapToken.length() < 32
+                || token == null || !MessageDigest.isEqual(
+                adminBootstrapToken.getBytes(StandardCharsets.UTF_8),
+                token.getBytes(StandardCharsets.UTF_8))) {
+            throw authError("管理员引导不可用");
+        }
+        if (request == null || isBlank(request.account()) || isBlank(request.password())) {
+            throw authError("账号和密码不能为空");
+        }
+        String account = request.account().trim();
+        if (account.length() > 100) {
+            throw authError("账号长度不能超过 100 个字符");
+        }
+        if (request.password().length() < 8
+                || request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw authError("密码至少 8 个字符且不超过 72 字节");
+        }
+        Long existingUsers = sysUserMapper.selectCount(null);
+        if (existingUsers == null || existingUsers != 0) {
+            throw authError("管理员引导不可用");
+        }
+        SysRole role = sysRoleMapper.selectOne(
+                new QueryWrapper<SysRole>().eq("code", "admin")
+        );
+        if (role == null) {
+            throw authError("系统未配置管理员角色，无法完成引导");
+        }
+        createUser(account, request.password(), role, null, null, null,
+                null, null, null, null);
+    }
+
+    private void createUser(String account, String password, SysRole role,
+                            String department, String departmentId, String majorId,
+                            String classId, String classNumber, String title, String className) {
         LocalDateTime now = LocalDateTime.now();
         SysUser user = new SysUser();
         user.setId(UUID.randomUUID().toString());
         user.setAccount(account);
-        user.setPasswordHash(passwordEncoder.encode(userDto.password()));
+        user.setPasswordHash(passwordEncoder.encode(password));
         user.setName(account);
         user.setStatus(1);
         user.setDepartment(department);
@@ -153,7 +201,7 @@ public class UserServiceImpl implements UserService {
         userRole.setUserId(user.getId());
         userRole.setRoleId(role.getId());
         if (sysUserRoleMapper.insert(userRole) != 1) {
-            throw new IllegalStateException("Failed to assign registration role to new user");
+            throw new IllegalStateException("Failed to assign role to new user");
         }
     }
 
