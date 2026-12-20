@@ -15,6 +15,7 @@ import com.tshh.classCore.assessment.mapper.QuizMapper;
 import com.tshh.classCore.assessment.mapper.QuizQuestionMapper;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.notification.service.NotificationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -41,6 +42,7 @@ class AssessmentServiceImplAuthorizationTest {
                 mock(QuizAttemptAnswerMapper.class),
                 mock(CourseMapper.class),
                 mock(CourseMemberMapper.class),
+                mock(NotificationService.class),
                 mock(SysUserMapper.class),
                 new ObjectMapper(),
                 mock(JdbcTemplate.class));

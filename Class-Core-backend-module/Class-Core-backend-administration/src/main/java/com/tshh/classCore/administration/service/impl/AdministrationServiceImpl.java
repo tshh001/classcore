@@ -1272,7 +1272,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     private boolean validPage(Long pageNum, Long pageSize) {
-        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 5
+        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 1
                 && pageSize <= 100 && pageNum <= Long.MAX_VALUE / pageSize;
     }
 

@@ -80,6 +80,7 @@ public final class AssessmentDtos {
     public record Grades(List<Grade> grades) {}
     public record GradeResult(String attemptId, String status, BigDecimal totalScore) {}
     public record ResultQuestion(String questionId,
+                                 String stem,
                                  BigDecimal score,
                                  BigDecimal maxScore,
                                  String gradingStatus,

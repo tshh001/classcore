@@ -7,6 +7,8 @@ public final class NotificationDtos {
     private NotificationDtos() {}
 
     public record Id(String id) {}
+    public record CourseNotice(String title, String content) {}
+    public record NotificationDispatch(int recipientCount) {}
     public record Notification(String id,
                                String type,
                                String title,

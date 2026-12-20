@@ -16,6 +16,10 @@ public interface NotificationService {
 
     SaResult announcements(Long pageNum, Long pageSize);
 
+    SaResult createCourseNotice(String courseId, CourseNotice request);
+
+    void notifyCourseMembers(String courseId, String type, String title, String content, String targetUrl);
+
     SaResult submitFeedback(Feedback request);
 
     SaResult myFeedback(Long pageNum, Long pageSize);

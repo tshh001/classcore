@@ -12,6 +12,7 @@ import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.notification.service.NotificationService;
 import com.tshh.classCore.vote.entity.Vote;
 import com.tshh.classCore.vote.entity.VoteBallot;
 import com.tshh.classCore.vote.entity.VoteBallotOption;
@@ -49,6 +50,7 @@ public class VoteServiceImpl implements VoteService {
     private final VoteBallotOptionMapper ballotOptionMapper;
     private final CourseMapper courseMapper;
     private final CourseMemberMapper memberMapper;
+    private final NotificationService notificationService;
 
     @Override
     public SaResult votes(String courseId, Long pageNum, Long pageSize, String status) {
@@ -128,6 +130,7 @@ public class VoteServiceImpl implements VoteService {
     }
 
     @Override
+    @Transactional
     public SaResult publish(String voteId) {
         Vote vote = voteMapper.selectById(voteId);
         if (vote == null) {
@@ -147,6 +150,13 @@ public class VoteServiceImpl implements VoteService {
         if (voteMapper.updateById(vote) != 1) {
             return VoteResponseCodes.error("发布投票失败");
         }
+        notificationService.notifyCourseMembers(
+                course.getId(),
+                "VOTE",
+                vote.getTitle(),
+                "教师发布了新的课程投票，点击查看并参与。",
+                "/pages/vote-list/index?courseId=" + course.getId()
+        );
         return SaResult.ok();
     }
 
@@ -339,7 +349,7 @@ public class VoteServiceImpl implements VoteService {
     }
 
     private boolean validPage(Long pageNum, Long pageSize) {
-        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 5 && pageSize <= 100
+        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 1 && pageSize <= 100
                 && pageNum <= Long.MAX_VALUE / pageSize;
     }
 

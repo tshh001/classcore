@@ -231,15 +231,19 @@ async function saveGrades() {
     <view v-else-if="results">
       <view class="eyebrow">YOUR RESULT</view>
       <text class="display-title">练习完成。</text>
-      <view class="surface result-card">
-        <text class="score">{{ results.attempt?.totalScore ?? '—' }}</text>
-        <text class="muted">本次得分</text>
-      </view>
-      <view v-for="(item, index) in results.questions || []" :key="item.questionId" class="surface question-card">
-        <text class="question-index">QUESTION 0{{ index + 1 }}</text>
-        <text class="question-text">{{ item.stem || `题目 ${index + 1}` }}</text>
-        <text class="question-feedback">得分 {{ item.score ?? '待批改' }} / {{ item.maxScore ?? '—' }}</text>
-        <text v-if="item.analysis" class="analysis">{{ item.analysis }}</text>
+      <view v-if="!results.length" class="surface empty">你还没有提交本测验的作答记录，因此暂无可查看的成绩。</view>
+      <view v-for="result in results" :key="result.attempt.id" class="result-attempt">
+        <view class="surface result-card">
+          <text class="result-attempt-label">第 {{ result.attempt.attemptNo }} 次作答</text>
+          <text class="score">{{ result.attempt.totalScore ?? '—' }}</text>
+          <text class="muted">本次得分</text>
+        </view>
+        <view v-for="(item, index) in result.questions || []" :key="item.questionId" class="surface question-card">
+          <text class="question-index">QUESTION 0{{ index + 1 }}</text>
+          <text class="question-text">{{ item.stem || `题目 ${index + 1}` }}</text>
+          <text class="question-feedback">得分 {{ item.score ?? '待批改' }} / {{ item.maxScore ?? '—' }}</text>
+          <text v-if="item.analysis" class="analysis">{{ item.analysis }}</text>
+        </view>
       </view>
     </view>
     <view v-else-if="attempt">
@@ -296,6 +300,7 @@ async function saveGrades() {
 .answer-copy { display: block; margin-top: 5rpx; color: #596159; font-size: 19rpx; line-height: 1.5; }
 .auto-grade { display: block; margin-top: 10rpx; color: #75806f; font-size: 18rpx; }
 .score { color: var(--forest); font: 50rpx Georgia, serif; }
+.result-attempt-label { display: block; margin-bottom: 10rpx; color: #788075; font-size: 18rpx; }
 .muted { margin-top: 8rpx; color: #96988f; font-size: 18rpx; }
 .question-feedback, .analysis { display: block; color: #81867d; font-size: 19rpx; }
 .analysis { margin-top: 12rpx; }

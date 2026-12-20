@@ -1,0 +1,71 @@
+package com.tshh.classCore.vote.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.tshh.classCore.course.entity.Course;
+import com.tshh.classCore.course.mapper.CourseMapper;
+import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.notification.service.NotificationService;
+import com.tshh.classCore.vote.entity.Vote;
+import com.tshh.classCore.vote.mapper.VoteBallotMapper;
+import com.tshh.classCore.vote.mapper.VoteBallotOptionMapper;
+import com.tshh.classCore.vote.mapper.VoteMapper;
+import com.tshh.classCore.vote.mapper.VoteOptionMapper;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class VoteServiceImplTest {
+    @Test
+    void publishingVoteNotifiesActiveCourseMembers() {
+        VoteMapper voteMapper = mock(VoteMapper.class);
+        VoteOptionMapper optionMapper = mock(VoteOptionMapper.class);
+        CourseMapper courseMapper = mock(CourseMapper.class);
+        NotificationService notificationService = mock(NotificationService.class);
+        Vote vote = new Vote();
+        vote.setId("vote-id");
+        vote.setCourseId("course-id");
+        vote.setTitle("课程安排投票");
+        vote.setStatus("DRAFT");
+        Course course = new Course();
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        when(voteMapper.selectById("vote-id")).thenReturn(vote);
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(optionMapper.selectCount(any(QueryWrapper.class))).thenReturn(2L);
+        when(voteMapper.updateById(vote)).thenReturn(1);
+        VoteServiceImpl service = new VoteServiceImpl(
+                voteMapper,
+                optionMapper,
+                mock(VoteBallotMapper.class),
+                mock(VoteBallotOptionMapper.class),
+                courseMapper,
+                mock(CourseMemberMapper.class),
+                notificationService
+        );
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            var result = service.publish("vote-id");
+
+            assertEquals(200, result.getCode());
+        }
+
+        verify(notificationService).notifyCourseMembers(
+                "course-id",
+                "VOTE",
+                "课程安排投票",
+                "教师发布了新的课程投票，点击查看并参与。",
+                "/pages/vote-list/index?courseId=course-id"
+        );
+    }
+}

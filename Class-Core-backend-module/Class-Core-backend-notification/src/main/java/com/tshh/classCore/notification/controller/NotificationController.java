@@ -52,6 +52,12 @@ public class NotificationController {
         return notificationService.announcements(pageBean.getPageNum(), pageBean.getPageSize());
     }
 
+    @PostMapping(value = "/courses/{courseId}/notifications", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult createCourseNotice(@PathVariable("courseId") String courseId,
+                                       @RequestBody CourseNotice request) {
+        return notificationService.createCourseNotice(courseId, request);
+    }
+
     @PostMapping(value = "/feedback", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult submitFeedback(@RequestBody Feedback request) {
         return notificationService.submitFeedback(request);

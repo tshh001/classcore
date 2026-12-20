@@ -101,6 +101,7 @@ function mockData(method, path, role, query) {
   if (method !== 'GET') {
     if (path === '/courses') return { id: 'ui-created-course' }
     if (method === 'PUT' && path === '/courses/ui-course/join-code') return { joinCode: 'WXYZ6789' }
+    if (method === 'POST' && path === '/courses/ui-course/notifications') return { recipientCount: 1 }
     if (method === 'POST' && path === '/quizzes/ui-quiz/attempts') {
       return {
         attempt: { id: 'ui-attempt', quizId: 'ui-quiz', status: 'IN_PROGRESS', deadlineAt: new Date(Date.now() + 3600000).toISOString() },
@@ -123,6 +124,32 @@ function mockData(method, path, role, query) {
   if (path === '/catalog/ANNOUNCEMENT_TYPE') return announcementTypes
   if (path === '/users/me') return currentUser(role || 'student')
   if (path === '/heartbeat') return { pendingNotifications: [] }
+  if (path === '/notifications') {
+    return pageResult([{
+      id: 'ui-notification',
+      type: 'VOTE',
+      title: '课程安排投票',
+      content: '教师发布了新的课程投票，点击查看并参与。',
+      targetUrl: '/pages/vote-list/index?courseId=ui-course',
+      read: false,
+      createdAt: '2026-12-20T10:00:00'
+    }])
+  }
+  if (path === '/courses/ui-course/members') {
+    return pageResult([{ userId: 'ui-student', name: '测试学生', status: 'ACTIVE', joinedAt: '2026-12-19T10:00:00' }])
+  }
+  if (path === '/quizzes/ui-quiz/results/mine') {
+    return [
+      {
+        attempt: { id: 'attempt-one', attemptNo: 1, totalScore: 8, status: 'GRADED' },
+        questions: [{ questionId: 'question-one', stem: '第一题题干', score: 8, maxScore: 10 }]
+      },
+      {
+        attempt: { id: 'attempt-two', attemptNo: 2, totalScore: 10, status: 'GRADED' },
+        questions: [{ questionId: 'question-one', stem: '第一题题干', score: 10, maxScore: 10 }]
+      }
+    ]
+  }
   if (path === '/courses') return pageResult([course])
   if (path.startsWith('/courses/')) {
     const segments = path.split('/').filter(Boolean)
@@ -362,6 +389,58 @@ test.describe('Core user journeys', () => {
     await page.getByText('重新生成', { exact: true }).click()
     await page.getByText('OK', { exact: true }).click()
     await expect(page.getByText('WXYZ6789', { exact: true })).toBeVisible()
+  })
+
+  test('teacher can send a course notice to its members', async ({ page }) => {
+    let submitted
+    page.on('request', request => {
+      if (request.method() === 'POST'
+          && new URL(request.url()).pathname.endsWith('/core/courses/ui-course/notifications')) {
+        submitted = request.postDataJSON()
+      }
+    })
+    await installApiMocks(page, 'teacher')
+    await openPage(page, 'pages/course-detail/index', 'teacher', 'courseId=ui-course')
+
+    await page.getByText('给课程成员发通知').click()
+    await page.locator('.notice-composer input').fill('周五课程安排')
+    await page.locator('.notice-composer textarea').fill('本周五调整为线上授课')
+    await page.getByText('发送给课程成员').click()
+
+    await expect.poll(() => submitted).toMatchObject({
+      title: '周五课程安排',
+      content: '本周五调整为线上授课'
+    })
+  })
+
+  test('course member page loads a student when its pending-count query uses page size one', async ({ page }) => {
+    const calls = []
+    await installApiMocks(page, 'teacher')
+    page.on('request', request => {
+      if (request.url().includes('/courses/ui-course/join-applications')) calls.push(request.url())
+    })
+    await openPage(page, 'pages/course-members/index', 'teacher', 'courseId=ui-course')
+
+    await expect(page.getByText('测试学生', { exact: true })).toBeVisible()
+    expect(calls.some(url => new URL(url).searchParams.get('pageSize') === '1')).toBe(true)
+  })
+
+  test('student sees vote notices in My Messages', async ({ page }) => {
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/notifications/index', 'student')
+
+    await expect(page.getByText('课程安排投票', { exact: true })).toBeVisible()
+    await expect(page.getByText('教师发布了新的课程投票，点击查看并参与。')).toBeVisible()
+  })
+
+  test('student results render every attempt and score from the backend list response', async ({ page }) => {
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/quiz-attempt/index', 'student', 'quizId=ui-quiz&results=1')
+
+    await expect(page.locator('.result-card')).toHaveCount(2)
+    await expect(page.getByText('第一题题干').first()).toBeVisible()
+    await expect(page.locator('.score').nth(0)).toHaveText('8')
+    await expect(page.locator('.score').nth(1)).toHaveText('10')
   })
 
   test('student can select and submit a vote', async ({ page }) => {

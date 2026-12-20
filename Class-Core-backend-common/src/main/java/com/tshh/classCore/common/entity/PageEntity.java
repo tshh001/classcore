@@ -18,7 +18,7 @@ public class PageEntity<T> {
 
     // 每页显示的数据条数
     @NotNull(message = "每页数据条数不能为空")
-    @Min(value = 5L, message = "每页数据条数不能小于5条")
+    @Min(value = 1L, message = "每页数据条数必须大于0")
     @Max(value = 100L, message = "每页数据条数不能大于100条")
     private Long pageSize;
 

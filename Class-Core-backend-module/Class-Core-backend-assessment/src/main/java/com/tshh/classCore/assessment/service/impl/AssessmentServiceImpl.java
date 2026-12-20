@@ -30,6 +30,7 @@ import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
+import com.tshh.classCore.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -74,6 +75,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final QuizAttemptAnswerMapper answerMapper;
     private final CourseMapper courseMapper;
     private final CourseMemberMapper memberMapper;
+    private final NotificationService notificationService;
     private final SysUserMapper userMapper;
     private final ObjectMapper objectMapper;
     private final JdbcTemplate jdbcTemplate;
@@ -508,6 +510,13 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         quiz.setStatus("PUBLISHED");
         if (quizMapper.updateById(quiz) != 1) throw new IllegalStateException("Failed to publish quiz");
+        notificationService.notifyCourseMembers(
+                course.getId(),
+                "QUIZ",
+                quiz.getTitle(),
+                "教师发布了新的课程测验。",
+                "/pages/quiz-list/index?courseId=" + course.getId()
+        );
         return SaResult.ok();
     }
 
@@ -735,11 +744,14 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     @Override
+    @Transactional
     public SaResult publishResults(String quizId) {
         Quiz quiz = quizMapper.selectById(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
-        if (!canManage(courseMapper.selectById(quiz.getCourseId()))) return forbidden();
+        Course course = courseMapper.selectById(quiz.getCourseId());
+        if (!canManage(course)) return forbidden();
         if (!"ENDED".equals(quiz.getStatus())) return AssessmentResponseCodes.error("请先结束测验再公布成绩");
+        if (Boolean.TRUE.equals(quiz.getResultsPublished())) return AssessmentResponseCodes.error("成绩已经公布");
         if (attemptMapper.selectCount(new QueryWrapper<QuizAttempt>().eq("quiz_id", quizId)
                 .eq("status", IN_PROGRESS)) > 0) return AssessmentResponseCodes.error("仍有进行中的作答");
         if (attemptMapper.selectCount(new QueryWrapper<QuizAttempt>().eq("quiz_id", quizId)
@@ -747,7 +759,15 @@ public class AssessmentServiceImpl implements AssessmentService {
             return AssessmentResponseCodes.error("仍有未完成批改的作答");
         }
         quiz.setResultsPublished(true);
-        return quizMapper.updateById(quiz) == 1 ? SaResult.ok() : AssessmentResponseCodes.error("公布成绩失败");
+        if (quizMapper.updateById(quiz) != 1) return AssessmentResponseCodes.error("公布成绩失败");
+        notificationService.notifyCourseMembers(
+                course.getId(),
+                "QUIZ_RESULT",
+                quiz.getTitle(),
+                "教师已公布测验成绩，请进入课程测验查看。",
+                "/pages/quiz-list/index?courseId=" + course.getId()
+        );
+        return SaResult.ok();
     }
 
     @Override
@@ -767,7 +787,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                             .eq("quiz_id", quizId).orderByAsc("sort_order"))
                     .stream().map(question -> {
                         QuizAttemptAnswer answer = answers.get(question.getId());
-                        return new ResultQuestion(question.getQuestionId(),
+                        return new ResultQuestion(question.getQuestionId(), question.getStem(),
                                 answer == null ? null : answer.getScore(), question.getScore(),
                                 answer == null ? null : answer.getGradingStatus(),
                                 readJson(question.getAnswerSnapshot()), question.getAnalysisSnapshot());
@@ -1224,7 +1244,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private boolean validPage(Long pageNum, Long pageSize) {
-        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 5
+        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 1
                 && pageSize <= MAX_PAGE_SIZE && pageNum <= Long.MAX_VALUE / pageSize;
     }
 

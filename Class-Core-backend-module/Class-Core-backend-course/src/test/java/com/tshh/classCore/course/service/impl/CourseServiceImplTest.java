@@ -11,6 +11,7 @@ import com.tshh.classCore.course.entity.CourseJoinApplication;
 import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.entity.MajorClassDictionary;
 import com.tshh.classCore.course.entity.MajorDictionary;
+import com.tshh.classCore.common.entity.PageEntity;
 import com.tshh.classCore.course.entity.dto.CourseDtos.JoinCode;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.CourseJoinApplicationMapper;
@@ -265,6 +266,40 @@ class CourseServiceImplTest {
             SaResult result = courseService.detail("course-id");
 
             assertEquals(2100, result.getCode());
+        }
+    }
+
+    @Test
+    void courseMemberListAcceptsPageSizeOneAndReturnsTheStudentName() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        CourseMember member = new CourseMember();
+        member.setCourseId("course-id");
+        member.setUserId("student-id");
+        member.setStatus("ACTIVE");
+        Page<CourseMember> memberPage = new Page<>(1, 1);
+        memberPage.setRecords(List.of(member));
+        memberPage.setTotal(1);
+        SysUser student = new SysUser();
+        student.setId("student-id");
+        student.setName("测试学生");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(memberMapper.selectPage(any(Page.class), any(QueryWrapper.class))).thenReturn(memberPage);
+        when(userMapper.selectBatchIds(List.of("student-id"))).thenReturn(List.of(student));
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            SaResult result = courseService.members("course-id", 1L, 1L, null);
+
+            assertEquals(200, result.getCode());
+            PageEntity<?> page = (PageEntity<?>) result.getData();
+            assertEquals(1L, page.getPageSize());
+            assertEquals(1L, page.getTotal());
+            assertEquals("测试学生", ((com.tshh.classCore.course.entity.dto.CourseDtos.Member)
+                    page.getData().get(0)).name());
         }
     }
 

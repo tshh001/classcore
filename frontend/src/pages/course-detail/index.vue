@@ -7,6 +7,10 @@ import { canManageCourse, notifyError, requireSession } from '../../services/for
 const courseId = ref('')
 const course = ref(null)
 const refreshingJoinCode = ref(false)
+const noticeOpen = ref(false)
+const noticeTitle = ref('')
+const noticeContent = ref('')
+const sendingNotice = ref(false)
 const baseActivities = [
   { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quiz-list', color: 'sand' },
   { title: '题库', subtitle: '知识点与练习题', route: 'question-bank', color: 'clay' },
@@ -79,6 +83,24 @@ function managePeople() {
 function viewApplications() {
   uni.navigateTo({ url: `/pages/course-applications/index?courseId=${encodeURIComponent(courseId.value)}` })
 }
+
+async function sendCourseNotice() {
+  if (!noticeTitle.value.trim() || !noticeContent.value.trim() || sendingNotice.value) {
+    return uni.showToast({ title: '请填写通知标题和正文', icon: 'none' })
+  }
+  sendingNotice.value = true
+  try {
+    const result = await api.post(`/courses/${encodeURIComponent(courseId.value)}/notifications`, {
+      title: noticeTitle.value.trim(),
+      content: noticeContent.value.trim()
+    })
+    noticeTitle.value = ''
+    noticeContent.value = ''
+    noticeOpen.value = false
+    uni.showToast({ title: `已发送给 ${result.recipientCount} 位课程成员`, icon: 'success' })
+  } catch (error) { notifyError(error) }
+  finally { sendingNotice.value = false }
+}
 </script>
 
 <template>
@@ -96,6 +118,18 @@ function viewApplications() {
         <button v-if="['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="submitReview">提交审核</button>
         <button class="secondary-button" @tap="managePeople">成员管理</button>
         <button class="secondary-button" @tap="viewApplications">加入申请</button>
+      </view>
+      <view v-if="canManage" class="surface notice-composer">
+        <button v-if="!noticeOpen" class="secondary-button" @tap="noticeOpen = true">给课程成员发通知</button>
+        <template v-else>
+          <text class="join-title">发送课程通知</text>
+          <input v-model="noticeTitle" class="form-input" placeholder="通知标题" maxlength="200" />
+          <textarea v-model="noticeContent" class="notice-input" placeholder="通知正文" maxlength="10000" />
+          <view class="notice-actions">
+            <button class="secondary-button" @tap="noticeOpen = false">取消</button>
+            <button class="primary-button" :loading="sendingNotice" @tap="sendCourseNotice">发送给课程成员</button>
+          </view>
+        </template>
       </view>
       <view v-if="canManage" class="join-code-card surface">
         <view class="join-code-copy">
@@ -139,6 +173,12 @@ function viewApplications() {
 .course-monogram { position: absolute; right: 4rpx; bottom: -96rpx; color: rgba(41,61,52,.08); font: 390rpx/1 Georgia, serif; }
 .management-row { display: flex; gap: 10rpx; margin-top: 15rpx; }
 .management-row button { min-width: 0; flex: 1; height: 66rpx; margin: 0; padding: 0 8rpx; font-size: 18rpx; }
+.notice-composer { margin-top: 14rpx; padding: 18rpx; }
+.notice-composer > .secondary-button { width: 100%; margin: 0; }
+.notice-composer .form-input { margin-top: 14rpx; }
+.notice-input { box-sizing: border-box; width: 100%; min-height: 150rpx; margin-top: 12rpx; padding: 14rpx; border: 1rpx solid #e3e3da; border-radius: 12rpx; background: #fffefa; color: var(--ink); font-size: 20rpx; }
+.notice-actions { display: flex; gap: 10rpx; margin-top: 12rpx; }
+.notice-actions button { min-width: 0; flex: 1; margin: 0; font-size: 17rpx; }
 .join-code-card { display: flex; align-items: center; justify-content: space-between; gap: 18rpx; margin-top: 16rpx; padding: 20rpx; }
 .join-code-copy { min-width: 0; flex: 1; }
 .join-title, .muted { display: block; }

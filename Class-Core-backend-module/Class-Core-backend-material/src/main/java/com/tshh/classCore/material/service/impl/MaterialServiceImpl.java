@@ -423,7 +423,7 @@ public class MaterialServiceImpl implements MaterialService {
     }
 
     private boolean validPage(Long pageNum, Long pageSize) {
-        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 5 && pageSize <= 100
+        return pageNum != null && pageNum > 0 && pageSize != null && pageSize >= 1 && pageSize <= 100
                 && pageNum <= Long.MAX_VALUE / pageSize;
     }
 

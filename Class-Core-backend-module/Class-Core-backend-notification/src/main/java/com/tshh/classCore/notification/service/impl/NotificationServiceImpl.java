@@ -9,16 +9,23 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.course.entity.Course;
+import com.tshh.classCore.course.entity.CourseMember;
+import com.tshh.classCore.course.mapper.CourseMapper;
+import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.notification.entity.Announcement;
 import com.tshh.classCore.notification.entity.Feedback;
 import com.tshh.classCore.notification.entity.Notification;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.HeartbeatResult;
+import com.tshh.classCore.notification.entity.dto.NotificationDtos.CourseNotice;
+import com.tshh.classCore.notification.entity.dto.NotificationDtos.NotificationDispatch;
 import com.tshh.classCore.notification.mapper.AnnouncementMapper;
 import com.tshh.classCore.notification.mapper.FeedbackMapper;
 import com.tshh.classCore.notification.mapper.NotificationMapper;
 import com.tshh.classCore.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -31,6 +38,8 @@ public class NotificationServiceImpl implements NotificationService {
     private final NotificationMapper notificationMapper;
     private final AnnouncementMapper announcementMapper;
     private final FeedbackMapper feedbackMapper;
+    private final CourseMapper courseMapper;
+    private final CourseMemberMapper courseMemberMapper;
 
     @Override
     public SaResult notifications(Long pageNum, Long pageSize, Boolean read) {
@@ -102,6 +111,64 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
+    public SaResult createCourseNotice(String courseId, CourseNotice request) {
+        Course course = courseMapper.selectById(courseId);
+        if (course == null) {
+            return NotificationResponseCodes.error("课程不存在");
+        }
+        if (!canManage(course)) {
+            return NotificationResponseCodes.error("无权执行此操作");
+        }
+        if (request == null || isBlank(request.title()) || isBlank(request.content())
+                || request.title().trim().length() > 200 || request.content().trim().length() > 10_000) {
+            return NotificationResponseCodes.error("通知标题和正文不能为空且不能超出长度限制");
+        }
+        int recipientCount = dispatchToCourseMembers(
+                courseId,
+                "COURSE",
+                request.title().trim(),
+                request.content().trim(),
+                "/pages/course-detail/index?courseId=" + courseId
+        );
+        return SaResult.data(new NotificationDispatch(recipientCount));
+    }
+
+    @Override
+    @Transactional
+    public void notifyCourseMembers(String courseId, String type, String title, String content, String targetUrl) {
+        dispatchToCourseMembers(courseId, type, title, content, targetUrl);
+    }
+
+    private int dispatchToCourseMembers(String courseId, String type, String title, String content, String targetUrl) {
+        List<String> userIds = courseMemberMapper.selectList(new QueryWrapper<CourseMember>()
+                        .select("user_id")
+                        .eq("course_id", courseId)
+                        .eq("status", "ACTIVE"))
+                .stream()
+                .map(CourseMember::getUserId)
+                .filter(userId -> userId != null && !userId.isBlank())
+                .distinct()
+                .toList();
+        LocalDateTime now = LocalDateTime.now();
+        for (String userId : userIds) {
+            Notification notification = new Notification();
+            notification.setId(UUID.randomUUID().toString());
+            notification.setUserId(userId);
+            notification.setType(type);
+            notification.setTitle(title);
+            notification.setContent(content);
+            notification.setTargetUrl(targetUrl);
+            notification.setIsRead(false);
+            notification.setCreatedAt(now);
+            if (notificationMapper.insert(notification) != 1) {
+                throw new IllegalStateException("Failed to create course notification");
+            }
+        }
+        return userIds.size();
+    }
+
+    @Override
     public SaResult submitFeedback(Feedback request) {
         if (request == null || isBlank(request.getCategory()) || isBlank(request.getContent())) {
             return NotificationResponseCodes.error("反馈类别和内容不能为空");
@@ -142,7 +209,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     private boolean isValidPage(Long pageNum, Long pageSize) {
         return pageNum != null && pageNum > 0
-                && pageSize != null && pageSize >= 5 && pageSize <= 100
+                && pageSize != null && pageSize >= 1 && pageSize <= 100
                 && pageNum <= Long.MAX_VALUE / pageSize;
     }
 
@@ -199,5 +266,11 @@ public class NotificationServiceImpl implements NotificationService {
 
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private boolean canManage(Course course) {
+        return StpUtil.hasRole("admin")
+                || StpUtil.hasRole("teacher")
+                && StpUtil.getLoginIdAsString().equals(course.getTeacherId());
     }
 }
