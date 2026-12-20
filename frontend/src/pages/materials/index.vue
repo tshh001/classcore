@@ -13,7 +13,7 @@ const hasMore = materialPage.hasMore
 const loading = materialPage.loading
 const total = materialPage.total
 const busy = ref(false)
-const visibility = ref('ALL_MEMBERS')
+const visibility = ref('ALL')
 const downloadable = ref(true)
 const canManage = computed(() => canManageCourse(course.value))
 
@@ -103,8 +103,8 @@ function sizeLabel(size) {
     <view v-if="canManage" class="surface upload-card">
       <text class="upload-title">添加课程资料</text>
       <view class="options-row">
-        <picker :range="['ALL_MEMBERS', 'TEACHER_ONLY']" @change="visibility = ['ALL_MEMBERS', 'TEACHER_ONLY'][Number($event.detail.value)]">
-          <text class="setting-chip">可见范围：{{ visibility === 'ALL_MEMBERS' ? '全体成员' : '仅教师' }}⌄</text>
+        <picker :range="['ALL', 'TEACHER']" @change="visibility = ['ALL', 'TEACHER'][Number($event.detail.value)]">
+          <text class="setting-chip">可见范围：{{ visibility === 'ALL' ? '全体成员' : '仅教师' }}⌄</text>
         </picker>
         <label class="setting-chip"><switch :checked="downloadable" color="#57705d" @change="downloadable = $event.detail.value" />允许下载</label>
       </view>

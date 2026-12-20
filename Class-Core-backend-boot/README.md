@@ -8,6 +8,10 @@
 更改根目录不会删除、覆盖或自动搬迁旧文件。切换路径前，请自行备份并迁移需要保留的
 文件，或继续将根目录配置为原来的 `./data`。
 
+课程资料上传默认允许单文件 100MB、单请求 110MB，可通过
+`CLASSCORE_MAX_UPLOAD_SIZE` 和 `CLASSCORE_MAX_REQUEST_SIZE` 调整。后台“存储策略”的文件上限
+不能高于 Web 服务器 Multipart 上限，否则请求会在进入业务校验前被拒绝。
+
 ## 账号角色
 
 Flyway 会补齐 `student`（学生）、`teacher`（教师）和 `admin`（管理员）默认角色；
@@ -47,9 +51,34 @@ Flyway V11 将“软件学院”合并到“计算机学院”：已有专业、
 专业课程号代表专业归类，不唯一标识一个班级；不同教师可以使用同一编号。学生仍使用教师为具体课程
 设置的唯一“班级加入码”提交申请，成员关系按课程 ID 分开保存，不会因课程号相同而加入同一班。
 
-## 题库 AI 接口
+## 教学 AI
 
-后端提供 OpenAI 兼容 Chat Completions 客户端，默认关闭且不会自动访问外部服务。配置
-`CLASSCORE_AI_ENABLED=true`、`CLASSCORE_AI_BASE_URL`、`CLASSCORE_AI_MODEL` 和
-`CLASSCORE_AI_API_KEY` 后才会创建客户端；密钥只通过环境变量提供。当前尚未接入题库查询、
-抽题或生成界面，后续功能可注入 `QuestionAiClient` 使用该连接。
+独立模块 `Class-Core-backend-ai` 为教师和学生提供课程资料问答、教师辅助出题、受控测验答题、
+图片题识别和学生短板分析。管理员即使同时具有其他角色也会被后端拒绝，不能使用教学 AI。
+
+默认路由是本地 DeepSeek 优先，本地不可用时回退千问，以减少云端额度消耗：
+
+```text
+CLASSCORE_AI_ENABLED=true
+CLASSCORE_AI_PROVIDER_ORDER=local-first
+CLASSCORE_DEEPSEEK_BASE_URL=http://127.0.0.1:11434/v1
+CLASSCORE_DEEPSEEK_MODEL=deepseek-r1:latest
+CLASSCORE_DEEPSEEK_API_KEY=
+CLASSCORE_QWEN_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+CLASSCORE_QWEN_MODEL=qwen4-max
+CLASSCORE_QWEN_API_KEY=
+```
+
+`CLASSCORE_QWEN_API_KEY` 也兼容读取 `DASHSCOPE_API_KEY` 和旧的
+`CLASSCORE_AI_API_KEY`。图片请求优先使用千问多模态；图片限制默认 5 MiB，可通过
+`CLASSCORE_AI_MAX_IMAGE_BYTES` 调整。文本、PDF 和常见 Office 课程资料会在服务器本地解析，再按
+当前课程、角色可见范围检索：学生仅可读取 `ALL` 资料，课程教师可读取全部资料，默认上下文上限
+60000 字符。解析不依赖付费服务；扫描版 PDF 若没有文本层，仍需图片模型或可选 OCR MCP。
+
+可选图像 MCP 使用 Streamable HTTP/JSON-RPC `tools/call`，默认关闭，不会自动连接或安装第三方
+服务。确认服务可信后再配置 `CLASSCORE_AI_MCP_ENABLED=true`、
+`CLASSCORE_AI_MCP_ENDPOINT`、`CLASSCORE_AI_MCP_TOOL` 和可选的
+`CLASSCORE_AI_MCP_API_KEY`。MCP 失败不会阻断已配置的千问图像能力。
+
+测验的 AI 权限由教师逐场开启，默认关闭。学生必须是课程有效成员、拥有本人进行中的作答，且测验
+开启 AI 后才能调用按题辅助；请求只携带题干、选项和学生可见课程资料，不向模型发送数据库标准答案。

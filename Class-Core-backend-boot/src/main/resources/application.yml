@@ -21,9 +21,9 @@ spring:
   servlet:
     multipart:
       # 单个文件最大大小
-      max-file-size: 10MB
+      max-file-size: ${CLASSCORE_MAX_UPLOAD_SIZE:100MB}
       # 单次请求所有文件最大大小
-      max-request-size: 50MB
+      max-request-size: ${CLASSCORE_MAX_REQUEST_SIZE:110MB}
   jackson:
     # 时区配置
     time-zone: Asia/Shanghai
@@ -45,7 +45,20 @@ classcore:
   captcha:
     ttl-seconds: 120
   ai:
-    enabled: ${CLASSCORE_AI_ENABLED:false}
-    base-url: ${CLASSCORE_AI_BASE_URL:https://api.openai.com/v1}
-    api-key: ${CLASSCORE_AI_API_KEY:}
-    model: ${CLASSCORE_AI_MODEL:}
+    enabled: ${CLASSCORE_AI_ENABLED:true}
+    provider-order: ${CLASSCORE_AI_PROVIDER_ORDER:local-first}
+    max-material-chars: ${CLASSCORE_AI_MAX_MATERIAL_CHARS:60000}
+    max-image-bytes: ${CLASSCORE_AI_MAX_IMAGE_BYTES:5242880}
+    qwen:
+      base-url: ${CLASSCORE_QWEN_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      api-key: ${CLASSCORE_QWEN_API_KEY:${DASHSCOPE_API_KEY:${CLASSCORE_AI_API_KEY:}}}
+      model: ${CLASSCORE_QWEN_MODEL:qwen4-max}
+    deepseek:
+      base-url: ${CLASSCORE_DEEPSEEK_BASE_URL:http://127.0.0.1:11434/v1}
+      api-key: ${CLASSCORE_DEEPSEEK_API_KEY:}
+      model: ${CLASSCORE_DEEPSEEK_MODEL:deepseek-r1:latest}
+    mcp:
+      enabled: ${CLASSCORE_AI_MCP_ENABLED:false}
+      endpoint: ${CLASSCORE_AI_MCP_ENDPOINT:}
+      api-key: ${CLASSCORE_AI_MCP_API_KEY:}
+      tool-name: ${CLASSCORE_AI_MCP_TOOL:extract_text}

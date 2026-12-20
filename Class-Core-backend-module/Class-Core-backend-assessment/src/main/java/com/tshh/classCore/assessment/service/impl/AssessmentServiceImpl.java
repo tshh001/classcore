@@ -187,6 +187,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     public SaResult questions(Long pageNum, Long pageSize, String courseId, String type,
                               String knowledgePointId, String scope) {
+        if (!isTeacherOrAdmin()) return forbidden();
         if (!validPage(pageNum, pageSize)) {
             return AssessmentResponseCodes.error("分页参数无效");
         }
@@ -226,6 +227,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult createQuestion(QuestionInput request) {
+        if (!isTeacherOrAdmin()) return forbidden();
         String error = validateQuestion(request);
         if (error != null) return AssessmentResponseCodes.error(error);
         Course course = request.courseId() == null || request.courseId().isBlank()
@@ -256,6 +258,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     public SaResult question(String questionId) {
+        if (!isTeacherOrAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
         if (!canManageQuestion(question)) return forbidden();
@@ -265,6 +268,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult updateQuestion(String questionId, QuestionInput request) {
+        if (!isTeacherOrAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
         if (!canManageQuestion(question) || !StpUtil.getLoginIdAsString().equals(question.getOwnerId())
@@ -296,6 +300,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult deleteQuestion(String questionId) {
+        if (!isTeacherOrAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
         if (!canManageQuestion(question)) return forbidden();
@@ -310,6 +315,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     public SaResult submitShareReview(String questionId) {
+        if (!isTeacherOrAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
         if (!canManageQuestion(question)
@@ -357,6 +363,7 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     public SaResult paper(String paperId) {
+        if (!isTeacherOrAdmin()) return forbidden();
         Paper paper = paperMapper.selectById(paperId);
         if (paper == null) return AssessmentResponseCodes.error("试卷不存在");
         if (!canManagePaper(paper)) return forbidden();
@@ -366,6 +373,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult updatePaper(String paperId, PaperInput request) {
+        if (!isTeacherOrAdmin()) return forbidden();
         Paper paper = paperMapper.selectById(paperId);
         if (paper == null) return AssessmentResponseCodes.error("试卷不存在");
         if (!canManagePaper(paper)) return forbidden();
@@ -385,6 +393,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult deletePaper(String paperId) {
+        if (!isTeacherOrAdmin()) return forbidden();
         Paper paper = paperMapper.selectById(paperId);
         if (paper == null) return AssessmentResponseCodes.error("试卷不存在");
         if (!canManagePaper(paper)) return forbidden();
@@ -440,6 +449,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         quiz.setMaxAttempts(request.getMaxAttempts());
         quiz.setStatus("DRAFT");
         quiz.setResultsPublished(false);
+        quiz.setAiEnabled(Boolean.TRUE.equals(request.getAiEnabled()));
         quiz.setCreatedAt(LocalDateTime.now());
         quizMapper.insert(quiz);
         return SaResult.data(toQuiz(quiz));
@@ -473,6 +483,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         quiz.setEndsAt(request.getEndsAt());
         quiz.setDurationMinutes(request.getDurationMinutes());
         quiz.setMaxAttempts(request.getMaxAttempts());
+        quiz.setAiEnabled(Boolean.TRUE.equals(request.getAiEnabled()));
         return quizMapper.updateById(quiz) == 1 ? SaResult.data(toQuiz(quiz)) : AssessmentResponseCodes.error("更新测验失败");
     }
 
@@ -893,7 +904,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         List<StudentQuestion> studentQuestions = questions.stream().map(question -> new StudentQuestion(
                 question.getQuestionId(), question.getType(), question.getStem(),
                 readJsonOptions(question.getOptionsSnapshot()), question.getScore())).toList();
-        return new StartResult(toAttempt(attempt), studentQuestions, LocalDateTime.now());
+        return new StartResult(toAttempt(attempt), studentQuestions, LocalDateTime.now(), quiz.getAiEnabled());
     }
 
     private QuizQuestion snapshotQuestion(com.tshh.classCore.assessment.entity.Quiz quiz,
@@ -949,7 +960,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         return new com.tshh.classCore.assessment.entity.dto.AssessmentDtos.Quiz(
                 quiz.getId(), quiz.getCourseId(), quiz.getPaperId(), quiz.getTitle(), quiz.getStartsAt(),
                 quiz.getEndsAt(), quiz.getDurationMinutes(), quiz.getMaxAttempts(), quiz.getStatus(),
-                quiz.getResultsPublished());
+                quiz.getResultsPublished(), quiz.getAiEnabled());
     }
 
     private Attempt toAttempt(QuizAttempt attempt) {

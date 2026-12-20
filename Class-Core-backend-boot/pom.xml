@@ -63,6 +63,11 @@
         </dependency>
         <dependency>
             <groupId>com.tshh</groupId>
+            <artifactId>Class-Core-backend-ai</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.tshh</groupId>
             <artifactId>Class-Core-backend-vote</artifactId>
             <version>${project.version}</version>
         </dependency>

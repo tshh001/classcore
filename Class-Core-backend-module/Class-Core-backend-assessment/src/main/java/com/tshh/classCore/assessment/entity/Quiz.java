@@ -33,6 +33,8 @@ public class Quiz {
     private String status;
     /** 教师是否已向学生公布成绩。 */
     private Boolean resultsPublished;
+    /** 教师是否允许学生在本测验中使用 AI 辅助。 */
+    private Boolean aiEnabled;
     /** 记录创建时间。 */
     private LocalDateTime createdAt;
 }

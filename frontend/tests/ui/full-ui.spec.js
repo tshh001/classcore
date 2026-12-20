@@ -101,6 +101,13 @@ function mockData(method, path, role, query) {
   if (method !== 'GET') {
     if (path === '/courses') return { id: 'ui-created-course' }
     if (method === 'PUT' && path === '/courses/ui-course/join-code') return { joinCode: 'WXYZ6789' }
+    if (method === 'POST' && path === '/quizzes/ui-quiz/attempts') {
+      return {
+        attempt: { id: 'ui-attempt', quizId: 'ui-quiz', status: 'IN_PROGRESS', deadlineAt: new Date(Date.now() + 3600000).toISOString() },
+        questions: [{ questionId: 'ui-question', type: 'SINGLE', stem: '示例题目', options: [{ id: 'A', content: '选项 A' }], score: 1 }],
+        aiEnabled: true
+      }
+    }
     return {}
   }
   if (path === '/user/captcha') return { captchaKey: 'ui-captcha', captchaImg: '' }
@@ -137,8 +144,14 @@ function mockData(method, path, role, query) {
   if (path.startsWith('/quizzes/ui-quiz')) {
     return { id: 'ui-quiz', title: '随堂测验', status: 'PUBLISHED', questions: [] }
   }
-  if (path.startsWith('/quiz-attempts/') || path.startsWith('/teacher/quiz-attempts/')) {
-    return { id: 'ui-attempt', quizId: 'ui-quiz', status: 'IN_PROGRESS', answers: [] }
+  if (path.startsWith('/quiz-attempts/')) {
+    return {
+      attempt: { id: 'ui-attempt', quizId: 'ui-quiz', status: 'IN_PROGRESS', deadlineAt: new Date(Date.now() + 3600000).toISOString() },
+      answers: []
+    }
+  }
+  if (path.startsWith('/teacher/quiz-attempts/')) {
+    return { attempt: { id: 'ui-attempt', status: 'SUBMITTED' }, student: currentUser('student'), questions: [] }
   }
   if (path === '/admin/roles' || path === '/admin/permissions') return []
   if (/^\/admin\/roles\/[^/]+\/permissions$/.test(path)) return []
@@ -440,5 +453,74 @@ test.describe('Core user journeys', () => {
     await page.locator('.create-card .primary-button').click()
     await expect.poll(() => submitted).toBeTruthy()
     expect(submitted).toMatchObject({ title: '字典公告', type: announcementTypes[0].name })
+  })
+
+  test('teacher controls quiz AI and student sees it only in an enabled attempt', async ({ page }) => {
+    await installApiMocks(page, 'teacher')
+    await openPage(page, 'pages/quiz-list/index', 'teacher', 'courseId=ui-course')
+    await page.getByText('＋ 创建测验').click()
+    await expect(page.getByText('允许学生使用 AI 辅助')).toBeVisible()
+
+    await page.evaluate(() => uni.clearStorageSync())
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/quiz-attempt/index', 'student', 'quizId=ui-quiz&attemptId=ui-attempt')
+    await expect(page.getByText('AI 学习辅助（教师已允许）')).toBeVisible()
+  })
+
+  test('administrator does not receive teaching AI entry points', async ({ page }) => {
+    await installApiMocks(page, 'admin')
+    await openPage(page, 'pages/question-bank/index', 'admin', 'courseId=ui-course')
+    await expect(page.getByText('AI 辅助出题')).toHaveCount(0)
+    await page.evaluate(() => new Promise(resolve => uni.reLaunch({
+      url: '/pages/quiz-list/index?courseId=ui-course',
+      complete: resolve
+    })))
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/quiz-list/index')
+    await expect(page.getByText('课程 AI 助教')).toHaveCount(0)
+    await page.getByText('＋ 创建测验').click()
+    await expect(page.getByText('允许学生使用 AI 辅助')).toHaveCount(0)
+  })
+
+  test('course detail shows teacher name and hides question bank from students', async ({ page }) => {
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/course-detail/index', 'student', 'courseId=ui-course')
+
+    await expect(page.getByText('测试教师')).toBeVisible()
+    await expect(page.getByText('题库', { exact: true })).toHaveCount(0)
+  })
+
+  test('student cannot open the question bank route directly', async ({ page }) => {
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/question-bank/index', 'student', 'courseId=ui-course')
+
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/courses/index')
+    await expect(page.getByText('题目与试卷。')).toHaveCount(0)
+  })
+
+  test('teacher material upload sends the supported ALL visibility value', async ({ page }) => {
+    await installApiMocks(page, 'teacher')
+    let multipartBody = ''
+    await page.route('**/core/courses/ui-course/materials', async route => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      multipartBody = route.request().postDataBuffer()?.toString('utf8') || ''
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        body: JSON.stringify({ code: 200, msg: 'ok', data: { id: 'uploaded-material' } })
+      })
+    })
+    await openPage(page, 'pages/materials/index', 'teacher', 'courseId=ui-course')
+
+    const chooserPromise = page.waitForEvent('filechooser')
+    await page.getByText('选择文件并上传').click()
+    const chooser = await chooserPromise
+    await chooser.setFiles({
+      name: 'lesson.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('test course material')
+    })
+
+    await expect.poll(() => multipartBody).toContain('name="visibility"')
+    expect(multipartBody).toContain('\r\n\r\nALL\r\n')
   })
 })

@@ -232,6 +232,10 @@ class CourseServiceImplTest {
         member.setStatus("ACTIVE");
         when(courseMapper.selectById("course-id")).thenReturn(course);
         when(memberMapper.selectOne(any(QueryWrapper.class))).thenReturn(member);
+        SysUser teacher = new SysUser();
+        teacher.setId("teacher-id");
+        teacher.setName("张老师");
+        when(userMapper.selectById("teacher-id")).thenReturn(teacher);
         try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
             stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
@@ -240,6 +244,8 @@ class CourseServiceImplTest {
             SaResult result = courseService.detail("course-id");
 
             assertEquals(200, result.getCode());
+            var detail = (com.tshh.classCore.course.entity.dto.CourseDtos.Course) result.getData();
+            assertEquals("张老师", detail.teacherName());
         }
     }
 

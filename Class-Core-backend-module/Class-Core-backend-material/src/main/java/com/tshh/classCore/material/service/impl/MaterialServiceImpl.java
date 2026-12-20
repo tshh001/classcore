@@ -120,7 +120,7 @@ public class MaterialServiceImpl implements MaterialService {
             return MaterialResponseCodes.error(error);
         }
         String normalizedName = name == null ? "" : name.trim();
-        String normalizedVisibility = visibility == null ? "" : visibility.trim().toUpperCase();
+        String normalizedVisibility = normalizeVisibility(visibility);
         if (normalizedName.isBlank() || normalizedName.length() > 255) {
             return MaterialResponseCodes.error("资料名称不能为空且不能超过 255 个字符");
         }
@@ -147,6 +147,14 @@ public class MaterialServiceImpl implements MaterialService {
             throw exception;
         }
         return SaResult.data(toDto(material));
+    }
+
+    private String normalizeVisibility(String visibility) {
+        if (visibility == null) {
+            return "";
+        }
+        String normalized = visibility.trim().toUpperCase(Locale.ROOT);
+        return "ALL_MEMBERS".equals(normalized) ? ALL_MEMBERS : normalized;
     }
 
     @Override

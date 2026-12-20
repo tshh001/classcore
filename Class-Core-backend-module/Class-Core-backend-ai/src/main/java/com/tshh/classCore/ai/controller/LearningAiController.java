@@ -1,0 +1,52 @@
+package com.tshh.classCore.ai.controller;
+
+import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.util.SaResult;
+import com.tshh.auth.service.AuthRateLimitService;
+import com.tshh.classCore.ai.entity.dto.AiDtos.*;
+import com.tshh.classCore.ai.result.AiResponseCodes;
+import com.tshh.classCore.ai.service.LearningAiService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Duration;
+
+@RestController
+@RequiredArgsConstructor
+public class LearningAiController {
+    private final LearningAiService aiService;
+    private final AuthRateLimitService rateLimitService;
+
+    @PostMapping(value = "/ai/answer", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult answer(@RequestBody AnswerRequest request) {
+        return allowed(40) ? aiService.answer(request) : limited();
+    }
+
+    @PostMapping(value = "/ai/courses/{courseId}/questions/generate", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult generate(@PathVariable String courseId, @RequestBody GenerateQuestionsRequest request) {
+        return allowed(30) ? aiService.generateQuestions(courseId, request) : limited();
+    }
+
+    @PostMapping(value = "/ai/quizzes/{quizId}/answer", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult answerQuiz(@PathVariable String quizId, @RequestBody QuizAnswerRequest request) {
+        return allowed(30) ? aiService.answerQuiz(quizId, request) : limited();
+    }
+
+    @PostMapping(value = "/ai/courses/{courseId}/weaknesses", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult weaknesses(@PathVariable String courseId, @RequestBody WeaknessRequest request) {
+        return allowed(10) ? aiService.weaknesses(courseId, request) : limited();
+    }
+
+    private boolean allowed(int hourlyLimit) {
+        return rateLimitService.allow("learning-ai", StpUtil.getLoginIdAsString(),
+                hourlyLimit, Duration.ofHours(1));
+    }
+
+    private SaResult limited() {
+        return AiResponseCodes.error("AI 请求过于频繁，请稍后重试");
+    }
+}

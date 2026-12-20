@@ -17,6 +17,11 @@ const gradeComments = ref({})
 const saving = ref(false)
 const submitted = ref(false)
 const remainingSeconds = ref(null)
+const aiEnabled = ref(false)
+const aiPrompts = ref({})
+const aiAnswers = ref({})
+const aiImages = ref({})
+const aiLoadingQuestion = ref('')
 let clock = null
 let saveTimer = null
 
@@ -55,6 +60,7 @@ async function loadAttempt() {
     }
     const started = await api.post(`/quizzes/${encodeURIComponent(quizId.value)}/attempts`)
     questions.value = started.questions || []
+    aiEnabled.value = Boolean(started.aiEnabled)
     for (const item of detail.answers || []) answers.value[item.questionId] = item.answer || []
     const deadline = new Date(attempt.value.deadlineAt).getTime()
     remainingSeconds.value = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
@@ -63,6 +69,57 @@ async function loadAttempt() {
       if (remainingSeconds.value === 0 && !submitted.value) submit(true)
     }, 1000)
   } catch (error) { notifyError(error) }
+}
+
+async function askQuestionAi(question) {
+  if (!aiEnabled.value || aiLoadingQuestion.value) return
+  aiLoadingQuestion.value = question.questionId
+  try {
+    const image = aiImages.value[question.questionId]
+    aiAnswers.value[question.questionId] = await api.post(`/ai/quizzes/${encodeURIComponent(quizId.value)}/answer`, {
+      attemptId: attemptId.value,
+      questionId: question.questionId,
+      question: aiPrompts.value[question.questionId] || '请讲解这道题的考点和思路',
+      imageBase64: image?.base64 || null,
+      imageMimeType: image?.mimeType || null
+    })
+  } catch (error) { notifyError(error) }
+  finally { aiLoadingQuestion.value = '' }
+}
+
+async function chooseAiImage(question) {
+  try {
+    const selected = await new Promise((resolve, reject) => uni.chooseImage({
+      count: 1,
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: resolve,
+      fail: reject
+    }))
+    const file = selected.tempFiles?.[0]
+    const path = selected.tempFilePaths?.[0]
+    let dataUrl = ''
+    if (file?.file && typeof FileReader !== 'undefined') {
+      dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = reject
+        reader.readAsDataURL(file.file)
+      })
+    } else {
+      dataUrl = await new Promise((resolve, reject) => {
+        const fileSystem = uni.getFileSystemManager?.()
+        if (!fileSystem) return reject(new Error('当前平台不支持读取图片'))
+        fileSystem.readFile({ filePath: path, encoding: 'base64', success: result => resolve(`data:image/jpeg;base64,${result.data}`), fail: reject })
+      })
+    }
+    const match = String(dataUrl).match(/^data:(image\/[^;]+);base64,(.+)$/)
+    if (!match) throw new Error('图片格式不受支持')
+    aiImages.value[question.questionId] = { mimeType: match[1], base64: match[2] }
+  } catch (error) {
+    if (error?.errMsg?.includes('cancel')) return
+    notifyError(error)
+  }
 }
 
 function selectAnswer(question, optionId, checked) {
@@ -198,6 +255,16 @@ async function saveGrades() {
           <text class="option-copy">{{ option.content }}</text>
         </view>
         <textarea v-if="['SUBJECTIVE', 'ESSAY'].includes(question.type)" :value="(answers[question.questionId] || [])[0] || ''" class="essay-input" placeholder="写下你的思路" :disabled="submitted" @input="answers[question.questionId] = [$event.detail.value]; scheduleSave()" />
+        <view v-if="aiEnabled && !submitted" class="ai-helper">
+          <text class="answer-label">AI 学习辅助（教师已允许）</text>
+          <textarea v-model="aiPrompts[question.questionId]" class="ai-input" placeholder="例如：请提示解题思路，不要直接给答案" maxlength="2000" />
+          <view class="ai-actions">
+            <button class="secondary-button" @tap="chooseAiImage(question)">{{ aiImages[question.questionId] ? '已选择图片' : '添加题目图片' }}</button>
+            <button class="secondary-button" :loading="aiLoadingQuestion === question.questionId" @tap="askQuestionAi(question)">询问 AI</button>
+          </view>
+          <text v-if="aiAnswers[question.questionId]?.answer" class="ai-answer">{{ aiAnswers[question.questionId].answer }}</text>
+          <text v-if="aiAnswers[question.questionId]?.materialSources?.length" class="ai-sources">参考资料：{{ aiAnswers[question.questionId].materialSources.join('、') }}</text>
+        </view>
       </view>
       <view v-if="!questions.length" class="surface empty">当前测验没有可显示的题目。</view>
       <button v-if="!submitted" class="primary-button submit-button" :loading="saving" @tap="submit(false)">提交测验</button>
@@ -232,5 +299,11 @@ async function saveGrades() {
 .muted { margin-top: 8rpx; color: #96988f; font-size: 18rpx; }
 .question-feedback, .analysis { display: block; color: #81867d; font-size: 19rpx; }
 .analysis { margin-top: 12rpx; }
+.ai-helper { margin-top: 18rpx; padding-top: 16rpx; border-top: 1rpx solid #e4e6de; }
+.ai-input { width: auto; min-height: 100rpx; margin: 10rpx 0; padding: 13rpx; border: 1rpx solid #e1e4dc; border-radius: 10rpx; background: #fbfbf7; font-size: 19rpx; }
+.ai-actions { display: flex; gap: 10rpx; }
+.ai-actions button { flex: 1; font-size: 18rpx; }
+.ai-answer { display: block; margin-top: 14rpx; color: #455148; font-size: 19rpx; line-height: 1.7; white-space: pre-wrap; }
+.ai-sources { display: block; margin-top: 8rpx; color: #8e928a; font-size: 15rpx; }
 .empty { padding: 30rpx; color: #858981; text-align: center; }
 </style>

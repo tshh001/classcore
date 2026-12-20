@@ -16,6 +16,7 @@
         <module>Class-Core-backend-module/Class-Core-backend-course</module>
         <module>Class-Core-backend-module/Class-Core-backend-discussion</module>
         <module>Class-Core-backend-module/Class-Core-backend-assessment</module>
+        <module>Class-Core-backend-module/Class-Core-backend-ai</module>
         <module>Class-Core-backend-module/Class-Core-backend-vote</module>
         <module>Class-Core-backend-module/Class-Core-backend-material</module>
         <module>Class-Core-backend-module/Class-Core-backend-notification</module>

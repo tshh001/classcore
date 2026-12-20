@@ -41,7 +41,8 @@ public final class AssessmentDtos {
                        Integer durationMinutes,
                        Integer maxAttempts,
                        String status,
-                       Boolean resultsPublished) {}
+                       Boolean resultsPublished,
+                       Boolean aiEnabled) {}
     public record StudentQuestion(String questionId,
                                   String type,
                                   String stem,
@@ -58,7 +59,10 @@ public final class AssessmentDtos {
                           LocalDateTime submittedAt,
                           BigDecimal objectiveScore,
                           BigDecimal totalScore) {}
-    public record StartResult(Attempt attempt, List<StudentQuestion> questions, LocalDateTime serverTime) {}
+    public record StartResult(Attempt attempt,
+                              List<StudentQuestion> questions,
+                              LocalDateTime serverTime,
+                              Boolean aiEnabled) {}
     public record AttemptDetail(Attempt attempt, List<Answer> answers) {}
     public record Saved(LocalDateTime savedAt, LocalDateTime deadlineAt) {}
     public record Submitted(String attemptId, String status, LocalDateTime submittedAt) {}

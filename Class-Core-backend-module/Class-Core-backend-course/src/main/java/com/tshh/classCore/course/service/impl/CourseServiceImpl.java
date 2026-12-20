@@ -157,7 +157,8 @@ public class CourseServiceImpl implements CourseService {
         course.setCreatedAt(now);
         course.setUpdatedAt(now);
         insertWithGeneratedJoinCode(course);
-        return SaResult.data(toCourseDto(course, classItem.getClassNumber(), true));
+        return SaResult.data(toCourseDto(
+                course, classItem.getClassNumber(), teacherName(course.getTeacherId()), true));
     }
 
     @Override
@@ -170,7 +171,8 @@ public class CourseServiceImpl implements CourseService {
         if (!manageable && (!PUBLISHED.equals(course.getStatus()) || !isActiveMember(courseId))) {
             return forbidden();
         }
-        return SaResult.data(toCourseDto(course, findClassNumber(course.getClassId()), manageable));
+        return SaResult.data(toCourseDto(
+                course, findClassNumber(course.getClassId()), teacherName(course.getTeacherId()), manageable));
     }
 
     @Override
@@ -219,7 +221,8 @@ public class CourseServiceImpl implements CourseService {
         if (courseMapper.updateById(course) != 1) {
             return CourseResponseCodes.error("课程更新失败");
         }
-        return SaResult.data(toCourseDto(course, classItem.getClassNumber(), true));
+        return SaResult.data(toCourseDto(
+                course, classItem.getClassNumber(), teacherName(course.getTeacherId()), true));
     }
 
     @Override
@@ -240,7 +243,8 @@ public class CourseServiceImpl implements CourseService {
         if (courseMapper.updateById(course) != 1) {
             return CourseResponseCodes.error("课程提交审核失败");
         }
-        return SaResult.data(toCourseDto(course, findClassNumber(course.getClassId()), true));
+        return SaResult.data(toCourseDto(
+                course, findClassNumber(course.getClassId()), teacherName(course.getTeacherId()), true));
     }
 
     @Override
@@ -768,15 +772,26 @@ public class CourseServiceImpl implements CourseService {
                 ? Map.of()
                 : majorClassDictionaryMapper.selectBatchIds(classIds).stream()
                 .collect(Collectors.toMap(MajorClassDictionary::getId, Function.identity()));
+        List<String> teacherIds = courses.stream()
+                .map(Course::getTeacherId)
+                .filter(teacherId -> !isBlank(teacherId))
+                .distinct()
+                .toList();
+        Map<String, String> teacherNames = teacherIds.isEmpty()
+                ? Map.of()
+                : userMapper.selectBatchIds(teacherIds).stream()
+                .collect(Collectors.toMap(SysUser::getId,
+                        user -> isBlank(user.getName()) ? "未设置姓名" : user.getName()));
         return courses.stream().map(course -> {
             MajorClassDictionary classItem = isBlank(course.getClassId())
                     ? null : classItems.get(course.getClassId());
-            return toCourseDto(course, classItem == null ? null : classItem.getClassNumber(), false);
+            return toCourseDto(course, classItem == null ? null : classItem.getClassNumber(),
+                    teacherNames.get(course.getTeacherId()), false);
         }).toList();
     }
 
     private com.tshh.classCore.course.entity.dto.CourseDtos.Course toCourseDto(
-            Course course, String classNumber, boolean includeJoinCode) {
+            Course course, String classNumber, String teacherName, boolean includeJoinCode) {
         return new com.tshh.classCore.course.entity.dto.CourseDtos.Course(
                 course.getId(),
                 course.getName(),
@@ -789,10 +804,19 @@ public class CourseServiceImpl implements CourseService {
                 course.getCategoryId(),
                 course.getAssessmentMethod(),
                 course.getTeacherId(),
+                teacherName,
                 course.getStatus(),
                 includeJoinCode ? course.getJoinCode() : null,
                 course.getCreatedAt()
         );
+    }
+
+    private String teacherName(String teacherId) {
+        if (isBlank(teacherId)) {
+            return null;
+        }
+        SysUser teacher = userMapper.selectById(teacherId);
+        return teacher == null ? null : teacher.getName();
     }
 
     private JoinApplication toApplicationDto(

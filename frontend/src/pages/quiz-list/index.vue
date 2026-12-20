@@ -31,7 +31,18 @@ const creating = ref(false)
 const title = ref('')
 const paperIndex = ref(-1)
 const duration = ref('')
+const aiEnabled = ref(false)
+const aiPanelOpen = ref(false)
+const aiQuestion = ref('')
+const aiImage = ref(null)
+const aiAnswer = ref(null)
+const aiLoading = ref(false)
+const weaknessLoading = ref(false)
+const weaknessResult = ref(null)
 const isManager = computed(() => canManageCourse(course.value))
+const currentRoles = computed(() => (uni.getStorageSync('currentUser') || {}).roles || [])
+const isAdmin = computed(() => currentRoles.value.includes('admin'))
+const isStudent = computed(() => currentRoles.value.includes('student') && !isAdmin.value)
 
 onLoad(options => {
   courseId.value = options.courseId || ''
@@ -110,15 +121,78 @@ async function createQuiz() {
       title: title.value.trim(),
       paperId: paper.id,
       durationMinutes: duration.value ? Number(duration.value) : null,
-      maxAttempts: 1
+      maxAttempts: 1,
+      aiEnabled: aiEnabled.value
     })
     title.value = ''
     duration.value = ''
+    aiEnabled.value = false
     paperIndex.value = -1
     creating.value = false
     await load()
     uni.showToast({ title: '测验草稿已创建', icon: 'success' })
   } catch (error) { notifyError(error) }
+}
+
+async function askCourseAi() {
+  if (!aiQuestion.value.trim() || aiLoading.value) return
+  aiLoading.value = true
+  try {
+    aiAnswer.value = await api.post('/ai/answer', {
+      courseId: courseId.value,
+      question: aiQuestion.value.trim(),
+      includeMaterials: true,
+      imageBase64: aiImage.value?.base64 || null,
+      imageMimeType: aiImage.value?.mimeType || null
+    })
+  } catch (error) { notifyError(error) }
+  finally { aiLoading.value = false }
+}
+
+async function chooseCourseAiImage() {
+  try {
+    const selected = await new Promise((resolve, reject) => uni.chooseImage({
+      count: 1,
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      success: resolve,
+      fail: reject
+    }))
+    const file = selected.tempFiles?.[0]
+    const path = selected.tempFilePaths?.[0]
+    let dataUrl = ''
+    if (file?.file && typeof FileReader !== 'undefined') {
+      dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = reject
+        reader.readAsDataURL(file.file)
+      })
+    } else {
+      dataUrl = await new Promise((resolve, reject) => {
+        const fileSystem = uni.getFileSystemManager?.()
+        if (!fileSystem) return reject(new Error('当前平台不支持读取图片'))
+        fileSystem.readFile({ filePath: path, encoding: 'base64', success: result => resolve(`data:image/jpeg;base64,${result.data}`), fail: reject })
+      })
+    }
+    const match = String(dataUrl).match(/^data:(image\/[^;]+);base64,(.+)$/)
+    if (!match) throw new Error('图片格式不受支持')
+    aiImage.value = { mimeType: match[1], base64: match[2] }
+  } catch (error) {
+    if (error?.errMsg?.includes('cancel')) return
+    notifyError(error)
+  }
+}
+
+async function analyzeWeaknesses(generatePractice = false) {
+  if (weaknessLoading.value) return
+  weaknessLoading.value = true
+  try {
+    weaknessResult.value = await api.post(`/ai/courses/${encodeURIComponent(courseId.value)}/weaknesses`, {
+      generatePractice
+    })
+  } catch (error) { notifyError(error) }
+  finally { weaknessLoading.value = false }
 }
 
 async function publish(quiz) {
@@ -220,6 +294,7 @@ function label(status) {
       <view v-for="(quiz, index) in quizzes" :key="quiz.id" class="surface quiz-card">
         <view class="quiz-card-top"><text class="quiz-index">SESSION / {{ String(index + 1).padStart(2, '0') }}</text><text class="quiz-status">{{ label(quiz.status) }}</text></view>
         <text class="quiz-title">{{ quiz.title }}</text>
+        <text v-if="quiz.aiEnabled && !isAdmin" class="ai-badge">AI 辅助已开放</text>
         <view class="quiz-meta"><text class="quiz-duration">{{ quiz.durationMinutes ? `${quiz.durationMinutes} 分钟` : '不限时' }}</text><text class="quiz-time">{{ quiz.startsAt || '开放时间未设置' }}</text></view>
         <view class="quiz-actions">
           <button v-if="isManager && quiz.status === 'DRAFT'" class="primary-button" @tap="publish(quiz)">发布测验</button>
@@ -248,6 +323,26 @@ function label(status) {
       <text v-else>已显示 {{ quizzes.length }} / {{ quizTotal }} 场测验</text>
     </view>
     <button v-if="!isManager" class="secondary-button wrong-toggle" @tap="toggleWrongQuestions">{{ showWrongQuestions ? '收起错题' : '错题回顾' }}</button>
+    <button v-if="!isAdmin" class="secondary-button wrong-toggle" @tap="aiPanelOpen = !aiPanelOpen">{{ aiPanelOpen ? '收起课程 AI' : '课程 AI 助教' }}</button>
+    <view v-if="aiPanelOpen && !isAdmin" class="surface ai-panel">
+      <text class="form-title">课程资料问答</text>
+      <textarea v-model="aiQuestion" class="ai-input" placeholder="输入课程问题，AI 会优先检索本课程可见资料" maxlength="6000" />
+      <view class="ai-actions">
+        <button class="secondary-button" @tap="chooseCourseAiImage">{{ aiImage ? '已选择图片' : '添加题目图片' }}</button>
+        <button class="primary-button" :loading="aiLoading" @tap="askCourseAi">询问 AI</button>
+      </view>
+      <text v-if="aiAnswer?.answer" class="ai-answer">{{ aiAnswer.answer }}</text>
+      <text v-if="aiAnswer?.materialSources?.length" class="ai-sources">参考资料：{{ aiAnswer.materialSources.join('、') }}</text>
+      <template v-if="isStudent">
+        <view class="ai-divider" />
+        <text class="form-title">学习短板</text>
+        <view class="ai-actions">
+          <button class="secondary-button" :loading="weaknessLoading" @tap="analyzeWeaknesses(false)">分析短板</button>
+          <button class="secondary-button" :loading="weaknessLoading" @tap="analyzeWeaknesses(true)">分析并生成练习</button>
+        </view>
+        <text v-if="weaknessResult?.analysis" class="ai-answer">{{ weaknessResult.analysis }}</text>
+      </template>
+    </view>
     <view v-if="showWrongQuestions" class="wrong-list">
       <view v-for="(question, index) in wrongQuestions" :key="question.questionId" class="surface wrong-card">
         <text class="question-index">WRONG QUESTION 0{{ index + 1 }}</text>
@@ -272,6 +367,10 @@ function label(status) {
         <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
       </view>
       <input v-model="duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
+      <view v-if="!isAdmin" class="switch-row">
+        <view><text class="switch-title">允许学生使用 AI 辅助</text><text class="muted">仅对本测验生效，关闭时学生答题页不显示 AI。</text></view>
+        <switch :checked="aiEnabled" color="#57705d" @change="aiEnabled = $event.detail.value" />
+      </view>
       <button class="primary-button" @tap="createQuiz">保存草稿</button>
       <text v-if="!papers.length" class="muted">没有可用试卷，请先在题库中创建试卷。</text>
     </view>
@@ -302,12 +401,22 @@ function label(status) {
 .quiz-card-top, .quiz-meta { display: flex; align-items: center; justify-content: space-between; }
 .quiz-index { color: #91968c; font: 14rpx Georgia, serif; letter-spacing: 1rpx; }
 .quiz-status { padding: 6rpx 11rpx; border-radius: 18rpx; background: #e8e9e1; color: #637565; font-size: 15rpx; }
+.ai-badge { display: inline-block; margin-bottom: 12rpx; padding: 5rpx 10rpx; border-radius: 12rpx; background: #e7eee7; color: #496751; font-size: 16rpx; }
 .quiz-duration, .quiz-time { color: var(--muted); font-size: 16rpx; }
 .quiz-duration { padding: 7rpx 10rpx; border-radius: 10rpx; background: #f1f0e9; }
 .quiz-time { max-width: 65%; text-align: right; }
 .quiz-title { display: block; margin: 19rpx 0 15rpx; color: var(--ink); font: 500 29rpx/1.4 Georgia, serif; }
 .quiz-actions { display: flex; gap: 10rpx; margin-top: 18rpx; }
 .quiz-actions button { min-height: 66rpx; flex: 1; font-size: 20rpx; }
+.ai-panel { margin: 14rpx 0; padding: 20rpx; }
+.ai-input { width: auto; min-height: 130rpx; margin: 12rpx 0; padding: 15rpx; border: 1rpx solid #e1e4dc; border-radius: 12rpx; background: #fbfbf7; font-size: 20rpx; }
+.ai-answer { display: block; margin-top: 16rpx; color: #455148; font-size: 20rpx; line-height: 1.7; white-space: pre-wrap; }
+.ai-sources { display: block; margin-top: 10rpx; color: #8b8f87; font-size: 16rpx; }
+.ai-divider { height: 1rpx; margin: 22rpx 0; background: #e6e7e0; }
+.ai-actions { display: flex; gap: 10rpx; }
+.ai-actions button { flex: 1; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin: 14rpx 0; padding: 15rpx; border-radius: 12rpx; background: #f5f6f1; }
+.switch-title { display: block; margin-bottom: 5rpx; color: #46534a; font-size: 20rpx; font-weight: 600; }
 .attempt-list { margin-top: 16rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(48,59,54,.1); }
 .attempt-row { display: flex; align-items: center; justify-content: space-between; padding: 10rpx 0; }
 .attempt-name, .attempt-meta { display: block; }

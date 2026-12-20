@@ -14,7 +14,9 @@ import com.tshh.classCore.material.mapper.MaterialSystemSettingMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -83,5 +85,32 @@ class MaterialServiceImplTest {
         synchronizations.forEach(TransactionSynchronization::afterCommit);
 
         verify(storage).deleteIfExists("stored-file-key");
+    }
+
+    @Test
+    void uploadAcceptsLegacyAllMembersVisibilityAndStoresAsAll() {
+        Course course = new Course();
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "lesson.pdf", "application/pdf", "content".getBytes());
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(storage.store(file)).thenReturn("12345678-1234-1234-1234-123456789012");
+        when(materialMapper.insert(any(Material.class))).thenReturn(1);
+
+        SaResult result;
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            result = materialService.upload(
+                    "course-id", file, "课程讲义", "ALL_MEMBERS", true);
+        }
+
+        assertEquals(200, result.getCode());
+        ArgumentCaptor<Material> material = ArgumentCaptor.forClass(Material.class);
+        verify(materialMapper).insert(material.capture());
+        assertEquals("ALL", material.getValue().getVisibility());
     }
 }

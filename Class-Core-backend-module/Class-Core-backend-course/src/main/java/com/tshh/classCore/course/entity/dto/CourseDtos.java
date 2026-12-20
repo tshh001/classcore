@@ -18,6 +18,7 @@ public final class CourseDtos {
                          String categoryId,
                          String assessmentMethod,
                          String teacherId,
+                         String teacherName,
                          String status,
                          String joinCode,
                          LocalDateTime createdAt) {}

@@ -22,17 +22,32 @@ const saving = ref(false)
 const paperName = ref('')
 const selectedQuestions = ref([])
 const scores = ref({})
+const aiOpen = ref(false)
+const aiLoading = ref(false)
+const aiResult = ref(null)
+const aiForm = reactive({ topic: '', type: 'SINGLE', count: 3, difficulty: '中等' })
 const form = reactive({ type: 'SINGLE', stem: '', optionsText: '', answerText: 'A', analysis: '' })
 const canManage = computed(() => {
   const user = uni.getStorageSync('currentUser') || {}
   return (user.roles || []).some(role => ['admin', 'teacher'].includes(role))
 })
+const isTeacher = computed(() => {
+  const roles = (uni.getStorageSync('currentUser') || {}).roles || []
+  return roles.includes('teacher') && !roles.includes('admin')
+})
 
-onLoad(options => { courseId.value = options.courseId || '' })
+onLoad(options => {
+  if (!canManage.value) {
+    uni.showToast({ title: '题库和试卷仅对教师开放', icon: 'none' })
+    setTimeout(() => uni.reLaunch({ url: '/pages/courses/index' }), 500)
+    return
+  }
+  courseId.value = options.courseId || ''
+})
 onShow(load)
 
 async function load(reset = true) {
-  if (!requireSession()) return
+  if (!requireSession() || !canManage.value) return
   try {
     await questionPage.load((pageNum, pageSize) => api.get(pagedUrl('/questions', pageNum, pageSize, {
       courseId: courseId.value
@@ -72,6 +87,45 @@ async function createQuestion() {
     uni.showToast({ title: '题目已加入题库', icon: 'success' })
   } catch (error) { notifyError(error) }
   finally { saving.value = false }
+}
+
+async function generateWithAi() {
+  if (!courseId.value) return uni.showToast({ title: '请从具体课程进入题库后使用 AI', icon: 'none' })
+  if (!aiForm.topic.trim() || aiLoading.value) return
+  aiLoading.value = true
+  try {
+    aiResult.value = await api.post(`/ai/courses/${encodeURIComponent(courseId.value)}/questions/generate`, {
+      topic: aiForm.topic.trim(),
+      type: aiForm.type,
+      count: Number(aiForm.count) || 3,
+      difficulty: aiForm.difficulty,
+      includeMaterials: true
+    })
+  } catch (error) { notifyError(error) }
+  finally { aiLoading.value = false }
+}
+
+function useFirstAiQuestion() {
+  try {
+    const text = aiResult.value?.answer || ''
+    const questions = JSON.parse(text.replace(/^```json\s*|\s*```$/g, ''))
+    const question = Array.isArray(questions) ? questions[0] : questions
+    if (!question?.stem) throw new Error('invalid')
+    const options = Array.isArray(question.options)
+      ? question.options.map(option => typeof option === 'string' ? option : option.content).filter(Boolean)
+      : []
+    Object.assign(form, {
+      type: question.type || aiForm.type,
+      stem: question.stem,
+      optionsText: options.join('\n'),
+      answerText: Array.isArray(question.answer) ? question.answer.join(',') : String(question.answer || ''),
+      analysis: question.analysis || ''
+    })
+    creating.value = true
+    uni.showToast({ title: '已填入新建题目表单', icon: 'success' })
+  } catch {
+    uni.showToast({ title: 'AI 返回内容无法自动填入，请手动参考', icon: 'none' })
+  }
 }
 
 function toggleQuestion(question) {
@@ -131,6 +185,23 @@ function questionType(type) {
     <view class="tabs">
       <text :class="{ active: activeTab === 'questions' }" @tap="switchTab('questions')">题库</text>
       <text :class="{ active: activeTab === 'papers' }" @tap="switchTab('papers')">试卷</text>
+    </view>
+    <button v-if="isTeacher" class="secondary-button ai-toggle" @tap="aiOpen = !aiOpen">{{ aiOpen ? '收起 AI 出题' : 'AI 辅助出题' }}</button>
+    <view v-if="aiOpen && isTeacher" class="surface ai-card">
+      <text class="form-title">AI 辅助出题</text>
+      <input v-model="aiForm.topic" class="form-input" placeholder="主题或知识点" maxlength="500" />
+      <picker :range="['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE']" @change="aiForm.type = ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE'][Number($event.detail.value)]">
+        <view class="form-input picker-value">题型：{{ questionType(aiForm.type) }}</view>
+      </picker>
+      <view class="ai-grid">
+        <input v-model="aiForm.count" class="form-input" type="number" placeholder="数量（1-10）" />
+        <picker :range="['简单', '中等', '困难']" @change="aiForm.difficulty = ['简单', '中等', '困难'][Number($event.detail.value)]">
+          <view class="form-input picker-value">难度：{{ aiForm.difficulty }}</view>
+        </picker>
+      </view>
+      <button class="primary-button" :loading="aiLoading" @tap="generateWithAi">结合课程资料生成</button>
+      <text v-if="aiResult?.answer" class="ai-output">{{ aiResult.answer }}</text>
+      <button v-if="aiResult?.answer" class="secondary-button" @tap="useFirstAiQuestion">将第 1 题填入表单</button>
     </view>
 
     <template v-if="activeTab === 'questions'">
@@ -194,6 +265,10 @@ function questionType(type) {
 .tabs { display: flex; gap: 30rpx; margin: 20rpx 0; border-bottom: 1rpx solid #e8e5dc; }
 .tabs text { padding: 12rpx 2rpx; color: #999b93; font-size: 21rpx; }
 .tabs .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
+.ai-toggle { margin-bottom: 14rpx; }
+.ai-card { margin-bottom: 18rpx; padding: 20rpx; }
+.ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10rpx; }
+.ai-output { display: block; max-height: 420rpx; overflow: auto; margin: 15rpx 0; padding: 14rpx; border-radius: 10rpx; background: #f4f5ef; color: #465149; font-size: 18rpx; line-height: 1.6; white-space: pre-wrap; }
 .question-row, .paper-card { margin-bottom: 12rpx; padding: 18rpx; }
 .question-row { border: 1rpx solid transparent; transition: border-color .16s ease, background-color .16s ease; }
 .question-row.selected { border-color: rgba(67,94,75,.38); background: #f3f5ef; }

@@ -7,7 +7,7 @@ import { canManageCourse, notifyError, requireSession } from '../../services/for
 const courseId = ref('')
 const course = ref(null)
 const refreshingJoinCode = ref(false)
-const activities = [
+const baseActivities = [
   { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quiz-list', color: 'sand' },
   { title: '题库', subtitle: '知识点与练习题', route: 'question-bank', color: 'clay' },
   { title: '课程讨论', subtitle: '研讨主题与同学交流', route: 'discussion-list', color: 'sage' },
@@ -15,6 +15,9 @@ const activities = [
   { title: '课程资料', subtitle: '学习文件与资源', route: 'materials', color: 'blue' }
 ]
 const canManage = computed(() => canManageCourse(course.value))
+const activities = computed(() => baseActivities.filter(item =>
+  item.route !== 'question-bank' || canManage.value
+))
 const statusNames = { PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改' }
 
 onLoad(options => { courseId.value = options.courseId || '' })
@@ -119,7 +122,7 @@ function viewApplications() {
         <view><text class="meta-label">六位专业号</text><text class="meta-value">{{ course.courseNo || '旧课程未设置' }}</text></view>
         <view><text class="meta-label">研究生专业代码</text><text class="meta-value">{{ course.majorCode || '旧课程未设置' }}</text></view>
         <view><text class="meta-label">教学班</text><text class="meta-value">{{ course.classNumber ? `${course.classNumber}班` : '历史课程未关联' }}</text></view>
-        <view><text class="meta-label">授课教师</text><text class="meta-value">{{ course.teacherId }}</text></view>
+        <view><text class="meta-label">授课教师</text><text class="meta-value">{{ course.teacherName || '未设置姓名' }}</text></view>
         <view><text class="meta-label">考核方式</text><text class="meta-value">{{ course.assessmentMethod || '未设置' }}</text></view>
       </view>
     </view>
