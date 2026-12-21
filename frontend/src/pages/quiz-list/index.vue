@@ -2,7 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { canManageCourse, notifyError, requireSession } from '../../services/format'
+import { canManageCourse, hasPermission, notifyError, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
@@ -40,10 +40,16 @@ const aiAnswer = ref(null)
 const aiLoading = ref(false)
 const weaknessLoading = ref(false)
 const weaknessResult = ref(null)
-const isManager = computed(() => canManageCourse(course.value))
+const isManager = computed(() => canManageCourse(course.value, 'assessment.manage'))
 const currentRoles = computed(() => (uni.getStorageSync('currentUser') || {}).roles || [])
 const isAdmin = computed(() => currentRoles.value.includes('admin'))
 const isStudent = computed(() => currentRoles.value.includes('student') && !isAdmin.value)
+const canUseAi = computed(() => !isAdmin.value
+  && hasPermission('menu.ai')
+  && hasPermission('ai.use'))
+const canTeachAi = computed(() => !isAdmin.value
+  && hasPermission('menu.ai')
+  && hasPermission('ai.teach'))
 
 onLoad(options => {
   courseId.value = options.courseId || ''
@@ -307,7 +313,7 @@ function label(status) {
       <view v-for="(quiz, index) in quizzes" :key="quiz.id" class="surface quiz-card">
         <view class="quiz-card-top"><text class="quiz-index">SESSION / {{ String(index + 1).padStart(2, '0') }}</text><text class="quiz-status">{{ label(quiz.status) }}</text></view>
         <text class="quiz-title">{{ quiz.title }}</text>
-        <text v-if="quiz.aiEnabled && !isAdmin" class="ai-badge">AI 辅助已开放</text>
+        <text v-if="quiz.aiEnabled && canUseAi" class="ai-badge">AI 辅助已开放</text>
         <view class="quiz-meta"><text class="quiz-duration">{{ quiz.durationMinutes ? `${quiz.durationMinutes} 分钟` : '不限时' }}</text><text class="quiz-time">{{ quiz.startsAt || '开放时间未设置' }}</text></view>
         <view class="quiz-actions">
           <button v-if="isManager && quiz.status === 'DRAFT'" class="primary-button" @tap="publish(quiz)">发布测验</button>
@@ -339,8 +345,8 @@ function label(status) {
       <text v-else>已显示 {{ quizzes.length }} / {{ quizTotal }} 场测验</text>
     </view>
     <button v-if="!isManager" class="secondary-button wrong-toggle" @tap="toggleWrongQuestions">{{ showWrongQuestions ? '收起错题' : '错题回顾' }}</button>
-    <button v-if="!isAdmin" class="secondary-button wrong-toggle" @tap="aiPanelOpen = !aiPanelOpen">{{ aiPanelOpen ? '收起课程 AI' : '课程 AI 助教' }}</button>
-    <view v-if="aiPanelOpen && !isAdmin" class="surface ai-panel">
+    <button v-if="canUseAi" class="secondary-button wrong-toggle" @tap="aiPanelOpen = !aiPanelOpen">{{ aiPanelOpen ? '收起课程 AI' : '课程 AI 助教' }}</button>
+    <view v-if="aiPanelOpen && canUseAi" class="surface ai-panel">
       <text class="form-title">课程资料问答</text>
       <textarea v-model="aiQuestion" class="ai-input" placeholder="输入课程问题，AI 会优先检索本课程可见资料" maxlength="6000" />
       <view class="ai-actions">
@@ -383,7 +389,7 @@ function label(status) {
         <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
       </view>
       <input v-model="duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
-      <view v-if="!isAdmin" class="switch-row">
+      <view v-if="canTeachAi" class="switch-row">
         <view><text class="switch-title">允许学生使用 AI 辅助</text><text class="muted">仅对本测验生效，关闭时学生答题页不显示 AI。</text></view>
         <switch :checked="aiEnabled" color="#57705d" @change="aiEnabled = $event.detail.value" />
       </view>

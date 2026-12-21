@@ -16,7 +16,7 @@ const keyword = ref('')
 const pendingCount = ref(0)
 const busy = ref(false)
 const importResult = ref(null)
-const canManage = computed(() => canManageCourse(course.value))
+const canManage = computed(() => canManageCourse(course.value, 'course.members.manage'))
 
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)

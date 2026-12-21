@@ -76,6 +76,10 @@ public class UserAuthorizationService implements StpInterface {
                 .toList();
     }
 
+    public boolean hasApiAccessFor(String userId, String permissionCode) {
+        return userRoleMapper.hasApiAccess(userId, permissionCode);
+    }
+
     public List<Menu> menusFor(String userId) {
         List<String> roleIds = userRoleMapper.selectList(new QueryWrapper<SysUserRole>()
                         .eq("user_id", userId))

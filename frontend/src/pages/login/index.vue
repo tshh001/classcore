@@ -2,7 +2,7 @@
 import { onLoad } from '@dcloudio/uni-app'
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError } from '../../services/format'
+import { notifyError, storeCurrentUser } from '../../services/format'
 
 const mode = ref('account')
 const busy = ref(false)
@@ -126,7 +126,7 @@ async function submitWechat() {
 function enter(result, wechatBound) {
   uni.setStorageSync('tokenName', result.tokenName)
   uni.setStorageSync('tokenValue', result.tokenValue)
-  uni.setStorageSync('currentUser', result.user)
+  storeCurrentUser({ ...result.user, permissions: result.permissions || [] })
   uni.setStorageSync('wechatBound', wechatBound)
   uni.switchTab({ url: '/pages/home/index' })
 }

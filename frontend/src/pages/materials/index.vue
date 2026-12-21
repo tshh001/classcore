@@ -15,7 +15,7 @@ const total = materialPage.total
 const busy = ref(false)
 const visibility = ref('ALL')
 const downloadable = ref(true)
-const canManage = computed(() => canManageCourse(course.value))
+const canManage = computed(() => canManageCourse(course.value, 'material.manage'))
 
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)

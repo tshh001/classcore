@@ -2,7 +2,7 @@
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { isAdmin, notifyError, requireSession } from '../../services/format'
+import { isAdmin, notifyError, requireSession, storeCurrentUser } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const userPage = usePagedList()
@@ -105,7 +105,8 @@ async function toggleRole(user, role) {
     user.roles = roles.value.filter(item => roleIds.includes(item.id)).map(item => item.code)
     const currentUser = uni.getStorageSync('currentUser') || {}
     if (currentUser.id === user.id) {
-      uni.setStorageSync('currentUser', { ...currentUser, roles: user.roles })
+      const identity = await api.get('/auth/me')
+      storeCurrentUser({ ...identity.user, permissions: identity.permissions || [] })
     }
   } catch (error) { notifyError(error) }
 }

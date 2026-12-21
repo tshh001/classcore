@@ -3,7 +3,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import SelectField from '../../components/SelectField.vue'
 import { api } from '../../services/api'
-import { isAdmin as isAdminUser, isTeacherOrAdmin, notifyError, pageData, queryString, requireSession, userRoles } from '../../services/format'
+import { hasPermission, isAdmin as isAdminUser, isTeacherOrAdmin, notifyError, pageData, queryString, requireSession, userRoles } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 import { usePageTransition } from '../../services/page-transition'
 
@@ -29,6 +29,8 @@ const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
 const isAdmin = computed(isAdminUser)
 const isTeacher = computed(() => userRoles().includes('teacher') && !isAdmin.value)
+const canJoinCourse = computed(() => userRoles().includes('student')
+  && hasPermission('course.join'))
 const courseForm = reactive({
   name: '', semester: currentSemester(), assessmentMethod: '', courseNo: '', majorCode: '',
   departmentId: '', classId: '', categoryId: ''
@@ -51,7 +53,7 @@ const total = ref(0)
 onShow(() => {
   if (!requireSession()) return
   loadCourses(true)
-  loadApplications(true)
+  if (hasPermission('course.applications.mine')) loadApplications(true)
   if (canCreate.value) loadCourseCatalogs()
 })
 
@@ -102,7 +104,7 @@ async function loadCourses(reset = true) {
 }
 
 async function loadApplications(reset = false) {
-  if (!requireSession()) return
+  if (!requireSession() || !hasPermission('course.applications.mine')) return
   try {
     await applicationPage.load((pageNum, pageSize) => api.get(pagedUrl('/course-join-applications/mine', pageNum, pageSize)), reset)
   } catch (error) { notifyError(error) }
@@ -244,12 +246,12 @@ function statusLabel(status) {
       <text class="search-action" @tap="searchByCourseCode">按码查找</text>
       <text v-if="searchedCourseCode" class="search-action" @tap="clearCourseCode">清除</text>
     </view>
-    <view v-if="!canCreate" class="join-row">
+    <view v-if="canJoinCourse" class="join-row">
       <view class="join-copy"><text class="join-title">加入课程教学班</text><text class="muted">输入授课教师分享的 8 位加入码</text></view>
       <input v-model="joinCode" class="join-input" placeholder="8 位加入码" maxlength="8" />
       <button class="join-button" @tap="applyWithCode">申请加入</button>
     </view>
-    <text v-if="!canCreate" class="join-note">加入码只对应一个教师创建的课程教学班；提交后需由授课教师审核。</text>
+    <text v-if="canJoinCourse" class="join-note">加入码只对应一个教师创建的课程教学班；提交后需由授课教师审核。</text>
 
     <view class="row-between course-heading"><text>{{ isTeacher ? searchedCourseCode ? '课程码搜索结果' : '我创建和授课的课程' : isAdmin ? '课程管理' : '我的课程' }}</text><text>{{ total }} 门</text></view>
     <view v-if="courses.length" class="course-list">
@@ -265,7 +267,7 @@ function statusLabel(status) {
       <text class="empty-mark">∅</text><text class="empty-title">还没有可显示的课程</text>
       <text class="muted">{{ isTeacher ? '你创建或负责授课的课程会显示在这里。' : '课程发布后，会出现在这个空间里。' }}</text>
     </view>
-    <view v-if="applications.length" class="applications">
+    <view v-if="hasPermission('course.applications.mine') && applications.length" class="applications">
       <view class="row-between course-heading"><text>加入申请</text><text>{{ applicationTotal }} 条</text></view>
       <view v-for="application in applications" :key="application.id" class="surface application-row">
         <view>

@@ -3,7 +3,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import SelectField from '../../components/SelectField.vue'
 import { api, clearSession } from '../../services/api'
-import { notifyError, requireSession, roleLabel } from '../../services/format'
+import { notifyError, requireSession, roleLabel, storeCurrentUser } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 import { usePageTransition } from '../../services/page-transition'
 
@@ -47,9 +47,12 @@ async function load() {
     majors.value = Array.isArray(majorItems) ? majorItems : []
   }).catch(notifyError)
   try {
-    const profileData = await api.get('/users/me')
-    user.value = profileData
-    uni.setStorageSync('currentUser', profileData)
+    const [profileData, identity] = await Promise.all([
+      api.get('/users/me'),
+      api.get('/auth/me')
+    ])
+    user.value = { ...profileData, permissions: identity.permissions || [] }
+    storeCurrentUser(user.value)
     Object.assign(profile, {
       name: profileData.name || '',
       departmentId: profileData.departmentId || '',
@@ -111,7 +114,7 @@ async function saveProfile() {
   try {
     const updated = await api.put('/users/me', { ...profile })
     user.value = { ...user.value, ...updated }
-    uni.setStorageSync('currentUser', user.value)
+    storeCurrentUser(user.value)
     uni.showToast({ title: '资料已更新', icon: 'success' })
   } catch (error) { notifyError(error) }
   finally { saving.value = false }

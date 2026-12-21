@@ -2,7 +2,7 @@
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { api } from '../../services/api'
-import { pageData, requireSession } from '../../services/format'
+import { hasPermission, pageData, requireSession, storeCurrentUser } from '../../services/format'
 import { usePageTransition } from '../../services/page-transition'
 
 const user = ref(uni.getStorageSync('currentUser') || {})
@@ -14,19 +14,30 @@ const hour = new Date().getHours()
 const greeting = computed(() => hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好')
 const isAdministrator = computed(() => (user.value.roles || []).includes('admin'))
 const canAccessTeacherTools = computed(() =>
-  (user.value.roles || []).includes('teacher') && !isAdministrator.value
+  (user.value.roles || []).includes('teacher')
+    && !isAdministrator.value
+    && hasPermission('menu.courses')
+    && hasPermission('course.create')
 )
 
 async function load() {
   if (!requireSession()) return
   user.value = uni.getStorageSync('currentUser') || {}
   try {
-    const [heartbeat, noticePage] = await Promise.all([
-      api.get('/heartbeat?limit=5'),
-      api.get('/announcements?pageNum=1&pageSize=3')
-    ])
-    pendingCount.value = (heartbeat.pendingNotifications || []).length
-    announcements.value = pageData(noticePage)
+    const identity = await api.get('/auth/me')
+    user.value = { ...identity.user, permissions: identity.permissions || [] }
+    storeCurrentUser(user.value)
+    if (hasPermission('menu.notifications') && hasPermission('notification.read')) {
+      const [heartbeat, noticePage] = await Promise.all([
+        api.get('/heartbeat?limit=5'),
+        api.get('/announcements?pageNum=1&pageSize=3')
+      ])
+      pendingCount.value = (heartbeat.pendingNotifications || []).length
+      announcements.value = pageData(noticePage)
+    } else {
+      pendingCount.value = 0
+      announcements.value = []
+    }
     connection.value = '连接稳定'
   } catch {
     connection.value = '暂时离线'
@@ -55,27 +66,29 @@ function openAdmin() {
       <view class="hero-topline"><text class="hero-kicker">今天也向前一点</text><text class="hero-index">NO. 01 <text>— 你的学习日常</text></text></view>
       <text class="hero-title">把好奇心，<text>变成能力。</text></text>
       <text class="hero-copy">课程、练习与成长，都在一个清晰的空间。</text>
-      <button class="hero-action" @tap="go('courses')"><text>继续探索课程</text><text class="hero-arrow">↗</text></button>
+      <button v-if="hasPermission('menu.courses') && hasPermission('course.read')" class="hero-action" @tap="go('courses')"><text>继续探索课程</text><text class="hero-arrow">↗</text></button>
       <view class="hero-decoration"><view /><view /><view /></view>
     </view>
     <view class="status-row">
       <view class="status-card status-connection"><view class="pulse" /><view><text class="status-label">学习空间</text><text class="status-value">{{ connection }}</text></view><text class="status-symbol">↗</text></view>
-      <view class="status-card status-notice"><view class="notice-number">{{ pendingCount }}</view><view><text class="status-label">新的消息</text><text class="status-value">等你查看</text></view></view>
+      <view v-if="hasPermission('menu.notifications') && hasPermission('notification.read')" class="status-card status-notice"><view class="notice-number">{{ pendingCount }}</view><view><text class="status-label">新的消息</text><text class="status-value">等你查看</text></view></view>
     </view>
 
-    <view class="section-head"><view><text class="eyebrow">CAMPUS NOTES</text><text class="section-title">最近公告</text></view><text class="section-count">{{ announcements.length ? `0${announcements.length}` : '—' }}</text></view>
-    <view v-if="announcements.length" class="stack">
-      <view v-for="item in announcements" :key="item.id" class="surface announcement">
-        <view class="announcement-mark" />
-        <view class="announcement-body"><text class="announcement-title">{{ item.title }}</text><text class="announcement-copy">{{ item.content }}</text></view>
-        <text v-if="item.pinned" class="pin">置顶</text>
+    <template v-if="hasPermission('menu.notifications') && hasPermission('notification.read')">
+      <view class="section-head"><view><text class="eyebrow">CAMPUS NOTES</text><text class="section-title">最近公告</text></view><text class="section-count">{{ announcements.length ? `0${announcements.length}` : '—' }}</text></view>
+      <view v-if="announcements.length" class="stack">
+        <view v-for="item in announcements" :key="item.id" class="surface announcement">
+          <view class="announcement-mark" />
+          <view class="announcement-body"><text class="announcement-title">{{ item.title }}</text><text class="announcement-copy">{{ item.content }}</text></view>
+          <text v-if="item.pinned" class="pin">置顶</text>
+        </view>
       </view>
-    </view>
-    <view v-else class="surface empty-note"><text class="empty-title">暂时没有新公告</text><text class="muted">有重要消息时，它会出现在这里。</text></view>
+      <view v-else class="surface empty-note"><text class="empty-title">暂时没有新公告</text><text class="muted">有重要消息时，它会出现在这里。</text></view>
+    </template>
 
     <view class="quick-grid">
-      <view class="quick quick-practice" @tap="go('quiz-list')"><view class="quick-orbit">✳</view><text class="quick-index">PRACTICE / 01</text><text class="quick-title">练习，让理解更扎实</text><text class="quick-link">去练习 <text>↗</text></text></view>
-      <view class="quick quick-notices" @tap="go('notifications')"><view class="quick-orbit">✦</view><text class="quick-index">INBOX / 02</text><text class="quick-title">重要消息，不会错过</text><text class="quick-link">看消息 <text>↗</text></text></view>
+      <view v-if="hasPermission('menu.assessment') && hasPermission('assessment.read')" class="quick quick-practice" @tap="go('quiz-list')"><view class="quick-orbit">✳</view><text class="quick-index">PRACTICE / 01</text><text class="quick-title">练习，让理解更扎实</text><text class="quick-link">去练习 <text>↗</text></text></view>
+      <view v-if="hasPermission('menu.notifications') && hasPermission('notification.read')" class="quick quick-notices" @tap="go('notifications')"><view class="quick-orbit">✦</view><text class="quick-index">INBOX / 02</text><text class="quick-title">重要消息，不会错过</text><text class="quick-link">看消息 <text>↗</text></text></view>
     </view>
     <view v-if="user.roles?.includes('admin')" class="admin-link surface" @tap="openAdmin"><text>进入管理工作台</text><text class="arrow">↗</text></view>
     <view v-if="canAccessTeacherTools" class="teacher-link surface" @tap="go('courses')"><text>教师工作台 · 创建和管理课程</text><text class="arrow">↗</text></view>

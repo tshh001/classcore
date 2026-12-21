@@ -15,7 +15,7 @@ const total = votePage.total
 const creating = ref(false)
 const optionsText = ref('')
 const form = reactive({ title: '', selectionMode: 'SINGLE' })
-const canManage = computed(() => canManageCourse(course.value))
+const canManage = computed(() => canManageCourse(course.value, 'vote.manage'))
 
 onLoad(options => { courseId.value = options.courseId || '' })
 onShow(load)
