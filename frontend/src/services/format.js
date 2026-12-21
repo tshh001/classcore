@@ -1,3 +1,7 @@
+import { ref } from 'vue'
+
+const currentUser = ref(null)
+
 export function pageData(result) {
   return result && Array.isArray(result.data) ? result.data : []
 }
@@ -12,25 +16,46 @@ export function requireSession() {
   return false
 }
 
+export function storeCurrentUser(user) {
+  const value = user || {}
+  currentUser.value = value
+  uni.setStorageSync('currentUser', value)
+  uni.$emit('current-user-updated', value)
+}
+
+function storedUser() {
+  if (currentUser.value === null) {
+    currentUser.value = uni.getStorageSync('currentUser') || {}
+  }
+  return currentUser.value
+}
+
 export function userRoles() {
-  const user = uni.getStorageSync('currentUser') || {}
+  const user = storedUser()
   return Array.isArray(user.roles) ? user.roles : []
 }
 
 export function isTeacherOrAdmin() {
   const roles = userRoles()
-  return roles.includes('admin') || roles.includes('teacher')
+  return roles.includes('admin')
+    || (roles.includes('teacher') && hasPermission('course.create'))
 }
 
 export function isAdmin() {
   return userRoles().includes('admin')
 }
 
-export function canManageCourse(course) {
-  const user = uni.getStorageSync('currentUser') || {}
+export function hasPermission(permissionCode) {
+  const user = storedUser()
+  return userRoles().includes('admin')
+    || (Array.isArray(user.permissions) && user.permissions.includes(permissionCode))
+}
+
+export function canManageCourse(course, permissionCode = 'course.manage') {
+  const user = storedUser()
   const roles = userRoles()
   return roles.includes('admin')
-    || (roles.includes('teacher') && course?.teacherId === user.id)
+    || (roles.includes('teacher') && course?.teacherId === user.id && hasPermission(permissionCode))
 }
 
 export function roleLabel(role) {

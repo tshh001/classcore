@@ -42,6 +42,7 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import java.util.ArrayList;
 
@@ -53,6 +54,8 @@ public class MaterialServiceImpl implements MaterialService {
     private static final String TEACHER_ONLY = "TEACHER";
     private static final String STORAGE_POLICY_KEY = "storage.policy";
     private static final long DEFAULT_MAX_FILE_SIZE = 100L * 1024 * 1024;
+    private static final Set<String> PREVIEWABLE_CONTENT_TYPES = Set.of(
+            "application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp");
 
     private final MaterialMapper materialMapper;
     private final MaterialDownloadMapper downloadMapper;
@@ -169,12 +172,12 @@ public class MaterialServiceImpl implements MaterialService {
         if (request == null || request.getName() == null || request.getName().isBlank()
                 || request.getName().trim().length() > 255
                 || request.getVisibility() == null
-                || !List.of(ALL_MEMBERS, TEACHER_ONLY).contains(request.getVisibility().trim().toUpperCase())
+                || !List.of(ALL_MEMBERS, TEACHER_ONLY).contains(normalizeVisibility(request.getVisibility()))
                 || request.getDownloadable() == null) {
             return MaterialResponseCodes.error("资料名称、可见范围或下载设置无效");
         }
         material.setName(request.getName().trim());
-        material.setVisibility(request.getVisibility().trim().toUpperCase());
+        material.setVisibility(normalizeVisibility(request.getVisibility()));
         material.setDownloadable(request.getDownloadable());
         return materialMapper.updateById(material) == 1
                 ? SaResult.data(toDto(material)) : MaterialResponseCodes.error("更新资料失败");
@@ -270,6 +273,35 @@ public class MaterialServiceImpl implements MaterialService {
                 .contentLength(material.getSize())
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(material.getName()).build().toString())
+                .body(resource);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseEntity<Resource> preview(String materialId) {
+        Material material = materialMapper.selectById(materialId);
+        if (material == null) {
+            return ResponseEntity.notFound().build();
+        }
+        Course course = courseMapper.selectById(material.getCourseId());
+        if (!canAccess(course) || (!canManage(course) && !ALL_MEMBERS.equals(material.getVisibility()))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        String contentType = material.getContentType() == null
+                ? "" : material.getContentType().split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+        if (!PREVIEWABLE_CONTENT_TYPES.contains(contentType)) {
+            return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
+        }
+        Resource resource = storage.resource(material.getStorageKey());
+        if (resource == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType))
+                .contentLength(material.getSize())
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.inline().filename(material.getName()).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
                 .body(resource);
     }
 

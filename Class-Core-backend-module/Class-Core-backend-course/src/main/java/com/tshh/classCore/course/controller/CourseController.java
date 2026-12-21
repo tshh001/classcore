@@ -67,6 +67,11 @@ public class CourseController {
         return courseService.submitReview(courseId);
     }
 
+    @PostMapping("/courses/{courseId}/archive")
+    public SaResult archive(@PathVariable("courseId") String courseId) {
+        return courseService.archive(courseId);
+    }
+
     @PutMapping("/courses/{courseId}/join-code")
     public SaResult refreshJoinCode(@PathVariable("courseId") String courseId) {
         return courseService.refreshJoinCode(courseId);

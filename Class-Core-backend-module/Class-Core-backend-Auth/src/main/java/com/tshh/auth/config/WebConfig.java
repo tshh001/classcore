@@ -13,6 +13,12 @@ import java.util.Arrays;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
+    private final ApiPermissionInterceptor permissionInterceptor;
+
+    public WebConfig(ApiPermissionInterceptor permissionInterceptor) {
+        this.permissionInterceptor = permissionInterceptor;
+    }
+
     @Value("${classcore.web.cors.allowed-origins:}")
     private String allowedOrigins;
 
@@ -20,6 +26,19 @@ public class WebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry
                 .addInterceptor(new SaInterceptor(handle -> StpUtil.checkLogin()))
+                .addPathPatterns("/**")
+                .excludePathPatterns(
+                        "/health",
+                        "/auth/login",
+                        "/auth/wechat/login",
+                        "/user/captcha",
+                        "/user/register",
+                        "/catalog/DEPARTMENT",
+                        "/catalog/TITLE",
+                        "/catalog/MAJOR",
+                        "/catalog/CLASS"
+                );
+        registry.addInterceptor(permissionInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns(
                         "/health",

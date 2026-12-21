@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.mapper.SysUserMapper;
+import com.tshh.auth.service.UserAuthorizationService;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseJoinApplication;
 import com.tshh.classCore.course.entity.CourseMember;
@@ -22,6 +23,7 @@ import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorClassDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,6 +64,8 @@ class CourseServiceImplTest {
     @Mock
     private SysUserMapper userMapper;
     @Mock
+    private UserAuthorizationService authorizationService;
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     private CourseServiceImpl courseService;
@@ -70,7 +74,8 @@ class CourseServiceImplTest {
     void setUp() {
         courseService = new CourseServiceImpl(
                 courseMapper, memberMapper, applicationMapper, catalogItemMapper,
-                departmentDictionaryMapper, majorDictionaryMapper, majorClassDictionaryMapper, userMapper, eventPublisher);
+                departmentDictionaryMapper, majorDictionaryMapper, majorClassDictionaryMapper, userMapper,
+                authorizationService, eventPublisher);
     }
 
     @Test
@@ -216,6 +221,36 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void repeatApplicationCreatesNewHistoryInsteadOfOverwritingPreviousDecision() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        course.setStatus("PUBLISHED");
+        SysUser student = new SysUser();
+        student.setId("student-id");
+        when(courseMapper.selectOne(any(QueryWrapper.class))).thenReturn(course);
+        when(userMapper.selectById("student-id")).thenReturn(student);
+        when(applicationMapper.selectOne(any(QueryWrapper.class))).thenReturn(null);
+        when(applicationMapper.insert(any(CourseJoinApplication.class))).thenReturn(1);
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+
+            SaResult result = courseService.apply(new JoinCode("ABCD2345"));
+
+            assertEquals(200, result.getCode());
+        }
+
+        ArgumentCaptor<CourseJoinApplication> inserted =
+                ArgumentCaptor.forClass(CourseJoinApplication.class);
+        verify(applicationMapper).insert(inserted.capture());
+        assertEquals("PENDING", inserted.getValue().getStatus());
+        verify(applicationMapper, never()).updateById(any(CourseJoinApplication.class));
+        verify(applicationMapper).selectOne(any(QueryWrapper.class));
+    }
+
+    @Test
     void rejectedJoinApplicationNotifiesTheStudent() {
         Course course = new Course();
         course.setId("course-id");
@@ -293,6 +328,85 @@ class CourseServiceImplTest {
             var detail = (com.tshh.classCore.course.entity.dto.CourseDtos.Course) result.getData();
             assertEquals("张老师", detail.teacherName());
         }
+    }
+
+    @Test
+    void archivedCourseRemainsVisibleToExistingMembers() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        course.setStatus("ARCHIVED");
+        CourseMember member = new CourseMember();
+        member.setCourseId("course-id");
+        member.setUserId("student-id");
+        member.setStatus("ACTIVE");
+        when(memberMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(member));
+        when(courseMapper.selectPage(any(Page.class), any(QueryWrapper.class))).thenAnswer(invocation -> {
+            var page = invocation.getArgument(0, Page.class);
+            page.setRecords(List.of(course));
+            page.setTotal(1);
+            return page;
+        });
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.courses(1L, 20L, null, null, null, null);
+
+            assertEquals(200, result.getCode());
+            PageEntity<?> page = (PageEntity<?>) result.getData();
+            assertEquals(1L, page.getTotal());
+        }
+    }
+
+    @Test
+    void ownerCanArchiveCourseWithoutDeletingItsRecords() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        course.setStatus("PUBLISHED");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(courseMapper.updateById(course)).thenReturn(1);
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            SaResult result = courseService.archive("course-id");
+
+            assertEquals(200, result.getCode());
+        }
+
+        assertEquals("ARCHIVED", course.getStatus());
+        verify(courseMapper).updateById(course);
+    }
+
+    @Test
+    void memberImportRejectsNonStudentRoles() throws Exception {
+        Course course = new Course();
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        SysUser teacher = new SysUser();
+        teacher.setId("other-teacher-id");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(userMapper.selectOne(any(QueryWrapper.class))).thenReturn(teacher);
+        when(authorizationService.rolesFor("other-teacher-id")).thenReturn(List.of("teacher"));
+        MockMultipartFile csv = new MockMultipartFile("file", "members.csv", "text/csv",
+                "account\nother-teacher".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            SaResult result = courseService.importMembers("course-id", csv);
+
+            assertEquals(200, result.getCode());
+        }
+
+        verify(memberMapper, never()).insert(any(CourseMember.class));
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.material.entity.Material;
+import com.tshh.classCore.material.entity.MaterialDownload;
 import com.tshh.classCore.material.mapper.MaterialDownloadMapper;
 import com.tshh.classCore.material.mapper.MaterialMapper;
 import com.tshh.classCore.material.mapper.MaterialSystemSettingMapper;
@@ -15,7 +16,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -112,5 +115,83 @@ class MaterialServiceImplTest {
         ArgumentCaptor<Material> material = ArgumentCaptor.forClass(Material.class);
         verify(materialMapper).insert(material.capture());
         assertEquals("ALL", material.getValue().getVisibility());
+    }
+
+    @Test
+    void updateAcceptsLegacyAllMembersVisibilityAndStoresAsAll() {
+        Material material = new Material();
+        material.setId("material-id");
+        material.setCourseId("course-id");
+        Course course = new Course();
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        when(materialMapper.selectById("material-id")).thenReturn(material);
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(materialMapper.updateById(material)).thenReturn(1);
+        Material request = new Material();
+        request.setName("更新后的讲义");
+        request.setVisibility("ALL_MEMBERS");
+        request.setDownloadable(true);
+
+        SaResult result;
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            result = materialService.update("material-id", request);
+        }
+
+        assertEquals(200, result.getCode());
+        assertEquals("ALL", material.getVisibility());
+    }
+
+    @Test
+    void nonDownloadablePdfCanBePreviewedInlineWithoutCreatingDownloadRecord() {
+        Material material = new Material();
+        material.setId("material-id");
+        material.setCourseId("course-id");
+        material.setStorageKey("12345678-1234-1234-1234-123456789012");
+        material.setName("讲义.pdf");
+        material.setSize(10L);
+        material.setContentType("application/pdf");
+        material.setVisibility("ALL");
+        material.setDownloadable(false);
+        when(materialMapper.selectById("material-id")).thenReturn(material);
+        when(courseMapper.selectById("course-id")).thenReturn(new Course());
+        when(storage.resource(material.getStorageKey())).thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}));
+
+        var response = withAdmin(() -> materialService.preview("material-id"));
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("inline", response.getHeaders().getContentDisposition().getType());
+        assertEquals("application/pdf", response.getHeaders().getContentType().toString());
+        assertEquals("nosniff", response.getHeaders().getFirst("X-Content-Type-Options"));
+        verify(downloadMapper, never()).insert(any(MaterialDownload.class));
+    }
+
+    @Test
+    void activeContentTypesAreNotEligibleForInlinePreview() {
+        Material material = new Material();
+        material.setId("material-id");
+        material.setCourseId("course-id");
+        material.setStorageKey("12345678-1234-1234-1234-123456789012");
+        material.setContentType("text/html");
+        material.setVisibility("ALL");
+        when(materialMapper.selectById("material-id")).thenReturn(material);
+        when(courseMapper.selectById("course-id")).thenReturn(new Course());
+
+        var response = withAdmin(() -> materialService.preview("material-id"));
+
+        assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, response.getStatusCode());
+        verify(storage, never()).resource(any());
+        verify(downloadMapper, never()).insert(any(MaterialDownload.class));
+    }
+
+    private <T> T withAdmin(java.util.function.Supplier<T> action) {
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(true);
+            return action.get();
+        }
     }
 }

@@ -49,9 +49,11 @@ class UserAuthorizationServiceTest {
         when(roleMapper.selectBatchIds(List.of("admin-role"))).thenReturn(List.of(admin));
         when(rolePermissionMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(rolePermission));
         when(permissionMapper.selectBatchIds(List.of("admin-menu"))).thenReturn(List.of(permission));
+        when(userRoleMapper.hasApiAccess("user-id", "menu:admin")).thenReturn(true);
 
         assertEquals(List.of("admin"), service.rolesFor("user-id"));
         assertEquals(List.of("menu:admin"), service.permissionsFor("user-id"));
+        org.junit.jupiter.api.Assertions.assertTrue(service.hasApiAccessFor("user-id", "menu:admin"));
         assertEquals(1, service.menusFor("user-id").size());
         assertEquals("/pages/admin/index", service.menusFor("user-id").get(0).path());
     }

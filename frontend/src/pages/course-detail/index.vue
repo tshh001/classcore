@@ -2,7 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { canManageCourse, notifyError, requireSession } from '../../services/format'
+import { canManageCourse, hasPermission, notifyError, requireSession } from '../../services/format'
 
 const courseId = ref('')
 const courseCode = ref('')
@@ -13,17 +13,23 @@ const noticeTitle = ref('')
 const noticeContent = ref('')
 const sendingNotice = ref(false)
 const baseActivities = [
-  { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quiz-list', color: 'sand' },
-  { title: '题库', subtitle: '知识点与练习题', route: 'question-bank', color: 'clay' },
-  { title: '课程讨论', subtitle: '研讨主题与同学交流', route: 'discussion-list', color: 'sage' },
-  { title: '课程投票', subtitle: '参与课程中的选择', route: 'vote-list', color: 'gold' },
-  { title: '课程资料', subtitle: '学习文件与资源', route: 'materials', color: 'blue' }
+  { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quiz-list', permission: 'menu.assessment', operation: 'assessment.read', color: 'sand' },
+  { title: '题库', subtitle: '知识点与练习题', route: 'question-bank', permission: 'menu.question-bank', operation: 'question-bank.manage', color: 'clay' },
+  { title: '课程讨论', subtitle: '研讨主题与同学交流', route: 'discussion-list', permission: 'menu.discussion', operation: 'discussion.read', color: 'sage' },
+  { title: '课程投票', subtitle: '参与课程中的选择', route: 'vote-list', permission: 'menu.votes', operation: 'vote.read', color: 'gold' },
+  { title: '课程资料', subtitle: '学习文件与资源', route: 'materials', permission: 'menu.materials', operation: 'material.read', color: 'blue' }
 ]
 const canManage = computed(() => canManageCourse(course.value))
+const canSubmitReview = computed(() => canManageCourse(course.value, 'course.review'))
+const canArchive = computed(() => canManageCourse(course.value, 'course.archive'))
+const canManageMembers = computed(() => canManageCourse(course.value, 'course.members.manage'))
+const canViewApplications = computed(() => canManageCourse(course.value, 'course.applications.manage'))
+const canManageNotifications = computed(() => canManageCourse(course.value, 'notification.manage'))
+const canManageJoinCode = computed(() => canManageCourse(course.value, 'course.manage'))
 const activities = computed(() => baseActivities.filter(item =>
-  item.route !== 'question-bank' || canManage.value
+  hasPermission(item.permission) && hasPermission(item.operation)
 ))
-const statusNames = { PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改' }
+const statusNames = { PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改', ARCHIVED: '已归档' }
 
 onLoad(options => {
   courseId.value = options.courseId || ''
@@ -49,6 +55,21 @@ async function submitReview() {
   try {
     course.value = await api.post(`/courses/${encodeURIComponent(courseId.value)}/submit-review`)
     uni.showToast({ title: '已提交课程审核', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function archiveCourse() {
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title: '归档课程',
+    content: '课程将从可加入课程中隐藏，但课程资料、成员和历史记录会保留。是否继续？',
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    await api.post(`/courses/${encodeURIComponent(courseId.value)}/archive`)
+    course.value.status = 'ARCHIVED'
+    uni.showToast({ title: '课程已归档，历史数据已保留', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
 
@@ -120,11 +141,12 @@ async function sendCourseNotice() {
       </view>
 
       <view v-if="canManage" class="management-row">
-        <button v-if="['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="submitReview">提交审核</button>
-        <button class="secondary-button" @tap="managePeople">成员管理</button>
-        <button class="secondary-button" @tap="viewApplications">加入申请</button>
+        <button v-if="canSubmitReview && ['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="submitReview">提交审核</button>
+        <button v-if="canArchive && course.status !== 'ARCHIVED'" class="secondary-button" @tap="archiveCourse">归档课程</button>
+        <button v-if="canManageMembers" class="secondary-button" @tap="managePeople">成员管理</button>
+        <button v-if="canViewApplications" class="secondary-button" @tap="viewApplications">加入申请</button>
       </view>
-      <view v-if="canManage" class="surface notice-composer">
+      <view v-if="canManageNotifications" class="surface notice-composer">
         <button v-if="!noticeOpen" class="secondary-button" @tap="noticeOpen = true">给课程成员发通知</button>
         <template v-else>
           <text class="join-title">发送课程通知</text>
@@ -136,7 +158,7 @@ async function sendCourseNotice() {
           </view>
         </template>
       </view>
-      <view v-if="canManage" class="join-code-card surface">
+      <view v-if="canManageJoinCode" class="join-code-card surface">
         <view class="join-code-copy">
           <text class="join-title">课程教学班加入码</text>
           <text class="join-code-value">{{ course.joinCode || '尚未生成' }}</text>

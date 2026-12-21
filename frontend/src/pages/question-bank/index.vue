@@ -2,7 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
+import { hasPermission, notifyError, requireSession, userRoles } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 
 const courseId = ref('')
@@ -28,13 +28,16 @@ const aiResult = ref(null)
 const aiForm = reactive({ topic: '', type: 'SINGLE', count: 3, difficulty: '中等' })
 const form = reactive({ type: 'SINGLE', stem: '', optionsText: '', answerText: 'A', analysis: '' })
 const canManage = computed(() => {
-  const user = uni.getStorageSync('currentUser') || {}
-  return (user.roles || []).some(role => ['admin', 'teacher'].includes(role))
+  const roles = userRoles()
+  return roles.includes('admin')
+    || (roles.includes('teacher')
+      && hasPermission('menu.question-bank')
+      && hasPermission('question-bank.manage'))
 })
-const isTeacher = computed(() => {
-  const roles = (uni.getStorageSync('currentUser') || {}).roles || []
-  return roles.includes('teacher') && !roles.includes('admin')
-})
+const canGenerateAi = computed(() => userRoles().includes('teacher')
+  && !userRoles().includes('admin')
+  && hasPermission('menu.ai')
+  && hasPermission('ai.teach'))
 
 onLoad(options => {
   if (!canManage.value) {
@@ -186,8 +189,8 @@ function questionType(type) {
       <text :class="{ active: activeTab === 'questions' }" @tap="switchTab('questions')">题库</text>
       <text :class="{ active: activeTab === 'papers' }" @tap="switchTab('papers')">试卷</text>
     </view>
-    <button v-if="isTeacher" class="secondary-button ai-toggle" @tap="aiOpen = !aiOpen">{{ aiOpen ? '收起 AI 出题' : 'AI 辅助出题' }}</button>
-    <view v-if="aiOpen && isTeacher" class="surface ai-card">
+    <button v-if="canGenerateAi" class="secondary-button ai-toggle" @tap="aiOpen = !aiOpen">{{ aiOpen ? '收起 AI 出题' : 'AI 辅助出题' }}</button>
+    <view v-if="aiOpen && canGenerateAi" class="surface ai-card">
       <text class="form-title">AI 辅助出题</text>
       <input v-model="aiForm.topic" class="form-input" placeholder="主题或知识点" maxlength="500" />
       <picker :range="['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE']" @change="aiForm.type = ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE'][Number($event.detail.value)]">
