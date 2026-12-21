@@ -219,6 +219,7 @@ function questionType(type) {
         </view>
         <text class="stem">{{ question.stem }}</text>
         <text class="muted">{{ question.scope }} · {{ question.reviewStatus || '未共享' }}</text>
+        <text v-if="question.reviewStatus === 'REJECTED' && question.reviewReason" class="review-reason">审核意见：{{ question.reviewReason }}</text>
       </view>
       <view v-if="!questions.length" class="surface empty">还没有题目记录。</view>
       <view class="pagination-control">
@@ -274,6 +275,7 @@ function questionType(type) {
 .question-row.selected { border-color: rgba(67,94,75,.38); background: #f3f5ef; }
 .type-tag { color: var(--clay); font-size: 17rpx; }
 .stem { display: block; margin: 12rpx 0; color: #354139; font-size: 22rpx; line-height: 1.5; }
+.review-reason { display: block; margin-top: 8rpx; color: #9c5847; font-size: 19rpx; line-height: 1.5; }
 .muted { color: #95988f; font-size: 17rpx; }
 .selection-checkbox { display: flex; width: 34rpx; height: 34rpx; align-items: center; justify-content: center; border: 2rpx solid #c8d0c6; border-radius: 8rpx; background: #fff; }
 .selection-checkbox.checked { border-color: #496751; background: #496751; box-shadow: 0 0 0 5rpx rgba(73,103,81,.1); }

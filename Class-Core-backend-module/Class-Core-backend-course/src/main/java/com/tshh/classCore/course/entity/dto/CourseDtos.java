@@ -21,7 +21,8 @@ public final class CourseDtos {
                          String teacherName,
                          String status,
                          String joinCode,
-                         LocalDateTime createdAt) {}
+                         LocalDateTime createdAt,
+                         String reviewReason) {}
     public record JoinCode(String joinCode) {}
     public record JoinApplication(String id,
                                   String courseId,

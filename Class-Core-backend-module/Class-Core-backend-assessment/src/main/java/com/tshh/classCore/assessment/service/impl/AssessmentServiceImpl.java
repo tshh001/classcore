@@ -992,7 +992,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 .eq("question_id", question.getId())).stream().map(QuestionKnowledgePoint::getKnowledgePointId).toList();
         return new com.tshh.classCore.assessment.entity.dto.AssessmentDtos.Question(
                 question.getId(), question.getOwnerId(), question.getScope(), question.getType(), question.getStem(),
-                options, readJson(question.getAnswer()), question.getAnalysis(), knowledgeIds, question.getReviewStatus());
+                options, readJson(question.getAnswer()), question.getAnalysis(), knowledgeIds, question.getReviewStatus(),
+                question.getReviewReason());
     }
 
     private com.tshh.classCore.assessment.entity.dto.AssessmentDtos.Paper toPaper(

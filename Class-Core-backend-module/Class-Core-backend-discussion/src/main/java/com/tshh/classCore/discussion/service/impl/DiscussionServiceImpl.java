@@ -12,6 +12,7 @@ import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.classCore.assessment.entity.Question;
 import com.tshh.classCore.assessment.mapper.QuestionMapper;
 import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.common.event.CourseNotificationEvent;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.mapper.CourseMapper;
@@ -28,6 +29,7 @@ import com.tshh.classCore.discussion.mapper.DiscussionPostMapper;
 import com.tshh.classCore.discussion.service.DiscussionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -50,6 +52,7 @@ public class DiscussionServiceImpl implements DiscussionService {
     private final CourseMemberMapper memberMapper;
     private final SysUserMapper userMapper;
     private final QuestionMapper questionMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public SaResult list(String courseId, Long pageNum, Long pageSize, String status) {
@@ -154,6 +157,7 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     @Override
+    @Transactional
     public SaResult publish(String discussionId) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
@@ -166,7 +170,17 @@ public class DiscussionServiceImpl implements DiscussionService {
             return DiscussionResponseCodes.error("只有草稿状态的研讨可以发布");
         }
         discussion.setStatus(PUBLISHED);
-        return discussionMapper.updateById(discussion) == 1 ? SaResult.ok() : DiscussionResponseCodes.error("发布研讨失败");
+        if (discussionMapper.updateById(discussion) != 1) {
+            return DiscussionResponseCodes.error("发布研讨失败");
+        }
+        eventPublisher.publishEvent(new CourseNotificationEvent(
+                discussion.getCourseId(),
+                "DISCUSSION",
+                discussion.getTitle(),
+                "教师发布了新的课程研讨，请进入课程查看并参与。",
+                "/pages/discussion-list/index?courseId=" + discussion.getCourseId()
+        ));
+        return SaResult.ok();
     }
 
     @Override
@@ -257,7 +271,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         }
         LocalDateTime now = LocalDateTime.now();
         if ((discussion.getStartsAt() != null && now.isBefore(discussion.getStartsAt()))
-                || (discussion.getEndsAt() != null && now.isAfter(discussion.getEndsAt()))) {
+                || (discussion.getEndsAt() != null && !now.isBefore(discussion.getEndsAt()))) {
             return DiscussionResponseCodes.error("当前不在研讨时间范围内");
         }
         if (request == null || request.getContent() == null || request.getContent().isBlank()

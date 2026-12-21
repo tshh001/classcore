@@ -12,6 +12,7 @@ import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.entity.MajorClassDictionary;
 import com.tshh.classCore.course.entity.MajorDictionary;
 import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.common.event.UserNotificationEvent;
 import com.tshh.classCore.course.entity.dto.CourseDtos.JoinCode;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.CourseJoinApplicationMapper;
@@ -20,6 +21,7 @@ import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorClassDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,6 +61,8 @@ class CourseServiceImplTest {
     private MajorClassDictionaryMapper majorClassDictionaryMapper;
     @Mock
     private SysUserMapper userMapper;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private CourseServiceImpl courseService;
 
@@ -66,7 +70,7 @@ class CourseServiceImplTest {
     void setUp() {
         courseService = new CourseServiceImpl(
                 courseMapper, memberMapper, applicationMapper, catalogItemMapper,
-                departmentDictionaryMapper, majorDictionaryMapper, majorClassDictionaryMapper, userMapper);
+                departmentDictionaryMapper, majorDictionaryMapper, majorClassDictionaryMapper, userMapper, eventPublisher);
     }
 
     @Test
@@ -198,12 +202,52 @@ class CourseServiceImplTest {
             stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
 
-            SaResult result = courseService.apply(new JoinCode("ABCD2345"));
+            SaResult result = courseService.apply(new JoinCode("abcd2345"));
 
             assertEquals(200, result.getCode());
         }
 
+        ArgumentCaptor<QueryWrapper> query = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(courseMapper).selectOne(query.capture());
+        query.getValue().getSqlSegment();
+        assertTrue(query.getValue().getParamNameValuePairs().containsValue("ABCD2345"),
+                () -> query.getValue().getParamNameValuePairs().toString());
         verify(applicationMapper).insert(any(CourseJoinApplication.class));
+    }
+
+    @Test
+    void rejectedJoinApplicationNotifiesTheStudent() {
+        Course course = new Course();
+        course.setId("course-id");
+        course.setName("数学");
+        course.setTeacherId("teacher-id");
+        CourseJoinApplication application = new CourseJoinApplication();
+        application.setId("application-id");
+        application.setCourseId("course-id");
+        application.setUserId("student-id");
+        application.setStatus("PENDING");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(applicationMapper.selectOne(any(QueryWrapper.class))).thenReturn(application);
+        when(applicationMapper.updateById(application)).thenReturn(1);
+        CourseJoinApplication decision = new CourseJoinApplication();
+        decision.setStatus("REJECT");
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            SaResult result = courseService.reviewApplication("course-id", "application-id", decision);
+
+            assertEquals(200, result.getCode());
+        }
+
+        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertTrue(event.getValue() instanceof UserNotificationEvent notification
+                && "student-id".equals(notification.userId())
+                && "COURSE_APPLICATION".equals(notification.type())
+                && notification.content().contains("未通过"));
     }
 
     @Test
@@ -275,7 +319,7 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void teacherCanFindAnotherPublishedCourseByItsExactCourseOrClassCode() {
+    void teacherCanFindAnotherPublishedCourseByItsExactClassCode() {
         Page<Course> page = new Page<>(1, 20);
         page.setTotal(0);
         page.setRecords(List.of());
@@ -286,7 +330,7 @@ class CourseServiceImplTest {
             stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
             stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
 
-            SaResult result = courseService.courses(1L, 20L, null, null, null, "081200");
+            SaResult result = courseService.courses(1L, 20L, null, null, null, "abcd2345");
 
             assertEquals(200, result.getCode());
         }
@@ -294,14 +338,13 @@ class CourseServiceImplTest {
         verify(courseMapper).selectPage(any(Page.class), argThat(query ->
                 !query.getSqlSegment().contains("teacher_id")
                         && query.getSqlSegment().contains("join_code")
-                        && query.getSqlSegment().contains("course_no")
                         && query.getSqlSegment().contains("status")
                         && query instanceof QueryWrapper<?> queryWrapper
-                        && queryWrapper.getParamNameValuePairs().containsValue("081200")));
+                        && queryWrapper.getParamNameValuePairs().containsValue("ABCD2345")));
     }
 
     @Test
-    void teacherCanOpenPublishedCourseDetailsWithItsCourseOrClassCode() {
+    void teacherCanOpenPublishedCourseDetailsWithItsClassCode() {
         Course course = courseRequest("081200", "0812");
         course.setId("course-id");
         course.setTeacherId("another-teacher");
@@ -318,9 +361,24 @@ class CourseServiceImplTest {
             SaResult courseNumberResult = courseService.detail("course-id", "081200");
             SaResult classCodeResult = courseService.detail("course-id", "abcd2345");
 
-            assertEquals(200, courseNumberResult.getCode());
+            assertNotEquals(200, courseNumberResult.getCode());
             assertEquals(200, classCodeResult.getCode());
         }
+    }
+
+    @Test
+    void teacherSearchRejectsMajorCourseNumberInsteadOfReturningMisleadingResults() {
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.courses(1L, 20L, null, null, null, "081200");
+
+            assertEquals(2100, result.getCode());
+        }
+
+        verify(courseMapper, never()).selectPage(any(Page.class), any(QueryWrapper.class));
     }
 
     @Test
