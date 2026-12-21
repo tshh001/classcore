@@ -1,8 +1,9 @@
 <script setup>
 import { onLoad } from '@dcloudio/uni-app'
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
-import { api } from '../../services/api'
-import { notifyError, storeCurrentUser } from '../../services/format'
+import { api } from '../services/api'
+import { notifyError, storeCurrentUser } from '../services/format'
+import { navigate } from '../services/router'
 
 const mode = ref('account')
 const busy = ref(false)
@@ -23,7 +24,7 @@ onLoad(() => {
   mode.value = 'wechat'
   // #endif
   if (uni.getStorageSync('tokenValue')) {
-    uni.switchTab({ url: '/pages/home/index' })
+    navigate('home')
     return
   }
   refreshCaptcha()
@@ -128,11 +129,12 @@ function enter(result, wechatBound) {
   uni.setStorageSync('tokenValue', result.tokenValue)
   storeCurrentUser({ ...result.user, permissions: result.permissions || [] })
   uni.setStorageSync('wechatBound', wechatBound)
-  uni.switchTab({ url: '/pages/home/index' })
+  navigate('home')
 }
 </script>
 
 <template>
+  <WebPageShell guest>
   <view class="login-shell">
     <view class="brand">
       <view class="brand-mark"><view /><view /><view /></view>
@@ -199,6 +201,7 @@ function enter(result, wechatBound) {
     </view>
     <view class="login-footer"><text>一堂课，一点进步。</text><text>微信小程序 · H5 · iOS · Android</text></view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

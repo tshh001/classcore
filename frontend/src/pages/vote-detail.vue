@@ -1,8 +1,8 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { api } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
+import { api } from '../services/api'
+import { notifyError, requireSession } from '../services/format'
 
 const voteId = ref('')
 const vote = ref(null)
@@ -45,6 +45,7 @@ async function loadResults() {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell vote-detail">
     <view v-if="vote">
       <view class="eyebrow">VOTE · {{ vote.selectionMode === 'MULTIPLE' ? 'MULTIPLE CHOICE' : 'SINGLE CHOICE' }}</view>
@@ -61,6 +62,7 @@ async function loadResults() {
     </view>
     <view v-else class="loading">正在载入投票…</view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

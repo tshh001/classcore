@@ -1,9 +1,10 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { api } from '../../services/api'
-import { hasPermission, notifyError, requireSession, userRoles } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api } from '../services/api'
+import { hasPermission, notifyError, requireSession, userRoles } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { relaunch } from '../services/router'
 
 const courseId = ref('')
 const questionPage = usePagedList()
@@ -42,7 +43,7 @@ const canGenerateAi = computed(() => userRoles().includes('teacher')
 onLoad(options => {
   if (!canManage.value) {
     uni.showToast({ title: '题库和试卷仅对教师开放', icon: 'none' })
-    setTimeout(() => uni.reLaunch({ url: '/pages/courses/index' }), 500)
+    setTimeout(() => relaunch('courses'), 500)
     return
   }
   courseId.value = options.courseId || ''
@@ -182,6 +183,7 @@ function questionType(type) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell bank-page">
     <view class="eyebrow">KNOWLEDGE LIBRARY</view>
     <text class="display-title">题目与试卷。</text>
@@ -262,6 +264,7 @@ function questionType(type) {
     </template>
     <text v-if="questionLoading" class="loading">正在载入…</text>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

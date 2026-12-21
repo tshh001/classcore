@@ -1,10 +1,11 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
-import SelectField from '../../components/SelectField.vue'
-import { api } from '../../services/api'
-import { isAdmin, notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import SelectField from '../components/SelectField.vue'
+import { api } from '../services/api'
+import { isAdmin, notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { navigate } from '../services/router'
 
 const activeTab = ref('overview')
 const courseReviewPage = usePagedList()
@@ -35,7 +36,7 @@ onShow(() => {
   if (!requireSession()) return
   if (!isAdmin()) {
     uni.showToast({ title: '当前账号没有管理权限', icon: 'none' })
-    uni.switchTab({ url: '/pages/home/index' })
+    navigate('home')
     return
   }
   load(true)
@@ -78,7 +79,7 @@ async function selectTab(tab) {
 }
 
 function openCourseManagement() {
-  uni.switchTab({ url: '/pages/courses/index' })
+  navigate('courses')
 }
 
 async function reviewCourse(course, status) {
@@ -170,6 +171,7 @@ async function restoreBackup(backup) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell admin-page">
     <view class="eyebrow">CLASSCORE · ADMINISTRATION</view>
     <text class="display-title">让秩序，支持成长。</text>
@@ -184,10 +186,10 @@ async function restoreBackup(backup) {
       <view class="surface admin-link course-management-link" @tap="openCourseManagement">
         <view><text class="link-title">课程教学管理</text><text class="muted">创建课程、维护教学班课程与加入码</text></view><text class="arrow">↗</text>
       </view>
-      <view class="surface admin-link" @tap="uni.navigateTo({ url: '/pages/admin-users/index' })">
+      <view class="surface admin-link" @tap="navigate('adminUsers')">
         <view><text class="link-title">用户与角色</text><text class="muted">账号、状态与访问角色</text></view><text class="arrow">↗</text>
       </view>
-      <view class="surface admin-link" @tap="uni.navigateTo({ url: '/pages/admin-tools/index' })">
+      <view class="surface admin-link" @tap="navigate('adminTools')">
         <view><text class="link-title">审核与系统管理</text><text class="muted">题目、反馈、举报、目录、策略与审计</text></view><text class="arrow">↗</text>
       </view>
       <view v-for="item in [{ tab: 'review', title: '课程审核', copy: '查看新提交的课程' }, { tab: 'announcements', title: '公告管理', copy: '发布重要平台消息' }, { tab: 'backups', title: '本地备份', copy: '配置保留策略与恢复任务' }]" :key="item.tab" class="surface admin-link" @tap="selectTab(item.tab)">
@@ -266,6 +268,7 @@ async function restoreBackup(backup) {
       </view>
     </template>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

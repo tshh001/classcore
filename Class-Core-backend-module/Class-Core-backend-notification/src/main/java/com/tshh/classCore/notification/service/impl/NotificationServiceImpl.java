@@ -129,7 +129,7 @@ public class NotificationServiceImpl implements NotificationService {
                 "COURSE",
                 request.title().trim(),
                 request.content().trim(),
-                "/pages/course-detail/index?courseId=" + courseId
+                "/pages/course-detail?courseId=" + courseId
         );
         return SaResult.data(new NotificationDispatch(recipientCount));
     }

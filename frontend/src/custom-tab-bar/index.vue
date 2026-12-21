@@ -1,6 +1,7 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { routePath, navigate } from '../services/router'
 
 const currentRoute = ref('')
 const user = ref(uni.getStorageSync('currentUser') || {})
@@ -9,10 +10,10 @@ const tabs = computed(() => {
   const admin = (user.value.roles || []).includes('admin')
   const allowed = code => admin || permissions.includes(code)
   return [
-    { path: 'pages/home/index', label: '概览' },
-    ...(allowed('menu.courses') && allowed('course.read') ? [{ path: 'pages/courses/index', label: '课程' }] : []),
-    ...(allowed('menu.notifications') && allowed('notification.read') ? [{ path: 'pages/notifications/index', label: '消息' }] : []),
-    { path: 'pages/profile/index', label: '我的' }
+    { route: 'home', path: routePath('home').slice(1), label: '概览' },
+    ...(allowed('menu.courses') && allowed('course.read') ? [{ route: 'courses', path: routePath('courses').slice(1), label: '课程' }] : []),
+    ...(allowed('menu.notifications') && allowed('notification.read') ? [{ route: 'notifications', path: routePath('notifications').slice(1), label: '消息' }] : []),
+    { route: 'profile', path: routePath('profile').slice(1), label: '我的' }
   ]
 })
 
@@ -22,8 +23,8 @@ function refresh() {
   user.value = uni.getStorageSync('currentUser') || {}
 }
 
-function openTab(path) {
-  uni.switchTab({ url: `/${path}` })
+function openTab(route) {
+  navigate(route)
 }
 
 onShow(refresh)
@@ -40,7 +41,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
       v-for="tab in tabs"
       :key="tab.path"
       :class="['tab-item', { active: currentRoute === tab.path }]"
-      @tap="openTab(tab.path)"
+      @tap="openTab(tab.route)"
     >
       {{ tab.label }}
     </view>

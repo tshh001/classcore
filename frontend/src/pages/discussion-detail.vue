@@ -1,9 +1,9 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { api } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api } from '../services/api'
+import { notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
 
 const discussionId = ref('')
 const discussion = ref(null)
@@ -68,6 +68,7 @@ async function toggleLike(post) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell discussion-detail">
     <view v-if="discussion">
       <view class="eyebrow">OPEN DISCUSSION</view>
@@ -94,6 +95,7 @@ async function toggleLike(post) {
     </view>
     <view v-else class="loading">正在打开研讨…</view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

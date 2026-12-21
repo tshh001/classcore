@@ -1,9 +1,10 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { api } from '../../services/api'
-import { canManageCourse, notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api } from '../services/api'
+import { canManageCourse, notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { navigate } from '../services/router'
 
 const courseId = ref('')
 const course = ref(null)
@@ -36,7 +37,7 @@ async function load(reset = true) {
 }
 
 function open(vote) {
-  uni.navigateTo({ url: `/pages/vote-detail/index?voteId=${encodeURIComponent(vote.id)}` })
+  navigate('voteDetail', { voteId: vote.id })
 }
 
 async function createVote() {
@@ -64,6 +65,7 @@ async function publish(vote) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell vote-page">
     <view class="eyebrow">A VOICE IN THE ROOM</view>
     <text class="display-title">一起做出选择。</text>
@@ -90,6 +92,7 @@ async function publish(vote) {
       <button class="primary-button" @tap="createVote">保存并发布草稿</button>
     </view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

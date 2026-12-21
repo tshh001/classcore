@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { relaunch } from './router'
 
 const currentUser = ref(null)
 
@@ -12,7 +13,7 @@ export function notifyError(error) {
 
 export function requireSession() {
   if (uni.getStorageSync('tokenValue')) return true
-  uni.reLaunch({ url: '/pages/login/index' })
+  relaunch('login')
   return false
 }
 
@@ -60,11 +61,6 @@ export function canManageCourse(course, permissionCode = 'course.manage') {
 
 export function roleLabel(role) {
   return ({ student: '学生', teacher: '教师', admin: '管理员' })[role] || role
-}
-
-export function goTo(path, params = {}) {
-  const query = queryString(params)
-  uni.navigateTo({ url: query ? `${path}?${query}` : path })
 }
 
 export function queryString(params = {}) {

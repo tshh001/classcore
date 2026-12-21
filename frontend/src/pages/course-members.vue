@@ -1,9 +1,10 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { api, upload } from '../../services/api'
-import { canManageCourse, notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api, upload } from '../services/api'
+import { canManageCourse, notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { navigate } from '../services/router'
 
 const courseId = ref('')
 const course = ref(null)
@@ -96,13 +97,18 @@ async function removeMember(member) {
     uni.showToast({ title: '成员已移除', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
+
+function openApplications() {
+  navigate('courseApplications', { courseId: courseId.value })
+}
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell members-page">
     <view class="eyebrow">COURSE COMMUNITY</view>
     <text class="display-title">一起学习的人。</text>
-    <view class="surface application-banner" @tap="uni.navigateTo({ url: `/pages/course-applications/index?courseId=${courseId}` })">
+    <view class="surface application-banner" @tap="openApplications">
       <view><text class="banner-title">加入申请</text><text class="muted">待审核 {{ pendingCount }} 条</text></view><text class="arrow">↗</text>
     </view>
     <view v-if="canManage" class="surface import-card">
@@ -135,6 +141,7 @@ async function removeMember(member) {
       <text v-else>已显示 {{ members.length }} / {{ memberTotal }} 位成员</text>
     </view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

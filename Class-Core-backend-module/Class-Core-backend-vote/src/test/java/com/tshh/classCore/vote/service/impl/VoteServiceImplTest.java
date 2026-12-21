@@ -65,7 +65,7 @@ class VoteServiceImplTest {
                 "VOTE",
                 "课程安排投票",
                 "教师发布了新的课程投票，点击查看并参与。",
-                "/pages/vote-list/index?courseId=course-id"
+                "/pages/vote-list?courseId=course-id"
         );
     }
 }

@@ -544,7 +544,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 "QUIZ",
                 quiz.getTitle(),
                 "教师发布了新的课程测验。",
-                "/pages/quiz-list/index?courseId=" + course.getId()
+                "/pages/quiz-list?courseId=" + course.getId()
         );
         return SaResult.ok();
     }
@@ -810,7 +810,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 "QUIZ_RESULT",
                 quiz.getTitle(),
                 "教师已公布测验成绩，请进入课程测验查看。",
-                "/pages/quiz-list/index?courseId=" + course.getId()
+                "/pages/quiz-list?courseId=" + course.getId()
         );
         return SaResult.ok();
     }

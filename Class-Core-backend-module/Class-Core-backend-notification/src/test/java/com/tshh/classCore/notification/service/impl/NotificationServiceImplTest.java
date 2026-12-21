@@ -71,7 +71,7 @@ class NotificationServiceImplTest {
                 notifications.getAllValues().stream().map(Notification::getUserId).toList());
         assertEquals("课程安排", notifications.getAllValues().get(0).getTitle());
         assertEquals(false, notifications.getAllValues().get(0).getIsRead());
-        assertEquals("/pages/course-detail/index?courseId=course-id",
+        assertEquals("/pages/course-detail?courseId=course-id",
                 notifications.getAllValues().get(0).getTargetUrl());
     }
 
@@ -104,14 +104,14 @@ class NotificationServiceImplTest {
         NotificationServiceImpl service = new NotificationServiceImpl(
                 notificationMapper, announcementMapper, feedbackMapper, courseMapper, courseMemberMapper);
 
-        service.notifyUser("student-id", "COURSE_APPLICATION", "审核结果", "申请未通过", "/pages/courses/index");
+        service.notifyUser("student-id", "COURSE_APPLICATION", "审核结果", "申请未通过", "/pages/courses");
 
         ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
         verify(notificationMapper).insert(notification.capture());
         assertEquals("student-id", notification.getValue().getUserId());
         assertEquals("COURSE_APPLICATION", notification.getValue().getType());
         assertEquals(false, notification.getValue().getIsRead());
-        assertEquals("/pages/courses/index", notification.getValue().getTargetUrl());
+        assertEquals("/pages/courses", notification.getValue().getTargetUrl());
     }
 
     private CourseMember member(String userId) {

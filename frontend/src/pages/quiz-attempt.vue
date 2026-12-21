@@ -1,8 +1,8 @@
 <script setup>
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { api } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
+import { api } from '../services/api'
+import { notifyError, requireSession } from '../services/format'
 
 const attemptId = ref('')
 const quizId = ref('')
@@ -214,6 +214,7 @@ async function saveGrades() {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell attempt-page">
     <view v-if="gradeMode && gradingData">
       <view class="eyebrow">TEACHER REVIEW</view>
@@ -281,6 +282,7 @@ async function saveGrades() {
     </view>
     <view v-else class="loading">正在载入测验…</view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

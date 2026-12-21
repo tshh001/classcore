@@ -1,10 +1,11 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { api } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
-import { usePageTransition } from '../../services/page-transition'
+import { api } from '../services/api'
+import { notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { usePageTransition } from '../services/page-transition'
+import { navigateTarget } from '../services/router'
 
 const pageEntering = usePageTransition()
 const notificationPage = usePagedList()
@@ -49,12 +50,16 @@ async function markRead(item) {
 
 function follow(item) {
   if (!item.targetUrl) return
-  if (item.targetUrl.startsWith('/pages/')) uni.navigateTo({ url: item.targetUrl })
-  else uni.showToast({ title: '该通知没有可打开的页面', icon: 'none' })
+  try {
+    navigateTarget(item.targetUrl)
+  } catch {
+    uni.showToast({ title: '该通知没有可打开的页面', icon: 'none' })
+  }
 }
 </script>
 
 <template>
+  <WebPageShell>
   <view :class="['app-shell', 'notifications-page', { 'page-entering': pageEntering }]">
     <view class="eyebrow">STAY IN THE LOOP</view>
     <text class="display-title">重要的，不会错过。</text>
@@ -87,6 +92,7 @@ function follow(item) {
       </view>
     </template>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

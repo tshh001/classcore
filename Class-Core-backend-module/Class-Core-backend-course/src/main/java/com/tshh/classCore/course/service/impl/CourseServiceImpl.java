@@ -490,7 +490,7 @@ public class CourseServiceImpl implements CourseService {
                 "COURSE_APPLICATION",
                 "加入申请审核结果",
                 "你申请加入课程「" + course.getName() + "」已" + (approved ? "通过。" : "未通过。"),
-                "/pages/courses/index"
+                "/pages/courses"
         ));
         return SaResult.ok();
     }

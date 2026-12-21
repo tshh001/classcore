@@ -155,7 +155,7 @@ public class VoteServiceImpl implements VoteService {
                 "VOTE",
                 vote.getTitle(),
                 "教师发布了新的课程投票，点击查看并参与。",
-                "/pages/vote-list/index?courseId=" + course.getId()
+                "/pages/vote-list?courseId=" + course.getId()
         );
         return SaResult.ok();
     }

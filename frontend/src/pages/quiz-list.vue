@@ -1,9 +1,10 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { api } from '../../services/api'
-import { canManageCourse, hasPermission, notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api } from '../services/api'
+import { canManageCourse, hasPermission, notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { navigate } from '../services/router'
 
 const courseId = ref('')
 const availableCoursePage = usePagedList()
@@ -262,18 +263,18 @@ async function loadAttempts(quiz) {
 }
 
 function openGrading(quiz, attempt) {
-  uni.navigateTo({ url: `/pages/quiz-attempt/index?quizId=${encodeURIComponent(quiz.id)}&attemptId=${encodeURIComponent(attempt.id)}&grade=1` })
+  navigate('quizAttempt', { quizId: quiz.id, attemptId: attempt.id, grade: 1 })
 }
 
 async function start(quiz) {
   try {
     const started = await api.post(`/quizzes/${encodeURIComponent(quiz.id)}/attempts`)
-    uni.navigateTo({ url: `/pages/quiz-attempt/index?attemptId=${encodeURIComponent(started.attempt.id)}&quizId=${encodeURIComponent(quiz.id)}` })
+    navigate('quizAttempt', { attemptId: started.attempt.id, quizId: quiz.id })
   } catch (error) { notifyError(error) }
 }
 
 function openResults(quiz) {
-  uni.navigateTo({ url: `/pages/quiz-attempt/index?quizId=${encodeURIComponent(quiz.id)}&results=1` })
+  navigate('quizAttempt', { quizId: quiz.id, results: 1 })
 }
 
 function selectCourse(course) {
@@ -287,6 +288,7 @@ function label(status) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell quiz-page">
     <view class="quiz-masthead">
       <view class="eyebrow">PRACTICE / REFLECTION</view>
@@ -306,7 +308,7 @@ function label(status) {
       </view>
     </template>
     <template v-else>
-    <view v-if="isManager" class="bank-link surface" @tap="uni.navigateTo({ url: `/pages/question-bank/index?courseId=${courseId}` })">
+    <view v-if="isManager" class="bank-link surface" @tap="navigate('questionBank', { courseId })">
       <view><text class="bank-title">题库与试卷</text><text class="muted">管理题目，组织练习</text></view><text class="arrow">↗</text>
     </view>
     <view class="quiz-list">
@@ -402,6 +404,7 @@ function label(status) {
     </view>
     </template>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

@@ -1,9 +1,9 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
-import { api } from '../../services/api'
-import { isAdmin, notifyError, requireSession, storeCurrentUser } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api } from '../services/api'
+import { isAdmin, notifyError, requireSession, storeCurrentUser } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
 
 const userPage = usePagedList()
 const users = userPage.items
@@ -150,6 +150,7 @@ function toggleCreateRole(role) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell users-page">
     <view class="eyebrow">ACCOUNT & ACCESS</view>
     <text class="display-title">每个账号，都有位置。</text>
@@ -200,6 +201,7 @@ function toggleCreateRole(role) {
       <button class="primary-button save-permissions" @tap="savePermissions">保存角色权限</button>
     </template>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>
