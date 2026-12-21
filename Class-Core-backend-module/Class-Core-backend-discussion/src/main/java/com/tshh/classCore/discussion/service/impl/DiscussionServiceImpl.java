@@ -178,7 +178,7 @@ public class DiscussionServiceImpl implements DiscussionService {
                 "DISCUSSION",
                 discussion.getTitle(),
                 "教师发布了新的课程研讨，请进入课程查看并参与。",
-                "/pages/discussion-list/index?courseId=" + discussion.getCourseId()
+                "/pages/discussion-list?courseId=" + discussion.getCourseId()
         ));
         return SaResult.ok();
     }

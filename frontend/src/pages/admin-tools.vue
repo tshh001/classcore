@@ -1,10 +1,10 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
-import SelectField from '../../components/SelectField.vue'
-import { api } from '../../services/api'
-import { isAdmin, notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import SelectField from '../components/SelectField.vue'
+import { api } from '../services/api'
+import { isAdmin, notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
 
 const activeTab = ref('statistics')
 const tabs = [
@@ -291,6 +291,7 @@ function loadMore() {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell admin-tools-page">
     <view class="eyebrow">CLASSCORE · CONTROL ROOM</view>
     <text class="display-title">让每项管理，都有依据。</text>
@@ -501,6 +502,7 @@ function loadMore() {
       </view>
     </template>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

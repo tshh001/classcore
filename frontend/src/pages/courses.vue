@@ -1,11 +1,12 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import SelectField from '../../components/SelectField.vue'
-import { api } from '../../services/api'
-import { hasPermission, isAdmin as isAdminUser, isTeacherOrAdmin, notifyError, pageData, queryString, requireSession, userRoles } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
-import { usePageTransition } from '../../services/page-transition'
+import SelectField from '../components/SelectField.vue'
+import { api } from '../services/api'
+import { hasPermission, isAdmin as isAdminUser, isTeacherOrAdmin, notifyError, pageData, queryString, requireSession, userRoles } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { usePageTransition } from '../services/page-transition'
+import { navigate } from '../services/router'
 
 const courses = ref([])
 const majors = ref([])
@@ -137,10 +138,10 @@ async function clearCourseCode() {
 }
 
 function openCourse(course) {
-  const codeQuery = isTeacher.value && searchedCourseCode.value
-    ? `&courseCode=${encodeURIComponent(searchedCourseCode.value)}`
-    : ''
-  uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(course.id)}${codeQuery}` })
+  navigate('courseDetail', {
+    courseId: course.id,
+    courseCode: isTeacher.value ? searchedCourseCode.value : ''
+  })
 }
 
 async function applyWithCode() {
@@ -219,7 +220,7 @@ async function createCourse() {
     courseCode.value = ''
     searchedCourseCode.value = ''
     await loadCourses(true)
-    uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(result.id)}` })
+    navigate('courseDetail', { courseId: result.id })
   } catch (error) {
     notifyError(error)
   }
@@ -231,6 +232,7 @@ function statusLabel(status) {
 </script>
 
 <template>
+  <WebPageShell>
   <view :class="['app-shell', 'courses-page', { 'page-entering': pageEntering }]">
     <view class="eyebrow">{{ isTeacher ? 'MY TEACHING COURSES' : isAdmin ? 'COURSE MANAGEMENT' : 'YOUR CURRICULUM' }}</view>
     <text class="display-title">课程，正在展开。</text>
@@ -325,6 +327,7 @@ function statusLabel(status) {
     <text v-if="loading" class="loading">正在整理课程…</text>
     <text v-else-if="courses.length < total" class="load-more" @tap="loadCourses(false)">继续加载</text>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

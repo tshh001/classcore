@@ -1,8 +1,9 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { api } from '../../services/api'
-import { canManageCourse, hasPermission, notifyError, requireSession } from '../../services/format'
+import { api } from '../services/api'
+import { canManageCourse, hasPermission, notifyError, requireSession } from '../services/format'
+import { navigate } from '../services/router'
 
 const courseId = ref('')
 const courseCode = ref('')
@@ -13,10 +14,10 @@ const noticeTitle = ref('')
 const noticeContent = ref('')
 const sendingNotice = ref(false)
 const baseActivities = [
-  { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quiz-list', permission: 'menu.assessment', operation: 'assessment.read', color: 'sand' },
-  { title: '题库', subtitle: '知识点与练习题', route: 'question-bank', permission: 'menu.question-bank', operation: 'question-bank.manage', color: 'clay' },
-  { title: '课程讨论', subtitle: '研讨主题与同学交流', route: 'discussion-list', permission: 'menu.discussion', operation: 'discussion.read', color: 'sage' },
-  { title: '课程投票', subtitle: '参与课程中的选择', route: 'vote-list', permission: 'menu.votes', operation: 'vote.read', color: 'gold' },
+  { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quizList', permission: 'menu.assessment', operation: 'assessment.read', color: 'sand' },
+  { title: '题库', subtitle: '知识点与练习题', route: 'questionBank', permission: 'menu.question-bank', operation: 'question-bank.manage', color: 'clay' },
+  { title: '课程讨论', subtitle: '研讨主题与同学交流', route: 'discussionList', permission: 'menu.discussion', operation: 'discussion.read', color: 'sage' },
+  { title: '课程投票', subtitle: '参与课程中的选择', route: 'voteList', permission: 'menu.votes', operation: 'vote.read', color: 'gold' },
   { title: '课程资料', subtitle: '学习文件与资源', route: 'materials', permission: 'menu.materials', operation: 'material.read', color: 'blue' }
 ]
 const canManage = computed(() => canManageCourse(course.value))
@@ -48,7 +49,7 @@ async function load() {
 }
 
 function open(route) {
-  uni.navigateTo({ url: `/pages/${route}/index?courseId=${encodeURIComponent(courseId.value)}` })
+  navigate(route, { courseId: courseId.value })
 }
 
 async function submitReview() {
@@ -103,11 +104,11 @@ function copyJoinCode() {
 }
 
 function managePeople() {
-  uni.navigateTo({ url: `/pages/course-members/index?courseId=${encodeURIComponent(courseId.value)}` })
+  navigate('courseMembers', { courseId: courseId.value })
 }
 
 function viewApplications() {
-  uni.navigateTo({ url: `/pages/course-applications/index?courseId=${encodeURIComponent(courseId.value)}` })
+  navigate('courseApplications', { courseId: courseId.value })
 }
 
 async function sendCourseNotice() {
@@ -130,6 +131,7 @@ async function sendCourseNotice() {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell detail-page">
     <view v-if="course">
       <view class="eyebrow">COURSE OVERVIEW</view>
@@ -192,6 +194,7 @@ async function sendCourseNotice() {
     </view>
     <view v-else class="loading">正在打开课程…</view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

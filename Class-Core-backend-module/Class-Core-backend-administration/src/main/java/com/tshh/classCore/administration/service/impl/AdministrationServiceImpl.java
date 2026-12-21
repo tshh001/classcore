@@ -551,7 +551,7 @@ public class AdministrationServiceImpl implements AdministrationService {
                 "课程审核结果",
                 "课程「" + course.getName() + "」" + ("PUBLISHED".equals(status)
                         ? "已审核通过。" : "未通过审核：" + course.getReviewReason()),
-                "/pages/courses/index"
+                "/pages/courses"
         ));
         return SaResult.ok();
     }
@@ -681,7 +681,7 @@ public class AdministrationServiceImpl implements AdministrationService {
                     "FEEDBACK_REPLY",
                     "反馈收到回复",
                     item.getReply(),
-                    "/pages/profile/index"
+                    "/pages/profile"
             ));
         }
         audit("FEEDBACK_UPDATE", "FEEDBACK", feedbackId);

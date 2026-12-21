@@ -1,8 +1,9 @@
 <script setup>
 import { onMounted, onUnmounted } from 'vue'
+import { relaunch } from './services/router'
 
 function handleSessionExpired() {
-  uni.reLaunch({ url: '/pages/login/index' })
+  relaunch('login')
 }
 
 onMounted(() => uni.$on('session-expired', handleSessionExpired))

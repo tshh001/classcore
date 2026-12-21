@@ -1,11 +1,12 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import SelectField from '../../components/SelectField.vue'
-import { api, clearSession } from '../../services/api'
-import { notifyError, requireSession, roleLabel, storeCurrentUser } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
-import { usePageTransition } from '../../services/page-transition'
+import SelectField from '../components/SelectField.vue'
+import { api, clearSession } from '../services/api'
+import { notifyError, requireSession, roleLabel, storeCurrentUser } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { usePageTransition } from '../services/page-transition'
+import { relaunch } from '../services/router'
 
 const user = ref(uni.getStorageSync('currentUser') || {})
 const pageEntering = usePageTransition()
@@ -130,7 +131,7 @@ async function updatePassword() {
       newPassword: password.newPassword
     })
     clearSession()
-    uni.reLaunch({ url: '/pages/login/index' })
+    relaunch('login')
   } catch (error) { notifyError(error) }
 }
 
@@ -161,11 +162,12 @@ async function logout() {
   try { await api.post('/auth/logout') }
   catch (error) { notifyError(error) }
   clearSession()
-  uni.reLaunch({ url: '/pages/login/index' })
+  relaunch('login')
 }
 </script>
 
 <template>
+  <WebPageShell>
   <view :class="['app-shell', 'profile-page', { 'page-entering': pageEntering }]">
     <view class="eyebrow">YOUR ACCOUNT</view>
     <text class="display-title">让个人空间，属于你。</text>
@@ -285,6 +287,7 @@ async function logout() {
     </view>
     <button class="logout-button" @tap="logout">退出当前账号</button>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

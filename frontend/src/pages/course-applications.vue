@@ -1,9 +1,9 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
-import { api } from '../../services/api'
-import { notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api } from '../services/api'
+import { notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
 
 const courseId = ref('')
 const applicationPage = usePagedList()
@@ -38,6 +38,7 @@ async function review(application, decision) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell applications-page">
     <view class="eyebrow">MEMBERSHIP REQUESTS</view>
     <text class="display-title">等待你的审核。</text>
@@ -56,6 +57,7 @@ async function review(application, decision) {
       <text v-else>已显示 {{ applications.length }} / {{ total }} 条</text>
     </view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

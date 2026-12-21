@@ -54,25 +54,25 @@ const course = {
 }
 
 const pageCases = [
-  { path: 'pages/login/index', title: '登录页' },
-  { path: 'pages/home/index', title: '学习概览', role: 'student' },
-  { path: 'pages/courses/index', title: '课程', role: 'student' },
-  { path: 'pages/course-detail/index', title: '课程空间', role: 'teacher', query: 'courseId=ui-course' },
-  { path: 'pages/course-members/index', title: '课程成员', role: 'teacher', query: 'courseId=ui-course' },
-  { path: 'pages/course-applications/index', title: '加入申请', role: 'teacher', query: 'courseId=ui-course' },
-  { path: 'pages/quiz-list/index', title: '测验', role: 'student', query: 'courseId=ui-course' },
-  { path: 'pages/quiz-attempt/index', title: '开始测验', role: 'student', query: 'quizId=ui-quiz&attemptId=ui-attempt' },
-  { path: 'pages/question-bank/index', title: '题库', role: 'teacher', query: 'courseId=ui-course' },
-  { path: 'pages/discussion-list/index', title: '课程讨论', role: 'student', query: 'courseId=ui-course' },
-  { path: 'pages/discussion-detail/index', title: '研讨空间', role: 'student', query: 'discussionId=ui-discussion' },
-  { path: 'pages/vote-list/index', title: '课程投票', role: 'teacher', query: 'courseId=ui-course' },
-  { path: 'pages/vote-detail/index', title: '参与投票', role: 'student', query: 'voteId=ui-vote' },
-  { path: 'pages/materials/index', title: '课程资料', role: 'student', query: 'courseId=ui-course' },
-  { path: 'pages/notifications/index', title: '通知中心', role: 'student' },
-  { path: 'pages/profile/index', title: '我的空间', role: 'student' },
-  { path: 'pages/admin/index', title: '管理工作台', role: 'admin' },
-  { path: 'pages/admin-users/index', title: '用户与角色', role: 'admin' },
-  { path: 'pages/admin-tools/index', title: '审核与系统管理', role: 'admin' }
+  { path: 'pages/login', title: '登录页' },
+  { path: 'pages/home', title: '学习概览', role: 'student' },
+  { path: 'pages/courses', title: '课程', role: 'student' },
+  { path: 'pages/course-detail', title: '课程空间', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/course-members', title: '课程成员', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/course-applications', title: '加入申请', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/quiz-list', title: '测验', role: 'student', query: 'courseId=ui-course' },
+  { path: 'pages/quiz-attempt', title: '开始测验', role: 'student', query: 'quizId=ui-quiz&attemptId=ui-attempt' },
+  { path: 'pages/question-bank', title: '题库', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/discussion-list', title: '课程讨论', role: 'student', query: 'courseId=ui-course' },
+  { path: 'pages/discussion-detail', title: '研讨空间', role: 'student', query: 'discussionId=ui-discussion' },
+  { path: 'pages/vote-list', title: '课程投票', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/vote-detail', title: '参与投票', role: 'student', query: 'voteId=ui-vote' },
+  { path: 'pages/materials', title: '课程资料', role: 'student', query: 'courseId=ui-course' },
+  { path: 'pages/notifications', title: '通知中心', role: 'student' },
+  { path: 'pages/profile', title: '我的空间', role: 'student' },
+  { path: 'pages/admin', title: '管理工作台', role: 'admin' },
+  { path: 'pages/admin-users', title: '用户与角色', role: 'admin' },
+  { path: 'pages/admin-tools', title: '审核与系统管理', role: 'admin' }
 ]
 
 function currentUser(role) {
@@ -81,6 +81,24 @@ function currentUser(role) {
     account: `ui-${role}`,
     name: '自动化检查',
     roles: [role],
+    permissions: role === 'teacher' ? [
+      'menu.courses', 'menu.assessment', 'menu.question-bank', 'menu.discussion',
+      'menu.votes', 'menu.materials', 'menu.ai', 'menu.notifications',
+      'course.read', 'course.create', 'course.manage', 'course.review', 'course.archive',
+      'course.applications.manage', 'course.members.read', 'course.members.manage',
+      'assessment.read', 'assessment.manage', 'assessment.grade',
+      'question-bank.read', 'question-bank.manage',
+      'discussion.read', 'discussion.manage', 'discussion.moderate',
+      'vote.read', 'vote.manage', 'material.read', 'material.manage',
+      'notification.read', 'notification.manage', 'ai.use', 'ai.teach'
+    ] : role === 'student' ? [
+      'menu.courses', 'menu.assessment', 'menu.discussion', 'menu.votes',
+      'menu.materials', 'menu.ai', 'menu.notifications',
+      'course.read', 'course.join', 'assessment.read', 'assessment.take',
+      'discussion.read', 'discussion.participate', 'vote.read', 'vote.participate',
+      'material.read', 'material.download', 'material.preview',
+      'notification.read', 'feedback.submit', 'ai.use'
+    ] : [],
     status: 1,
     department: department.name,
     departmentId: department.id,
@@ -122,6 +140,10 @@ function mockData(method, path, role, query) {
   if (path === '/catalog/ASSESSMENT_METHOD') return assessmentMethods
   if (path === '/catalog/CATEGORY') return courseCategories
   if (path === '/catalog/ANNOUNCEMENT_TYPE') return announcementTypes
+  if (path === '/auth/me') {
+    const user = currentUser(role || 'student')
+    return { user, permissions: user.permissions }
+  }
   if (path === '/users/me') return currentUser(role || 'student')
   if (path === '/heartbeat') return { pendingNotifications: [] }
   if (path === '/notifications') {
@@ -211,7 +233,14 @@ async function installApiMocks(page, role) {
       status: 200,
       contentType: 'application/json; charset=utf-8',
       headers: { 'Access-Control-Allow-Origin': '*' },
-      body: JSON.stringify({ code: 200, msg: 'ok', data: mockData(request.method(), path, role, url.searchParams) })
+      body: JSON.stringify({
+        code: 200,
+        msg: 'ok',
+        data: mockData(request.method(), path, await page.evaluate(() => {
+          const roles = window.uni?.getStorageSync('currentUser')?.roles
+          return roles?.[0]
+        }).catch(() => null) || role, url.searchParams)
+      })
     })
   })
   return calls
@@ -220,7 +249,7 @@ async function installApiMocks(page, role) {
 async function openPage(page, path, role, query = '') {
   await page.goto('/')
   await page.waitForFunction(() => window.uni && typeof uni.setStorageSync === 'function')
-  await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/login/index')
+  await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/login')
   if (role) {
     await page.evaluate(user => {
       uni.setStorageSync('tokenName', 'Authorization')
@@ -259,6 +288,17 @@ test.describe('Full registered-page UI smoke', () => {
       expect(runtimeErrors).toEqual([])
     })
   }
+
+  test('H5 navigation uses named history routes without hash fragments', async ({ page }) => {
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/home', 'student')
+
+    expect(await page.evaluate(() => window.location.hash)).toBe('')
+    expect(await page.evaluate(() => window.location.pathname)).toBe('/pages/home')
+    await page.reload()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/home')
+    expect(await page.evaluate(() => window.location.hash)).toBe('')
+  })
 })
 
 test.describe('Core user journeys', () => {
@@ -308,12 +348,38 @@ test.describe('Core user journeys', () => {
     expect(submitted).toMatchObject({ account: 'ui-student', captchaCode: '1234' })
   })
 
-  test('desktop pages keep a compact content width', async ({ page }) => {
+  test('desktop pages use a left navigation rail and wide content area', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/home/index', 'student')
+    await openPage(page, 'pages/home', 'student')
+    await expect(page.locator('.web-sidebar')).toBeVisible()
+    await expect(page.locator('.custom-tab-bar')).toBeHidden()
     const width = await page.locator('.app-shell').evaluate(element => element.getBoundingClientRect().width)
-    expect(width).toBeLessThanOrEqual(760)
+    const sidebarRight = await page.locator('.web-sidebar').evaluate(element => element.getBoundingClientRect().right)
+    const mainLeft = await page.locator('.web-main').evaluate(element => element.getBoundingClientRect().left)
+    expect(width).toBeGreaterThan(760)
+    expect(mainLeft).toBeGreaterThanOrEqual(sidebarRight)
+  })
+
+  test('desktop login uses a split landing layout', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await installApiMocks(page, null)
+    await openPage(page, 'pages/login')
+
+    await expect(page.locator('.web-guest-panel')).toBeVisible()
+    await expect(page.locator('.web-sidebar')).toBeHidden()
+    await expect(page.locator('.login-card')).toBeVisible()
+    await expect(page.locator('.login-shell > .brand')).toBeHidden()
+  })
+
+  test('mobile H5 keeps the compact page without a desktop navigation rail', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/home', 'student')
+
+    await expect(page.locator('.web-sidebar')).toBeHidden()
+    const width = await page.locator('.app-shell').evaluate(element => element.getBoundingClientRect().width)
+    expect(width).toBeLessThanOrEqual(390)
   })
 
   test('administrator can add another class to a major', async ({ page }) => {
@@ -325,7 +391,7 @@ test.describe('Core user journeys', () => {
       }
     })
     await installApiMocks(page, 'admin')
-    await openPage(page, 'pages/admin-tools/index', 'admin')
+    await openPage(page, 'pages/admin-tools', 'admin')
     await page.getByText('目录', { exact: true }).click()
     await page.getByText('班级', { exact: true }).click()
     await page.locator('.tool-card .el-select').click()
@@ -346,7 +412,7 @@ test.describe('Core user journeys', () => {
       }
     })
     await installApiMocks(page, 'teacher')
-    await openPage(page, 'pages/courses/index', 'teacher')
+    await openPage(page, 'pages/courses', 'teacher')
 
     await page.locator('.create-toggle').click()
     const courseTextboxes = page.locator('.create-card').getByRole('textbox')
@@ -365,7 +431,7 @@ test.describe('Core user journeys', () => {
     const expectedSemester = await courseTextboxes.nth(1).inputValue()
     expect(expectedSemester).toMatch(/^\d{4} (春季|秋季)$/)
     await page.locator('.create-card .primary-button').click()
-    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail/index')
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail')
 
     expect(submitted).toMatchObject({
       name: 'UI 测试课程',
@@ -383,7 +449,7 @@ test.describe('Core user journeys', () => {
 
   test('teacher can refresh the generated class join code', async ({ page }) => {
     await installApiMocks(page, 'teacher')
-    await openPage(page, 'pages/course-detail/index', 'teacher', 'courseId=ui-course')
+    await openPage(page, 'pages/course-detail', 'teacher', 'courseId=ui-course')
 
     await expect(page.getByText('ABCD2345', { exact: true })).toBeVisible()
     await page.getByText('重新生成', { exact: true }).click()
@@ -400,7 +466,7 @@ test.describe('Core user journeys', () => {
       }
     })
     await installApiMocks(page, 'teacher')
-    await openPage(page, 'pages/course-detail/index', 'teacher', 'courseId=ui-course')
+    await openPage(page, 'pages/course-detail', 'teacher', 'courseId=ui-course')
 
     await page.getByText('给课程成员发通知').click()
     await page.locator('.notice-composer input').fill('周五课程安排')
@@ -419,7 +485,7 @@ test.describe('Core user journeys', () => {
     page.on('request', request => {
       if (request.url().includes('/courses/ui-course/join-applications')) calls.push(request.url())
     })
-    await openPage(page, 'pages/course-members/index', 'teacher', 'courseId=ui-course')
+    await openPage(page, 'pages/course-members', 'teacher', 'courseId=ui-course')
 
     await expect(page.getByText('测试学生', { exact: true })).toBeVisible()
     expect(calls.some(url => new URL(url).searchParams.get('pageSize') === '1')).toBe(true)
@@ -427,15 +493,17 @@ test.describe('Core user journeys', () => {
 
   test('student sees vote notices in My Messages', async ({ page }) => {
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/notifications/index', 'student')
+    await openPage(page, 'pages/notifications', 'student')
 
     await expect(page.getByText('课程安排投票', { exact: true })).toBeVisible()
     await expect(page.getByText('教师发布了新的课程投票，点击查看并参与。')).toBeVisible()
+    await page.getByText('课程安排投票', { exact: true }).click()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/vote-list')
   })
 
   test('student results render every attempt and score from the backend list response', async ({ page }) => {
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/quiz-attempt/index', 'student', 'quizId=ui-quiz&results=1')
+    await openPage(page, 'pages/quiz-attempt', 'student', 'quizId=ui-quiz&results=1')
 
     await expect(page.locator('.result-card')).toHaveCount(2)
     await expect(page.getByText('第一题题干').first()).toBeVisible()
@@ -451,7 +519,7 @@ test.describe('Core user journeys', () => {
     page.on('request', request => {
       if (request.url().includes('/votes/ui-vote')) calls.push(`${request.method()} ${request.url()}`)
     })
-    await openPage(page, 'pages/vote-detail/index', 'student', 'voteId=ui-vote')
+    await openPage(page, 'pages/vote-detail', 'student', 'voteId=ui-vote')
 
     await expect(page.locator('.option')).toContainText('选项一')
     await page.locator('.option').click()
@@ -465,10 +533,10 @@ test.describe('Core user journeys', () => {
     const runtimeErrors = []
     page.on('pageerror', error => runtimeErrors.push(error.message))
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/home/index', 'student')
+    await openPage(page, 'pages/home', 'student')
     await expect(page.locator('.admin-link, .teacher-link')).toHaveCount(0)
     await page.locator('.hero-action').click()
-    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/courses/index')
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/courses')
     expect(runtimeErrors).toEqual([])
   })
 
@@ -476,13 +544,13 @@ test.describe('Core user journeys', () => {
     const runtimeErrors = []
     page.on('pageerror', error => runtimeErrors.push(error.message))
     await installApiMocks(page, 'teacher')
-    await openPage(page, 'pages/home/index', 'teacher')
+    await openPage(page, 'pages/home', 'teacher')
     await expect(page.locator('.teacher-link')).toBeVisible()
     await expect(page.locator('.admin-link')).toHaveCount(0)
 
     await page.evaluate(user => uni.setStorageSync('currentUser', user), currentUser('admin'))
     await page.evaluate(() => new Promise(resolve => uni.reLaunch({
-      url: '/pages/home/index',
+      url: '/pages/home',
       success: resolve,
       fail: resolve
     })))
@@ -493,7 +561,7 @@ test.describe('Core user journeys', () => {
 
   test('profile fields do not masquerade as saved login credentials', async ({ page }) => {
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/profile/index', 'student')
+    await openPage(page, 'pages/profile', 'student')
 
     const profileInputs = page.locator('.profile-form-card input.uni-input-input')
     const passwordInputs = page.locator('.password-form-card input.uni-input-input')
@@ -509,7 +577,7 @@ test.describe('Core user journeys', () => {
 
   test('admin dashboard includes course management in the unified workspace', async ({ page }) => {
     await installApiMocks(page, 'admin')
-    await openPage(page, 'pages/admin/index', 'admin')
+    await openPage(page, 'pages/admin', 'admin')
 
     await expect(page.locator('.course-management-link')).toContainText('课程教学管理')
   })
@@ -523,7 +591,7 @@ test.describe('Core user journeys', () => {
       }
     })
     await installApiMocks(page, 'admin')
-    await openPage(page, 'pages/admin/index', 'admin')
+    await openPage(page, 'pages/admin', 'admin')
 
     await page.getByText('公告', { exact: true }).click()
     await expect(page.locator('.create-card .el-select')).toContainText(announcementTypes[0].name)
@@ -536,25 +604,25 @@ test.describe('Core user journeys', () => {
 
   test('teacher controls quiz AI and student sees it only in an enabled attempt', async ({ page }) => {
     await installApiMocks(page, 'teacher')
-    await openPage(page, 'pages/quiz-list/index', 'teacher', 'courseId=ui-course')
+    await openPage(page, 'pages/quiz-list', 'teacher', 'courseId=ui-course')
     await page.getByText('＋ 创建测验').click()
     await expect(page.getByText('允许学生使用 AI 辅助')).toBeVisible()
 
     await page.evaluate(() => uni.clearStorageSync())
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/quiz-attempt/index', 'student', 'quizId=ui-quiz&attemptId=ui-attempt')
+    await openPage(page, 'pages/quiz-attempt', 'student', 'quizId=ui-quiz&attemptId=ui-attempt')
     await expect(page.getByText('AI 学习辅助（教师已允许）')).toBeVisible()
   })
 
   test('administrator does not receive teaching AI entry points', async ({ page }) => {
     await installApiMocks(page, 'admin')
-    await openPage(page, 'pages/question-bank/index', 'admin', 'courseId=ui-course')
+    await openPage(page, 'pages/question-bank', 'admin', 'courseId=ui-course')
     await expect(page.getByText('AI 辅助出题')).toHaveCount(0)
     await page.evaluate(() => new Promise(resolve => uni.reLaunch({
-      url: '/pages/quiz-list/index?courseId=ui-course',
+      url: '/pages/quiz-list?courseId=ui-course',
       complete: resolve
     })))
-    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/quiz-list/index')
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/quiz-list')
     await expect(page.getByText('课程 AI 助教')).toHaveCount(0)
     await page.getByText('＋ 创建测验').click()
     await expect(page.getByText('允许学生使用 AI 辅助')).toHaveCount(0)
@@ -562,7 +630,7 @@ test.describe('Core user journeys', () => {
 
   test('course detail shows teacher name and hides question bank from students', async ({ page }) => {
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/course-detail/index', 'student', 'courseId=ui-course')
+    await openPage(page, 'pages/course-detail', 'student', 'courseId=ui-course')
 
     await expect(page.getByText('测试教师')).toBeVisible()
     await expect(page.getByText('题库', { exact: true })).toHaveCount(0)
@@ -570,9 +638,9 @@ test.describe('Core user journeys', () => {
 
   test('student cannot open the question bank route directly', async ({ page }) => {
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/question-bank/index', 'student', 'courseId=ui-course')
+    await openPage(page, 'pages/question-bank', 'student', 'courseId=ui-course')
 
-    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/courses/index')
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/courses')
     await expect(page.getByText('题目与试卷。')).toHaveCount(0)
   })
 
@@ -588,7 +656,7 @@ test.describe('Core user journeys', () => {
         body: JSON.stringify({ code: 200, msg: 'ok', data: { id: 'uploaded-material' } })
       })
     })
-    await openPage(page, 'pages/materials/index', 'teacher', 'courseId=ui-course')
+    await openPage(page, 'pages/materials', 'teacher', 'courseId=ui-course')
 
     const chooserPromise = page.waitForEvent('filechooser')
     await page.getByText('选择文件并上传').click()

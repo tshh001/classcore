@@ -1,9 +1,9 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { api, download, preview, upload } from '../../services/api'
-import { canManageCourse, notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api, download, preview, upload } from '../services/api'
+import { canManageCourse, notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
 
 const courseId = ref('')
 const course = ref(null)
@@ -108,6 +108,7 @@ function sizeLabel(size) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell materials-page">
     <view class="eyebrow">COURSE MATERIALS</view>
     <text class="display-title">让资料，各得其所。</text>
@@ -141,6 +142,7 @@ function sizeLabel(size) {
       <text v-else>已显示 {{ materials.length }} / {{ total }} 份资料</text>
     </view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

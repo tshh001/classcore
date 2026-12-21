@@ -1,9 +1,10 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { api } from '../../services/api'
-import { canManageCourse, notifyError, requireSession } from '../../services/format'
-import { pagedUrl, usePagedList } from '../../services/pagination'
+import { api } from '../services/api'
+import { canManageCourse, notifyError, requireSession } from '../services/format'
+import { pagedUrl, usePagedList } from '../services/pagination'
+import { navigate } from '../services/router'
 
 const courseId = ref('')
 const course = ref(null)
@@ -35,7 +36,7 @@ async function load(reset = true) {
 }
 
 function open(item) {
-  uni.navigateTo({ url: `/pages/discussion-detail/index?discussionId=${encodeURIComponent(item.id)}` })
+  navigate('discussionDetail', { discussionId: item.id })
 }
 
 async function createDiscussion() {
@@ -62,6 +63,7 @@ async function closeDiscussion(item) {
 </script>
 
 <template>
+  <WebPageShell>
   <view class="app-shell discussion-page">
     <view class="eyebrow">IDEAS IN CONVERSATION</view>
     <text class="display-title">让想法，彼此照亮。</text>
@@ -89,6 +91,7 @@ async function closeDiscussion(item) {
       <button class="primary-button" @tap="createDiscussion">发布研讨</button>
     </view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>

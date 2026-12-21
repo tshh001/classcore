@@ -1,9 +1,10 @@
 <script setup>
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { api } from '../../services/api'
-import { hasPermission, pageData, requireSession, storeCurrentUser } from '../../services/format'
-import { usePageTransition } from '../../services/page-transition'
+import { api } from '../services/api'
+import { hasPermission, pageData, requireSession, storeCurrentUser } from '../services/format'
+import { usePageTransition } from '../services/page-transition'
+import { navigate } from '../services/router'
 
 const user = ref(uni.getStorageSync('currentUser') || {})
 const pageEntering = usePageTransition()
@@ -47,15 +48,16 @@ async function load() {
 onShow(load)
 
 function go(page) {
-  uni.switchTab({ url: `/pages/${page}/index` })
+  navigate(page)
 }
 
 function openAdmin() {
-  uni.navigateTo({ url: '/pages/admin/index' })
+  navigate('admin')
 }
 </script>
 
 <template>
+  <WebPageShell>
   <view :class="['app-shell', 'home-page', { 'page-entering': pageEntering }]">
     <view class="topline">
       <view class="welcome-copy"><text class="eyebrow">YOUR LEARNING SPACE</text><text class="welcome">{{ greeting }}，{{ user.name || user.account || '同学' }}</text></view>
@@ -87,13 +89,14 @@ function openAdmin() {
     </template>
 
     <view class="quick-grid">
-      <view v-if="hasPermission('menu.assessment') && hasPermission('assessment.read')" class="quick quick-practice" @tap="go('quiz-list')"><view class="quick-orbit">✳</view><text class="quick-index">PRACTICE / 01</text><text class="quick-title">练习，让理解更扎实</text><text class="quick-link">去练习 <text>↗</text></text></view>
+      <view v-if="hasPermission('menu.assessment') && hasPermission('assessment.read')" class="quick quick-practice" @tap="go('quizList')"><view class="quick-orbit">✳</view><text class="quick-index">PRACTICE / 01</text><text class="quick-title">练习，让理解更扎实</text><text class="quick-link">去练习 <text>↗</text></text></view>
       <view v-if="hasPermission('menu.notifications') && hasPermission('notification.read')" class="quick quick-notices" @tap="go('notifications')"><view class="quick-orbit">✦</view><text class="quick-index">INBOX / 02</text><text class="quick-title">重要消息，不会错过</text><text class="quick-link">看消息 <text>↗</text></text></view>
     </view>
     <view v-if="user.roles?.includes('admin')" class="admin-link surface" @tap="openAdmin"><text>进入管理工作台</text><text class="arrow">↗</text></view>
     <view v-if="canAccessTeacherTools" class="teacher-link surface" @tap="go('courses')"><text>教师工作台 · 创建和管理课程</text><text class="arrow">↗</text></view>
     <view class="footnote"><text>一堂课，一点进步。</text><text>知序 · CLASSCORE</text></view>
   </view>
+  </WebPageShell>
 </template>
 
 <style lang="scss" scoped>
