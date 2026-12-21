@@ -253,6 +253,7 @@ CREATE TABLE quiz (
     status VARCHAR(32) NOT NULL COMMENT '测验草稿、发布、进行中或结束状态。',
     results_published BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否已向学生公布成绩。',
     ai_enabled BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否允许学生在该测验作答期间使用 AI 辅助。',
+    allow_late_submission BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否允许学生在截止后或结束后补交作答。',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     FOREIGN KEY (course_id) REFERENCES course(id),
     FOREIGN KEY (paper_id) REFERENCES paper(id)

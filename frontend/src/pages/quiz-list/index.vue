@@ -32,6 +32,7 @@ const title = ref('')
 const paperIndex = ref(-1)
 const duration = ref('')
 const aiEnabled = ref(false)
+const allowLateSubmission = ref(false)
 const aiPanelOpen = ref(false)
 const aiQuestion = ref('')
 const aiImage = ref(null)
@@ -122,11 +123,13 @@ async function createQuiz() {
       paperId: paper.id,
       durationMinutes: duration.value ? Number(duration.value) : null,
       maxAttempts: 1,
-      aiEnabled: aiEnabled.value
+      aiEnabled: aiEnabled.value,
+      allowLateSubmission: allowLateSubmission.value
     })
     title.value = ''
     duration.value = ''
     aiEnabled.value = false
+    allowLateSubmission.value = false
     paperIndex.value = -1
     creating.value = false
     await load()
@@ -207,6 +210,16 @@ async function endQuiz(quiz) {
   try {
     await api.post(`/quizzes/${encodeURIComponent(quiz.id)}/end`)
     await load()
+  } catch (error) { notifyError(error) }
+}
+
+async function toggleLateSubmission(quiz) {
+  try {
+    await api.put(`/quizzes/${encodeURIComponent(quiz.id)}/late-submission`, {
+      enabled: !quiz.allowLateSubmission
+    })
+    await load()
+    uni.showToast({ title: quiz.allowLateSubmission ? '已关闭补交' : '已允许补交', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
 
@@ -299,6 +312,8 @@ function label(status) {
         <view class="quiz-actions">
           <button v-if="isManager && quiz.status === 'DRAFT'" class="primary-button" @tap="publish(quiz)">发布测验</button>
           <button v-else-if="!isManager && (quiz.status === 'PUBLISHED' || quiz.status === 'IN_PROGRESS')" class="primary-button" @tap="start(quiz)">进入测验</button>
+          <button v-if="!isManager && quiz.status === 'ENDED' && quiz.allowLateSubmission && !quiz.resultsPublished" class="primary-button" @tap="start(quiz)">补交作答</button>
+          <button v-if="isManager && ['PUBLISHED', 'IN_PROGRESS', 'ENDED'].includes(quiz.status) && !quiz.resultsPublished" class="secondary-button" @tap="toggleLateSubmission(quiz)">{{ quiz.allowLateSubmission ? '关闭补交' : '允许补交' }}</button>
           <button v-if="isManager && quiz.status === 'IN_PROGRESS'" class="secondary-button" @tap="endQuiz(quiz)">结束测验</button>
           <button v-if="isManager && quiz.status === 'ENDED'" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptPages[quiz.id] ? '收起作答' : '查看作答' }}</button>
           <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="publishResults(quiz)">公布成绩</button>
@@ -370,6 +385,10 @@ function label(status) {
       <view v-if="!isAdmin" class="switch-row">
         <view><text class="switch-title">允许学生使用 AI 辅助</text><text class="muted">仅对本测验生效，关闭时学生答题页不显示 AI。</text></view>
         <switch :checked="aiEnabled" color="#57705d" @change="aiEnabled = $event.detail.value" />
+      </view>
+      <view class="switch-row">
+        <view><text class="switch-title">允许截止后补交</text><text class="muted">学生可在截止或结束后开始新的作答；仍受作答次数限制，公布成绩后关闭。</text></view>
+        <switch :checked="allowLateSubmission" color="#57705d" @change="allowLateSubmission = $event.detail.value" />
       </view>
       <button class="primary-button" @tap="createQuiz">保存草稿</button>
       <text v-if="!papers.length" class="muted">没有可用试卷，请先在题库中创建试卷。</text>

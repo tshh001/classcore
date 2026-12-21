@@ -40,8 +40,10 @@ public class CourseController {
     public SaResult courses(@Valid @ModelAttribute PageEntity<?> pageBean,
                                      @RequestParam(value = "keyword", required = false) String keyword,
                                      @RequestParam(value = "semester", required = false) String semester,
-                                     @RequestParam(value = "categoryId", required = false) String categoryId) {
-        return courseService.courses(pageBean.getPageNum(), pageBean.getPageSize(), keyword, semester, categoryId);
+                                     @RequestParam(value = "categoryId", required = false) String categoryId,
+                                     @RequestParam(value = "courseCode", required = false) String courseCode) {
+        return courseService.courses(pageBean.getPageNum(), pageBean.getPageSize(), keyword, semester, categoryId,
+                courseCode);
     }
 
     @PostMapping(value = "/courses", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -50,8 +52,9 @@ public class CourseController {
     }
 
     @GetMapping("/courses/{courseId}")
-    public SaResult detail(@PathVariable("courseId") String courseId) {
-        return courseService.detail(courseId);
+    public SaResult detail(@PathVariable("courseId") String courseId,
+                           @RequestParam(value = "courseCode", required = false) String courseCode) {
+        return courseService.detail(courseId, courseCode);
     }
 
     @PutMapping(value = "/courses/{courseId}", consumes = MediaType.APPLICATION_JSON_VALUE)

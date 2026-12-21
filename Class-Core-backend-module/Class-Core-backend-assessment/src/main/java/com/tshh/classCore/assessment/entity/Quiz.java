@@ -35,6 +35,8 @@ public class Quiz {
     private Boolean resultsPublished;
     /** 教师是否允许学生在本测验中使用 AI 辅助。 */
     private Boolean aiEnabled;
+    /** 教师是否允许学生在截止后或结束后补交作答。 */
+    private Boolean allowLateSubmission;
     /** 记录创建时间。 */
     private LocalDateTime createdAt;
 }

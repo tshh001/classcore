@@ -14,11 +14,13 @@ import com.tshh.classCore.course.entity.CourseJoinApplication;
  * 教师只能管理本人课程；学生审核通过后才能访问课程内部内容。
  */
 public interface CourseService {
-    SaResult courses(Long pageNum, Long pageSize, String keyword, String semester, String categoryId);
+    SaResult courses(Long pageNum, Long pageSize, String keyword, String semester, String categoryId, String courseCode);
 
     SaResult create(Course request);
 
     SaResult detail(String courseId);
+
+    SaResult detail(String courseId, String courseCode);
 
     SaResult update(String courseId, Course request);
 

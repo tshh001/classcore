@@ -42,7 +42,9 @@ public final class AssessmentDtos {
                        Integer maxAttempts,
                        String status,
                        Boolean resultsPublished,
-                       Boolean aiEnabled) {}
+                       Boolean aiEnabled,
+                       Boolean allowLateSubmission) {}
+    public record LateSubmission(Boolean enabled) {}
     public record StudentQuestion(String questionId,
                                   String type,
                                   String stem,
@@ -62,7 +64,8 @@ public final class AssessmentDtos {
     public record StartResult(Attempt attempt,
                               List<StudentQuestion> questions,
                               LocalDateTime serverTime,
-                              Boolean aiEnabled) {}
+                              Boolean aiEnabled,
+                              Boolean timed) {}
     public record AttemptDetail(Attempt attempt, List<Answer> answers) {}
     public record Saved(LocalDateTime savedAt, LocalDateTime deadlineAt) {}
     public record Submitted(String attemptId, String status, LocalDateTime submittedAt) {}

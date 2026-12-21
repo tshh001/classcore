@@ -41,6 +41,7 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -74,15 +75,24 @@ public class CourseServiceImpl implements CourseService {
     private final SysUserMapper userMapper;
 
     @Override
-    public SaResult courses(Long pageNum, Long pageSize, String keyword, String semester, String categoryId) {
+    public SaResult courses(Long pageNum, Long pageSize, String keyword, String semester, String categoryId,
+                            String courseCode) {
         if (!isValidPage(pageNum, pageSize)) {
             return CourseResponseCodes.error("分页参数无效");
         }
         String userId = StpUtil.getLoginIdAsString();
         QueryWrapper<Course> query = new QueryWrapper<>();
-        if (isTeacherOrAdmin()) {
+        if (isAdmin()) {
             query.and(condition -> condition.eq("status", PUBLISHED)
                     .or().eq("teacher_id", userId));
+        } else if (StpUtil.hasRole("teacher")) {
+            String code = normalizeCourseCode(courseCode);
+            if (code == null) {
+                query.eq("teacher_id", userId);
+            } else {
+                query.eq("status", PUBLISHED)
+                        .and(codeMatch -> codeMatch.eq("join_code", code).or().eq("course_no", code));
+            }
         } else {
             List<String> joinedCourseIds = memberMapper.selectList(new QueryWrapper<CourseMember>()
                             .select("course_id")
@@ -163,12 +173,21 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public SaResult detail(String courseId) {
+        return detail(courseId, null);
+    }
+
+    @Override
+    public SaResult detail(String courseId, String courseCode) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) {
             return CourseResponseCodes.error("课程不存在");
         }
         boolean manageable = canManage(course);
-        if (!manageable && (!PUBLISHED.equals(course.getStatus()) || !isActiveMember(courseId))) {
+        String requestedCode = normalizeCourseCode(courseCode);
+        boolean foundByTeacherCode = StpUtil.hasRole("teacher") && PUBLISHED.equals(course.getStatus())
+                && matchesCourseCode(course, requestedCode);
+        if (!manageable && !foundByTeacherCode
+                && (!PUBLISHED.equals(course.getStatus()) || !isActiveMember(courseId))) {
             return forbidden();
         }
         return SaResult.data(toCourseDto(
@@ -756,6 +775,15 @@ public class CourseServiceImpl implements CourseService {
 
     private boolean isAdmin() {
         return StpUtil.hasRole("admin");
+    }
+
+    private String normalizeCourseCode(String courseCode) {
+        return isBlank(courseCode) ? null : courseCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private boolean matchesCourseCode(Course course, String code) {
+        return code != null && (code.equals(normalizeCourseCode(course.getJoinCode()))
+                || code.equals(normalizeCourseCode(course.getCourseNo())));
     }
 
     private SaResult forbidden() {

@@ -50,6 +50,8 @@ public interface AssessmentService {
 
     SaResult updateQuiz(String quizId, Quiz request);
 
+    SaResult updateLateSubmission(String quizId, LateSubmission request);
+
     SaResult publishQuiz(String quizId);
 
     SaResult endQuiz(String quizId);
