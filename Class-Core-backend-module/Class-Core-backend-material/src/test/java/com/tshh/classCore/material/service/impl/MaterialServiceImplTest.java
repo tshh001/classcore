@@ -113,4 +113,33 @@ class MaterialServiceImplTest {
         verify(materialMapper).insert(material.capture());
         assertEquals("ALL", material.getValue().getVisibility());
     }
+
+    @Test
+    void updateAcceptsLegacyAllMembersVisibilityAndStoresAsAll() {
+        Material material = new Material();
+        material.setId("material-id");
+        material.setCourseId("course-id");
+        Course course = new Course();
+        course.setId("course-id");
+        course.setTeacherId("teacher-id");
+        when(materialMapper.selectById("material-id")).thenReturn(material);
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(materialMapper.updateById(material)).thenReturn(1);
+        Material request = new Material();
+        request.setName("更新后的讲义");
+        request.setVisibility("ALL_MEMBERS");
+        request.setDownloadable(true);
+
+        SaResult result;
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            result = materialService.update("material-id", request);
+        }
+
+        assertEquals(200, result.getCode());
+        assertEquals("ALL", material.getVisibility());
+    }
 }

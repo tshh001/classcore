@@ -169,12 +169,12 @@ public class MaterialServiceImpl implements MaterialService {
         if (request == null || request.getName() == null || request.getName().isBlank()
                 || request.getName().trim().length() > 255
                 || request.getVisibility() == null
-                || !List.of(ALL_MEMBERS, TEACHER_ONLY).contains(request.getVisibility().trim().toUpperCase())
+                || !List.of(ALL_MEMBERS, TEACHER_ONLY).contains(normalizeVisibility(request.getVisibility()))
                 || request.getDownloadable() == null) {
             return MaterialResponseCodes.error("资料名称、可见范围或下载设置无效");
         }
         material.setName(request.getName().trim());
-        material.setVisibility(request.getVisibility().trim().toUpperCase());
+        material.setVisibility(normalizeVisibility(request.getVisibility()));
         material.setDownloadable(request.getDownloadable());
         return materialMapper.updateById(material) == 1
                 ? SaResult.data(toDto(material)) : MaterialResponseCodes.error("更新资料失败");

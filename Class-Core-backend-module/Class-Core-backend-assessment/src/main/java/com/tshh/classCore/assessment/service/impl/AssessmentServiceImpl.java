@@ -289,9 +289,11 @@ public class AssessmentServiceImpl implements AssessmentService {
         question.setStem(request.stem().trim());
         question.setAnswer(writeJson(normalizeAnswer(request.type(), request.answer())));
         question.setAnalysis(blankToNull(request.analysis()));
-        question.setReviewStatus("NONE");
+        question.setReviewStatus("SHARED".equals(question.getScope()) ? "PENDING" : "NONE");
         question.setReviewReason(null);
-        questionMapper.updateById(question);
+        if (questionMapper.updateById(question) != 1) {
+            return AssessmentResponseCodes.error("更新题目失败");
+        }
         questionOptionMapper.delete(new QueryWrapper<QuestionOption>().eq("question_id", questionId));
         questionKnowledgePointMapper.delete(new QueryWrapper<QuestionKnowledgePoint>().eq("question_id", questionId));
         saveQuestionOptions(questionId, request.options());
@@ -323,6 +325,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!canManageQuestion(question)
                 || !StpUtil.getLoginIdAsString().equals(question.getOwnerId())) return forbidden();
         if ("PENDING".equals(question.getReviewStatus())) return AssessmentResponseCodes.error("题目已在审核中");
+        if ("APPROVED".equals(question.getReviewStatus())) {
+            return AssessmentResponseCodes.error("已通过审核的题目无需重复提交");
+        }
         question.setScope("SHARED");
         question.setReviewStatus("PENDING");
         question.setReviewReason(null);
@@ -501,6 +506,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (request == null || request.enabled() == null) {
             return AssessmentResponseCodes.error("补交开关不能为空");
         }
+        if (!List.of("PUBLISHED", "IN_PROGRESS", "ENDED").contains(quiz.getStatus())) {
+            return AssessmentResponseCodes.error("只有已发布或已结束的测验可以调整补交设置");
+        }
         if (Boolean.TRUE.equals(quiz.getResultsPublished()) && request.enabled()) {
             return AssessmentResponseCodes.error("成绩公布后不能再开放补交");
         }
@@ -548,13 +556,16 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
         if (!canManage(course)) return forbidden();
-        if (!List.of("PUBLISHED", "IN_PROGRESS").contains(quiz.getStatus())) {
+        boolean alreadyEnded = "ENDED".equals(quiz.getStatus());
+        if (!alreadyEnded && !List.of("PUBLISHED", "IN_PROGRESS").contains(quiz.getStatus())) {
             return AssessmentResponseCodes.error("当前测验状态不能结束");
         }
         LocalDateTime now = LocalDateTime.now();
         List<QuizAttempt> attempts = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
                 .eq("quiz_id", quizId).eq("status", IN_PROGRESS));
+        if (alreadyEnded && attempts.isEmpty()) return SaResult.ok();
         for (QuizAttempt attempt : attempts) submitAttempt(attempt, now);
+        if (alreadyEnded) return SaResult.ok();
         quiz.setStatus("ENDED");
         return quizMapper.updateById(quiz) == 1 ? SaResult.ok() : AssessmentResponseCodes.error("结束测验失败");
     }
@@ -941,7 +952,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         attempt.setTotalScore(needsGrading ? null : objectiveScore);
         attempt.setSubmittedAt(now);
         attempt.setStatus(needsGrading ? PENDING_GRADING : SUBMITTED);
-        attemptMapper.updateById(attempt);
+        if (attemptMapper.updateById(attempt) != 1) {
+            throw new IllegalStateException("Failed to finalize quiz attempt");
+        }
     }
 
     private boolean answerMatches(String answerJson, String expectedJson) {

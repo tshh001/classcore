@@ -315,6 +315,7 @@ function label(status) {
           <button v-if="!isManager && quiz.status === 'ENDED' && quiz.allowLateSubmission && !quiz.resultsPublished" class="primary-button" @tap="start(quiz)">补交作答</button>
           <button v-if="isManager && ['PUBLISHED', 'IN_PROGRESS', 'ENDED'].includes(quiz.status) && !quiz.resultsPublished" class="secondary-button" @tap="toggleLateSubmission(quiz)">{{ quiz.allowLateSubmission ? '关闭补交' : '允许补交' }}</button>
           <button v-if="isManager && quiz.status === 'IN_PROGRESS'" class="secondary-button" @tap="endQuiz(quiz)">结束测验</button>
+          <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="endQuiz(quiz)">收口未完成作答</button>
           <button v-if="isManager && quiz.status === 'ENDED'" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptPages[quiz.id] ? '收起作答' : '查看作答' }}</button>
           <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="publishResults(quiz)">公布成绩</button>
           <button v-if="!isManager && quiz.status === 'ENDED' && quiz.resultsPublished" class="secondary-button" @tap="openResults(quiz)">查看成绩</button>

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.classCore.assessment.entity.Quiz;
 import com.tshh.classCore.assessment.entity.QuizAttempt;
+import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.LateSubmission;
 import com.tshh.classCore.assessment.mapper.*;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.mapper.CourseMapper;
@@ -129,6 +130,79 @@ class AssessmentLateSubmissionTest {
         }
 
         verify(attemptMapper, never()).insert(any(QuizAttempt.class));
+    }
+
+    @Test
+    void teacherCanFinalizeLingeringAttemptAfterEndedQuiz() {
+        Quiz quiz = new Quiz();
+        quiz.setId("quiz");
+        quiz.setCourseId("course");
+        quiz.setStatus("ENDED");
+        quiz.setResultsPublished(false);
+        Course course = new Course();
+        course.setId("course");
+        course.setTeacherId("teacher");
+        QuizAttempt active = new QuizAttempt();
+        active.setId("attempt");
+        active.setQuizId("quiz");
+        active.setUserId("student");
+        active.setAttemptNo(1);
+        active.setStartedAt(java.time.LocalDateTime.now());
+        active.setDeadlineAt(java.time.LocalDateTime.now().plusYears(100));
+        active.setStatus("IN_PROGRESS");
+
+        QuizMapper quizMapper = mock(QuizMapper.class);
+        QuizAttemptMapper attemptMapper = mock(QuizAttemptMapper.class);
+        QuizQuestionMapper questionMapper = mock(QuizQuestionMapper.class);
+        AssessmentServiceImpl service = service(quizMapper, attemptMapper, mock(CourseMemberMapper.class), questionMapper);
+        when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(courseMapper.selectById("course")).thenReturn(course);
+        when(attemptMapper.selectList(any())).thenReturn(List.of(active));
+        when(attemptMapper.updateById(active)).thenReturn(1);
+        when(questionMapper.selectList(any())).thenReturn(List.of());
+
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.getLoginIdAsString()).thenReturn("teacher");
+
+            var result = service.endQuiz("quiz");
+
+            assertEquals(200, result.getCode());
+        }
+
+        assertEquals("SUBMITTED", active.getStatus());
+        verify(attemptMapper).updateById(active);
+        verify(quizMapper, never()).updateById(quiz);
+    }
+
+    @Test
+    void lateSubmissionCannotBeChangedWhileQuizIsDraft() {
+        Quiz quiz = new Quiz();
+        quiz.setId("quiz");
+        quiz.setCourseId("course");
+        quiz.setStatus("DRAFT");
+        Course course = new Course();
+        course.setId("course");
+        course.setTeacherId("teacher");
+        QuizMapper quizMapper = mock(QuizMapper.class);
+        AssessmentServiceImpl service = service(
+                quizMapper, mock(QuizAttemptMapper.class), mock(CourseMemberMapper.class),
+                mock(QuizQuestionMapper.class));
+        when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(courseMapper.selectById("course")).thenReturn(course);
+
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.getLoginIdAsString()).thenReturn("teacher");
+
+            var result = service.updateLateSubmission("quiz", new LateSubmission(true));
+
+            assertNotEquals(200, result.getCode());
+        }
+
+        verify(quizMapper, never()).updateById(any(Quiz.class));
     }
 
     private final CourseMapper courseMapper = mock(CourseMapper.class);
