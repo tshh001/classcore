@@ -7,7 +7,7 @@ USE class_core;
 SET @admin_account = 'admin';
 SET @admin_name = '系统管理员';
 SET @admin_password_hash = '$2b$12$/T4zhpsU.avbeV44Rra4ReOiEow1D9kQhKyemREI8.v0CeOstBsMO';
-
+--  password: ezFL$2uaEKxUlFwPuW8SlT-y
 START TRANSACTION;
 
 INSERT INTO sys_role (id, code, name)
