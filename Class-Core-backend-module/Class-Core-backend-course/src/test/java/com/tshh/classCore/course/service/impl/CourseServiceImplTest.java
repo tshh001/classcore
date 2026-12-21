@@ -39,6 +39,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.argThat;
 
 @ExtendWith(MockitoExtension.class)
 class CourseServiceImplTest {
@@ -213,7 +214,7 @@ class CourseServiceImplTest {
             stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
             stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
 
-            SaResult result = courseService.courses(1L, 20L, null, null, null);
+            SaResult result = courseService.courses(1L, 20L, null, null, null, null);
 
             assertEquals(200, result.getCode());
         }
@@ -247,6 +248,78 @@ class CourseServiceImplTest {
             assertEquals(200, result.getCode());
             var detail = (com.tshh.classCore.course.entity.dto.CourseDtos.Course) result.getData();
             assertEquals("张老师", detail.teacherName());
+        }
+    }
+
+    @Test
+    void teacherCourseListOnlyIncludesCoursesTheyOwn() {
+        Page<Course> page = new Page<>(1, 20);
+        page.setTotal(0);
+        page.setRecords(List.of());
+        when(courseMapper.selectPage(any(Page.class), any(QueryWrapper.class))).thenReturn(page);
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.courses(1L, 20L, null, null, null, null);
+
+            assertEquals(200, result.getCode());
+        }
+
+        verify(courseMapper).selectPage(any(Page.class), argThat(query ->
+                query.getSqlSegment().contains("teacher_id")
+                        && !query.getSqlSegment().contains("status")));
+        verify(memberMapper, never()).selectList(any(QueryWrapper.class));
+    }
+
+    @Test
+    void teacherCanFindAnotherPublishedCourseByItsExactCourseOrClassCode() {
+        Page<Course> page = new Page<>(1, 20);
+        page.setTotal(0);
+        page.setRecords(List.of());
+        when(courseMapper.selectPage(any(Page.class), any(QueryWrapper.class))).thenReturn(page);
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.courses(1L, 20L, null, null, null, "081200");
+
+            assertEquals(200, result.getCode());
+        }
+
+        verify(courseMapper).selectPage(any(Page.class), argThat(query ->
+                !query.getSqlSegment().contains("teacher_id")
+                        && query.getSqlSegment().contains("join_code")
+                        && query.getSqlSegment().contains("course_no")
+                        && query.getSqlSegment().contains("status")
+                        && query instanceof QueryWrapper<?> queryWrapper
+                        && queryWrapper.getParamNameValuePairs().containsValue("081200")));
+    }
+
+    @Test
+    void teacherCanOpenPublishedCourseDetailsWithItsCourseOrClassCode() {
+        Course course = courseRequest("081200", "0812");
+        course.setId("course-id");
+        course.setTeacherId("another-teacher");
+        course.setJoinCode("ABCD2345");
+        course.setStatus("PUBLISHED");
+        course.setClassId(null);
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult courseNumberResult = courseService.detail("course-id", "081200");
+            SaResult classCodeResult = courseService.detail("course-id", "abcd2345");
+
+            assertEquals(200, courseNumberResult.getCode());
+            assertEquals(200, classCodeResult.getCode());
         }
     }
 

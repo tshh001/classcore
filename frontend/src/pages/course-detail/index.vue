@@ -5,6 +5,7 @@ import { api } from '../../services/api'
 import { canManageCourse, notifyError, requireSession } from '../../services/format'
 
 const courseId = ref('')
+const courseCode = ref('')
 const course = ref(null)
 const refreshingJoinCode = ref(false)
 const noticeOpen = ref(false)
@@ -24,13 +25,17 @@ const activities = computed(() => baseActivities.filter(item =>
 ))
 const statusNames = { PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改' }
 
-onLoad(options => { courseId.value = options.courseId || '' })
+onLoad(options => {
+  courseId.value = options.courseId || ''
+  courseCode.value = options.courseCode || ''
+})
 onShow(load)
 
 async function load() {
   if (!courseId.value || !requireSession()) return
   try {
-    course.value = await api.get(`/courses/${encodeURIComponent(courseId.value)}`)
+    const codeQuery = courseCode.value ? `?courseCode=${encodeURIComponent(courseCode.value)}` : ''
+    course.value = await api.get(`/courses/${encodeURIComponent(courseId.value)}${codeQuery}`)
   } catch (error) {
     notifyError(error)
   }
@@ -143,6 +148,8 @@ async function sendCourseNotice() {
         </view>
       </view>
 
+      <view v-if="courseCode && !canManage" class="surface code-lookup-note">通过课程码查找的课程仅展示基本信息；课程资源需加入对应教学班后访问。</view>
+      <template v-if="!courseCode || canManage">
       <view class="section-head"><text class="eyebrow">EXPLORE THIS COURSE</text><text class="section-title">课程空间</text></view>
       <view class="activity-grid">
         <view v-for="(item, index) in activities" :key="item.route" class="activity-card surface" @tap="open(item.route)">
@@ -152,6 +159,7 @@ async function sendCourseNotice() {
           <text class="activity-arrow">↗</text>
         </view>
       </view>
+      </template>
       <view class="course-meta surface">
         <view><text class="meta-label">六位专业号</text><text class="meta-value">{{ course.courseNo || '旧课程未设置' }}</text></view>
         <view><text class="meta-label">研究生专业代码</text><text class="meta-value">{{ course.majorCode || '旧课程未设置' }}</text></view>
@@ -196,6 +204,7 @@ async function sendCourseNotice() {
 .activity-subtitle { margin-top: 7rpx; color: #92958d; font-size: 17rpx; }
 .activity-arrow { position: absolute; right: 16rpx; bottom: 12rpx; color: var(--clay); font-size: 25rpx; }
 .course-meta { display: flex; justify-content: space-between; gap: 12rpx; margin-top: 16rpx; padding: 18rpx; }
+.code-lookup-note { margin-top: 18rpx; padding: 18rpx; color: var(--muted); font-size: 18rpx; line-height: 1.6; }
 .meta-label, .meta-value { display: block; }
 .meta-label { color: #94968e; font-size: 17rpx; }
 .meta-value { max-width: 300rpx; margin-top: 8rpx; overflow: hidden; color: #414a42; font-size: 19rpx; text-overflow: ellipsis; white-space: nowrap; }

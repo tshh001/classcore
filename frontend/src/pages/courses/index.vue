@@ -3,7 +3,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import SelectField from '../../components/SelectField.vue'
 import { api } from '../../services/api'
-import { isTeacherOrAdmin, notifyError, pageData, queryString, requireSession } from '../../services/format'
+import { isAdmin as isAdminUser, isTeacherOrAdmin, notifyError, pageData, queryString, requireSession, userRoles } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 import { usePageTransition } from '../../services/page-transition'
 
@@ -23,8 +23,12 @@ const applicationTotal = applicationPage.total
 const loading = ref(false)
 const keyword = ref('')
 const joinCode = ref('')
+const courseCode = ref('')
+const searchedCourseCode = ref('')
 const showCreate = ref(false)
 const canCreate = computed(isTeacherOrAdmin)
+const isAdmin = computed(isAdminUser)
+const isTeacher = computed(() => userRoles().includes('teacher') && !isAdmin.value)
 const courseForm = reactive({
   name: '', semester: currentSemester(), assessmentMethod: '', courseNo: '', majorCode: '',
   departmentId: '', classId: '', categoryId: ''
@@ -83,7 +87,8 @@ async function loadCourses(reset = true) {
     const query = queryString({
       pageNum: String(nextPage),
       pageSize: '20',
-      keyword: keyword.value.trim()
+      keyword: keyword.value.trim(),
+      courseCode: isTeacher.value ? searchedCourseCode.value : ''
     })
     const result = await api.get(`/courses?${query}`)
     courses.value = reset ? pageData(result) : courses.value.concat(pageData(result))
@@ -103,8 +108,34 @@ async function loadApplications(reset = false) {
   } catch (error) { notifyError(error) }
 }
 
+async function searchByName() {
+  courseCode.value = ''
+  searchedCourseCode.value = ''
+  await loadCourses(true)
+}
+
+async function searchByCourseCode() {
+  const code = courseCode.value.trim()
+  if (!code) {
+    searchedCourseCode.value = ''
+    return loadCourses(true)
+  }
+  keyword.value = ''
+  searchedCourseCode.value = code
+  await loadCourses(true)
+}
+
+async function clearCourseCode() {
+  courseCode.value = ''
+  searchedCourseCode.value = ''
+  await loadCourses(true)
+}
+
 function openCourse(course) {
-  uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(course.id)}` })
+  const codeQuery = isTeacher.value && searchedCourseCode.value
+    ? `&courseCode=${encodeURIComponent(searchedCourseCode.value)}`
+    : ''
+  uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(course.id)}${codeQuery}` })
 }
 
 async function applyWithCode() {
@@ -177,6 +208,8 @@ async function createCourse() {
       departmentId: '', classId: '', categoryId: ''
     })
     classes.value = []
+    courseCode.value = ''
+    searchedCourseCode.value = ''
     await loadCourses(true)
     uni.navigateTo({ url: `/pages/course-detail/index?courseId=${encodeURIComponent(result.id)}` })
   } catch (error) {
@@ -191,23 +224,28 @@ function statusLabel(status) {
 
 <template>
   <view :class="['app-shell', 'courses-page', { 'page-entering': pageEntering }]">
-    <view class="eyebrow">YOUR CURRICULUM</view>
+    <view class="eyebrow">{{ isTeacher ? 'MY TEACHING COURSES' : isAdmin ? 'COURSE MANAGEMENT' : 'YOUR CURRICULUM' }}</view>
     <text class="display-title">课程，正在展开。</text>
-    <text class="subtitle">在这里，找到下一段值得投入的时间。</text>
+    <text class="subtitle">{{ isTeacher ? '这里只显示你创建或负责授课的课程。' : '在这里，找到下一段值得投入的时间。' }}</text>
 
     <view class="search surface">
       <text class="search-icon">⌕</text>
-      <input v-model="keyword" placeholder="搜索课程名称" confirm-type="search" @confirm="loadCourses(true)" />
-      <text class="search-action" @tap="loadCourses(true)">搜索</text>
+      <input v-model="keyword" placeholder="搜索课程名称" confirm-type="search" @confirm="searchByName" />
+      <text class="search-action" @tap="searchByName">搜索</text>
     </view>
-    <view class="join-row">
+    <view v-if="isTeacher" class="search surface course-code-search">
+      <input v-model="courseCode" placeholder="输入六位课程号或 8 位教学班码" confirm-type="search" @confirm="searchByCourseCode" />
+      <text class="search-action" @tap="searchByCourseCode">按码查找</text>
+      <text v-if="searchedCourseCode" class="search-action" @tap="clearCourseCode">清除</text>
+    </view>
+    <view v-if="!canCreate" class="join-row">
       <view class="join-copy"><text class="join-title">加入课程教学班</text><text class="muted">输入授课教师分享的 8 位加入码</text></view>
       <input v-model="joinCode" class="join-input" placeholder="8 位加入码" maxlength="100" />
       <button class="join-button" @tap="applyWithCode">申请加入</button>
     </view>
-    <text class="join-note">加入码只对应一个教师创建的课程教学班；提交后需由授课教师审核。</text>
+    <text v-if="!canCreate" class="join-note">加入码只对应一个教师创建的课程教学班；提交后需由授课教师审核。</text>
 
-    <view class="row-between course-heading"><text>我的课程</text><text>{{ total }} 门</text></view>
+    <view class="row-between course-heading"><text>{{ isTeacher ? searchedCourseCode ? '课程码搜索结果' : '我创建和授课的课程' : isAdmin ? '课程管理' : '我的课程' }}</text><text>{{ total }} 门</text></view>
     <view v-if="courses.length" class="course-list">
       <view v-for="course in courses" :key="course.id" class="course-card surface" @tap="openCourse(course)">
         <view class="course-card-head"><text class="course-mark">{{ course.courseNo ? `专业号 ${course.courseNo} · ${course.classNumber ? `${course.classNumber}班` : '历史课程'}` : '课程教学班' }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
@@ -218,7 +256,7 @@ function statusLabel(status) {
     </view>
     <view v-else class="empty surface">
       <text class="empty-mark">∅</text><text class="empty-title">还没有可显示的课程</text>
-      <text class="muted">课程发布后，会出现在这个空间里。</text>
+      <text class="muted">{{ isTeacher ? '你创建或负责授课的课程会显示在这里。' : '课程发布后，会出现在这个空间里。' }}</text>
     </view>
     <view v-if="applications.length" class="applications">
       <view class="row-between course-heading"><text>加入申请</text><text>{{ applicationTotal }} 条</text></view>
