@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.mapper.SysUserMapper;
+import com.tshh.auth.service.UserAuthorizationService;
 import com.tshh.classCore.common.entity.PageEntity;
 import com.tshh.classCore.common.event.UserNotificationEvent;
 import com.tshh.classCore.course.entity.CatalogItem;
@@ -54,6 +55,7 @@ import java.util.stream.Collectors;
 public class CourseServiceImpl implements CourseService {
 
     private static final String PUBLISHED = "PUBLISHED";
+    private static final String ARCHIVED = "ARCHIVED";
     private static final String ACTIVE_MEMBER = "ACTIVE";
     private static final String REMOVED_MEMBER = "REMOVED";
     private static final String PENDING_APPLICATION = "PENDING";
@@ -74,6 +76,7 @@ public class CourseServiceImpl implements CourseService {
     private final MajorDictionaryMapper majorDictionaryMapper;
     private final MajorClassDictionaryMapper majorClassDictionaryMapper;
     private final SysUserMapper userMapper;
+    private final UserAuthorizationService authorizationService;
     private final ApplicationEventPublisher eventPublisher;
 
     @Override
@@ -109,7 +112,7 @@ public class CourseServiceImpl implements CourseService {
             if (joinedCourseIds.isEmpty()) {
                 return SaResult.data(toPageEntity(pageNum, pageSize, 0, List.of()));
             }
-            query.eq("status", PUBLISHED).in("id", joinedCourseIds);
+            query.in("status", List.of(PUBLISHED, ARCHIVED)).in("id", joinedCourseIds);
         }
         query.orderByDesc("updated_at", "id");
         if (!isBlank(keyword)) {
@@ -191,7 +194,7 @@ public class CourseServiceImpl implements CourseService {
         boolean foundByTeacherCode = StpUtil.hasRole("teacher") && PUBLISHED.equals(course.getStatus())
                 && requestedCode != null && requestedCode.equals(normalizeCourseCode(course.getJoinCode()));
         if (!manageable && !foundByTeacherCode
-                && (!PUBLISHED.equals(course.getStatus()) || !isActiveMember(courseId))) {
+                && (!List.of(PUBLISHED, ARCHIVED).contains(course.getStatus()) || !isActiveMember(courseId))) {
             return forbidden();
         }
         return SaResult.data(toCourseDto(
@@ -329,22 +332,7 @@ public class CourseServiceImpl implements CourseService {
         if (pending != null) {
             return CourseResponseCodes.error("已有待审核的加入申请");
         }
-        CourseJoinApplication previous = applicationMapper.selectOne(new QueryWrapper<CourseJoinApplication>()
-                .eq("course_id", course.getId())
-                .eq("user_id", userId)
-                .orderByDesc("created_at")
-                .last("LIMIT 1"));
         LocalDateTime now = LocalDateTime.now();
-        if (previous != null) {
-            previous.setStatus(PENDING_APPLICATION);
-            previous.setReason(null);
-            previous.setCreatedAt(now);
-            previous.setReviewedAt(null);
-            previous.setReviewerId(null);
-            applicationMapper.updateById(previous);
-            return SaResult.data(toApplicationDto(
-                    previous, applicant, course, findClassNumber(course.getClassId())));
-        }
         CourseJoinApplication application = new CourseJoinApplication();
         application.setId(UUID.randomUUID().toString());
         application.setCourseId(course.getId());
@@ -508,6 +496,25 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Transactional
+    public SaResult archive(String courseId) {
+        Course course = courseMapper.selectById(courseId);
+        if (course == null) {
+            return CourseResponseCodes.error("课程不存在");
+        }
+        if (!canManage(course)) {
+            return forbidden();
+        }
+        if (ARCHIVED.equals(course.getStatus())) {
+            return SaResult.ok();
+        }
+        course.setStatus(ARCHIVED);
+        course.setUpdatedAt(LocalDateTime.now());
+        return courseMapper.updateById(course) == 1
+                ? SaResult.ok() : CourseResponseCodes.error("课程归档失败");
+    }
+
+    @Override
     public SaResult members(String courseId, Long pageNum, Long pageSize, String keyword) {
         if (!isValidPage(pageNum, pageSize)) {
             return CourseResponseCodes.error("分页参数无效");
@@ -605,6 +612,11 @@ public class CourseServiceImpl implements CourseService {
             }
             if (user.getId().equals(course.getTeacherId())) {
                 errors.add(new ImportError(row.lineNumber(), account, "课程负责人不需要导入为成员"));
+                continue;
+            }
+            List<String> roles = authorizationService.rolesFor(user.getId());
+            if (!roles.contains("student") || roles.contains("teacher") || roles.contains("admin")) {
+                errors.add(new ImportError(row.lineNumber(), account, "仅学生账号可以导入为课程成员"));
                 continue;
             }
             CourseMember member = memberMapper.selectOne(new QueryWrapper<CourseMember>()

@@ -224,7 +224,7 @@ async function createCourse() {
 }
 
 function statusLabel(status) {
-  return ({ PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改' })[status] || status || '课程'
+  return ({ PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改', ARCHIVED: '已归档' })[status] || status || '课程'
 }
 </script>
 

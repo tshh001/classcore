@@ -23,7 +23,7 @@ const canManage = computed(() => canManageCourse(course.value))
 const activities = computed(() => baseActivities.filter(item =>
   item.route !== 'question-bank' || canManage.value
 ))
-const statusNames = { PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改' }
+const statusNames = { PUBLISHED: '进行中', DRAFT: '草稿', PENDING_REVIEW: '审核中', REJECTED: '需修改', ARCHIVED: '已归档' }
 
 onLoad(options => {
   courseId.value = options.courseId || ''
@@ -49,6 +49,21 @@ async function submitReview() {
   try {
     course.value = await api.post(`/courses/${encodeURIComponent(courseId.value)}/submit-review`)
     uni.showToast({ title: '已提交课程审核', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function archiveCourse() {
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title: '归档课程',
+    content: '课程将从可加入课程中隐藏，但课程资料、成员和历史记录会保留。是否继续？',
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    await api.post(`/courses/${encodeURIComponent(courseId.value)}/archive`)
+    course.value.status = 'ARCHIVED'
+    uni.showToast({ title: '课程已归档，历史数据已保留', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
 
@@ -121,6 +136,7 @@ async function sendCourseNotice() {
 
       <view v-if="canManage" class="management-row">
         <button v-if="['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="submitReview">提交审核</button>
+        <button v-if="course.status !== 'ARCHIVED'" class="secondary-button" @tap="archiveCourse">归档课程</button>
         <button class="secondary-button" @tap="managePeople">成员管理</button>
         <button class="secondary-button" @tap="viewApplications">加入申请</button>
       </view>

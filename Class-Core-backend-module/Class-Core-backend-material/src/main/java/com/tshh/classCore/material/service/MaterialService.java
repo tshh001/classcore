@@ -25,4 +25,6 @@ public interface MaterialService {
     SaResult delete(String materialId);
 
     ResponseEntity<Resource> download(String materialId);
+
+    ResponseEntity<Resource> preview(String materialId);
 }

@@ -205,6 +205,45 @@ class AssessmentLateSubmissionTest {
         verify(quizMapper, never()).updateById(any(Quiz.class));
     }
 
+    @Test
+    void removedStudentCanResumeExistingAttemptButCannotStartAnother() {
+        Quiz quiz = new Quiz();
+        quiz.setId("quiz");
+        quiz.setCourseId("course");
+        quiz.setStatus("IN_PROGRESS");
+        Course course = new Course();
+        course.setId("course");
+        QuizAttempt active = new QuizAttempt();
+        active.setId("attempt");
+        active.setQuizId("quiz");
+        active.setUserId("student");
+        active.setAttemptNo(1);
+        active.setStatus("IN_PROGRESS");
+        active.setDeadlineAt(java.time.LocalDateTime.now().plusMinutes(20));
+        QuizMapper quizMapper = mock(QuizMapper.class);
+        QuizAttemptMapper attemptMapper = mock(QuizAttemptMapper.class);
+        CourseMemberMapper memberMapper = mock(CourseMemberMapper.class);
+        AssessmentServiceImpl service = service(
+                quizMapper, attemptMapper, memberMapper, mock(QuizQuestionMapper.class));
+        when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(courseMapper.selectById("course")).thenReturn(course);
+        when(attemptMapper.selectList(any())).thenReturn(List.of(active), List.of());
+
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student");
+
+            var result = service.startAttempt("quiz");
+            var nextResult = service.startAttempt("quiz");
+
+            assertEquals(200, result.getCode());
+            assertNotEquals(200, nextResult.getCode());
+        }
+
+        verify(memberMapper).selectCount(any());
+        verify(attemptMapper, never()).insert(any(QuizAttempt.class));
+    }
+
     private final CourseMapper courseMapper = mock(CourseMapper.class);
 
     private AssessmentServiceImpl service(QuizMapper quizMapper, QuizAttemptMapper attemptMapper,

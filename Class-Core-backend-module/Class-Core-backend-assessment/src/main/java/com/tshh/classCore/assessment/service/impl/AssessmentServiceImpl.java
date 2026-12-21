@@ -576,13 +576,14 @@ public class AssessmentServiceImpl implements AssessmentService {
         Quiz quiz = quizMapper.selectById(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
-        if (course == null || !isMember(course) || !StpUtil.hasRole("student")) return forbidden();
+        if (course == null || !StpUtil.hasRole("student")) return forbidden();
         String userId = StpUtil.getLoginIdAsString();
         List<QuizAttempt> existing = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
                 .eq("quiz_id", quizId).eq("user_id", userId).orderByDesc("attempt_no"));
         QuizAttempt active = existing.stream().filter(attempt -> IN_PROGRESS.equals(attempt.getStatus()))
                 .findFirst().orElse(null);
         if (active != null) return SaResult.data(toStartResult(quiz, active));
+        if (!isMember(course)) return forbidden();
 
         boolean lateSubmissionAllowed = Boolean.TRUE.equals(quiz.getAllowLateSubmission())
                 && !Boolean.TRUE.equals(quiz.getResultsPublished());

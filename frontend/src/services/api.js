@@ -130,6 +130,54 @@ export function download(path, fileName) {
   })
 }
 
+export function preview(path, contentType) {
+  return new Promise((resolve, reject) => {
+    uni.downloadFile({
+      url: `${API_BASE_URL}${path}`,
+      header: getHeader(false),
+      success(response) {
+        if (response.statusCode === 401) {
+          clearSession()
+          reject(new Error('登录已过期，请重新登录'))
+          return
+        }
+        if (response.statusCode === 403) {
+          reject(new Error('当前账号没有预览权限'))
+          return
+        }
+        if (response.statusCode === 415) {
+          reject(new Error('该资料格式暂不支持在线预览'))
+          return
+        }
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          reject(new Error('资料预览失败'))
+          return
+        }
+        const type = String(contentType || '').split(';', 1)[0].trim().toLowerCase()
+        if (type.startsWith('image/')) {
+          uni.previewImage({
+            urls: [response.tempFilePath],
+            current: response.tempFilePath,
+            success: resolve,
+            fail: reject
+          })
+          return
+        }
+        uni.openDocument({
+          filePath: response.tempFilePath,
+          fileType: 'pdf',
+          showMenu: false,
+          success: resolve,
+          fail: reject
+        })
+      },
+      fail(error) {
+        reject(new Error(error.errMsg || '资料预览失败'))
+      }
+    })
+  })
+}
+
 export const api = {
   get: path => request(path),
   post: (path, body = {}) => request(path, 'POST', body),

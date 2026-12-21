@@ -68,4 +68,9 @@ public class MaterialController {
     public ResponseEntity<Resource> download(@PathVariable("materialId") String materialId) {
         return materialService.download(materialId);
     }
+
+    @GetMapping("/materials/{materialId}/preview")
+    public ResponseEntity<Resource> preview(@PathVariable("materialId") String materialId) {
+        return materialService.preview(materialId);
+    }
 }

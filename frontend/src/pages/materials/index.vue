@@ -1,7 +1,7 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { api, download, upload } from '../../services/api'
+import { api, download, preview, upload } from '../../services/api'
 import { canManageCourse, notifyError, requireSession } from '../../services/format'
 import { pagedUrl, usePagedList } from '../../services/pagination'
 
@@ -74,6 +74,18 @@ async function openMaterial(material) {
   } catch (error) { notifyError(error) }
 }
 
+async function previewMaterial(material) {
+  try {
+    await preview(`/materials/${encodeURIComponent(material.id)}/preview`, material.contentType)
+  } catch (error) { notifyError(error) }
+}
+
+function isPreviewable(material) {
+  const type = String(material.contentType || '').split(';', 1)[0].trim().toLowerCase()
+  return type === 'application/pdf'
+    || ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(type)
+}
+
 async function removeMaterial(material) {
   const confirmed = await new Promise(resolve => uni.showModal({
     title: '删除课程资料',
@@ -117,7 +129,9 @@ function sizeLabel(size) {
           <text class="file-name">{{ material.name }}</text>
           <text class="file-meta">{{ sizeLabel(material.size) }} · {{ material.createdAt || '课程资料' }}</text>
         </view>
-        <text class="open-action" @tap="openMaterial(material)">打开</text>
+        <text v-if="material.downloadable" class="open-action" @tap="openMaterial(material)">下载</text>
+        <text v-else-if="isPreviewable(material)" class="open-action" @tap="previewMaterial(material)">预览</text>
+        <text v-else class="file-meta">暂不支持预览</text>
         <text v-if="canManage" class="remove-action" @tap="removeMaterial(material)">删除</text>
       </view>
     </view>
