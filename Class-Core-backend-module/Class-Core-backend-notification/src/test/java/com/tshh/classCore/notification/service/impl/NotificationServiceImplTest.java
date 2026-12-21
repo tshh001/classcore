@@ -98,6 +98,22 @@ class NotificationServiceImplTest {
         verify(notificationMapper, never()).insert(any(Notification.class));
     }
 
+    @Test
+    void userNotificationIsUnreadAndTargetsTheSpecifiedUser() {
+        when(notificationMapper.insert(any(Notification.class))).thenReturn(1);
+        NotificationServiceImpl service = new NotificationServiceImpl(
+                notificationMapper, announcementMapper, feedbackMapper, courseMapper, courseMemberMapper);
+
+        service.notifyUser("student-id", "COURSE_APPLICATION", "审核结果", "申请未通过", "/pages/courses/index");
+
+        ArgumentCaptor<Notification> notification = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationMapper).insert(notification.capture());
+        assertEquals("student-id", notification.getValue().getUserId());
+        assertEquals("COURSE_APPLICATION", notification.getValue().getType());
+        assertEquals(false, notification.getValue().getIsRead());
+        assertEquals("/pages/courses/index", notification.getValue().getTargetUrl());
+    }
+
     private CourseMember member(String userId) {
         CourseMember member = new CourseMember();
         member.setUserId(userId);

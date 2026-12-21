@@ -12,6 +12,7 @@ import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.entity.MajorClassDictionary;
 import com.tshh.classCore.course.entity.MajorDictionary;
 import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.common.event.UserNotificationEvent;
 import com.tshh.classCore.course.entity.dto.CourseDtos.JoinCode;
 import com.tshh.classCore.course.mapper.CatalogItemMapper;
 import com.tshh.classCore.course.mapper.CourseJoinApplicationMapper;
@@ -20,6 +21,7 @@ import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.course.mapper.DepartmentDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorClassDictionaryMapper;
 import com.tshh.classCore.course.mapper.MajorDictionaryMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,6 +61,8 @@ class CourseServiceImplTest {
     private MajorClassDictionaryMapper majorClassDictionaryMapper;
     @Mock
     private SysUserMapper userMapper;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     private CourseServiceImpl courseService;
 
@@ -66,7 +70,7 @@ class CourseServiceImplTest {
     void setUp() {
         courseService = new CourseServiceImpl(
                 courseMapper, memberMapper, applicationMapper, catalogItemMapper,
-                departmentDictionaryMapper, majorDictionaryMapper, majorClassDictionaryMapper, userMapper);
+                departmentDictionaryMapper, majorDictionaryMapper, majorClassDictionaryMapper, userMapper, eventPublisher);
     }
 
     @Test
@@ -209,6 +213,41 @@ class CourseServiceImplTest {
         assertTrue(query.getValue().getParamNameValuePairs().containsValue("ABCD2345"),
                 () -> query.getValue().getParamNameValuePairs().toString());
         verify(applicationMapper).insert(any(CourseJoinApplication.class));
+    }
+
+    @Test
+    void rejectedJoinApplicationNotifiesTheStudent() {
+        Course course = new Course();
+        course.setId("course-id");
+        course.setName("数学");
+        course.setTeacherId("teacher-id");
+        CourseJoinApplication application = new CourseJoinApplication();
+        application.setId("application-id");
+        application.setCourseId("course-id");
+        application.setUserId("student-id");
+        application.setStatus("PENDING");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(applicationMapper.selectOne(any(QueryWrapper.class))).thenReturn(application);
+        when(applicationMapper.updateById(application)).thenReturn(1);
+        CourseJoinApplication decision = new CourseJoinApplication();
+        decision.setStatus("REJECT");
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            SaResult result = courseService.reviewApplication("course-id", "application-id", decision);
+
+            assertEquals(200, result.getCode());
+        }
+
+        ArgumentCaptor<Object> event = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertTrue(event.getValue() instanceof UserNotificationEvent notification
+                && "student-id".equals(notification.userId())
+                && "COURSE_APPLICATION".equals(notification.type())
+                && notification.content().contains("未通过"));
     }
 
     @Test

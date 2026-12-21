@@ -140,6 +140,15 @@ public class NotificationServiceImpl implements NotificationService {
         dispatchToCourseMembers(courseId, type, title, content, targetUrl);
     }
 
+    @Override
+    @Transactional
+    public void notifyUser(String userId, String type, String title, String content, String targetUrl) {
+        if (isBlank(userId) || isBlank(type) || isBlank(title)) {
+            throw new IllegalArgumentException("Notification recipient, type, and title are required");
+        }
+        createNotification(userId, type, title, content, targetUrl, LocalDateTime.now());
+    }
+
     private int dispatchToCourseMembers(String courseId, String type, String title, String content, String targetUrl) {
         List<String> userIds = courseMemberMapper.selectList(new QueryWrapper<CourseMember>()
                         .select("user_id")
@@ -152,20 +161,25 @@ public class NotificationServiceImpl implements NotificationService {
                 .toList();
         LocalDateTime now = LocalDateTime.now();
         for (String userId : userIds) {
-            Notification notification = new Notification();
-            notification.setId(UUID.randomUUID().toString());
-            notification.setUserId(userId);
-            notification.setType(type);
-            notification.setTitle(title);
-            notification.setContent(content);
-            notification.setTargetUrl(targetUrl);
-            notification.setIsRead(false);
-            notification.setCreatedAt(now);
-            if (notificationMapper.insert(notification) != 1) {
-                throw new IllegalStateException("Failed to create course notification");
-            }
+            createNotification(userId, type, title, content, targetUrl, now);
         }
         return userIds.size();
+    }
+
+    private void createNotification(String userId, String type, String title, String content,
+                                    String targetUrl, LocalDateTime createdAt) {
+        Notification notification = new Notification();
+        notification.setId(UUID.randomUUID().toString());
+        notification.setUserId(userId);
+        notification.setType(type);
+        notification.setTitle(title);
+        notification.setContent(content);
+        notification.setTargetUrl(targetUrl);
+        notification.setIsRead(false);
+        notification.setCreatedAt(createdAt);
+        if (notificationMapper.insert(notification) != 1) {
+            throw new IllegalStateException("Failed to create notification");
+        }
     }
 
     @Override

@@ -20,6 +20,8 @@ public interface NotificationService {
 
     void notifyCourseMembers(String courseId, String type, String title, String content, String targetUrl);
 
+    void notifyUser(String userId, String type, String title, String content, String targetUrl);
+
     SaResult submitFeedback(Feedback request);
 
     SaResult myFeedback(Long pageNum, Long pageSize);

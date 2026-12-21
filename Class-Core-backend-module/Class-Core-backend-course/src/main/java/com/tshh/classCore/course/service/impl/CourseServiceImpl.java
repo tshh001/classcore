@@ -11,6 +11,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.mapper.SysUserMapper;
 import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.common.event.UserNotificationEvent;
 import com.tshh.classCore.course.entity.CatalogItem;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseJoinApplication;
@@ -29,6 +30,7 @@ import com.tshh.classCore.course.service.CourseService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -72,6 +74,7 @@ public class CourseServiceImpl implements CourseService {
     private final MajorDictionaryMapper majorDictionaryMapper;
     private final MajorClassDictionaryMapper majorClassDictionaryMapper;
     private final SysUserMapper userMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public SaResult courses(Long pageNum, Long pageSize, String keyword, String semester, String categoryId,
@@ -485,13 +488,22 @@ public class CourseServiceImpl implements CourseService {
             } else {
                 member.setStatus(ACTIVE_MEMBER);
                 member.setJoinedAt(now);
-                memberMapper.update(null, new UpdateWrapper<CourseMember>()
+                if (memberMapper.update(null, new UpdateWrapper<CourseMember>()
                         .eq("course_id", courseId)
                         .eq("user_id", application.getUserId())
                         .set("status", ACTIVE_MEMBER)
-                        .set("joined_at", now));
+                        .set("joined_at", now)) != 1) {
+                    throw new IllegalStateException("Failed to activate approved course member");
+                }
             }
         }
+        eventPublisher.publishEvent(new UserNotificationEvent(
+                application.getUserId(),
+                "COURSE_APPLICATION",
+                "加入申请审核结果",
+                "你申请加入课程「" + course.getName() + "」已" + (approved ? "通过。" : "未通过。"),
+                "/pages/courses/index"
+        ));
         return SaResult.ok();
     }
 

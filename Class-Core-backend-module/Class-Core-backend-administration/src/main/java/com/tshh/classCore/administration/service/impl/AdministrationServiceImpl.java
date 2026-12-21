@@ -40,6 +40,7 @@ import com.tshh.classCore.assessment.mapper.QuizMapper;
 import com.tshh.classCore.assessment.mapper.QuizAttemptMapper;
 import com.tshh.classCore.assessment.mapper.QuizQuestionMapper;
 import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.common.event.UserNotificationEvent;
 import com.tshh.classCore.course.entity.CatalogItem;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.DepartmentDictionary;
@@ -67,6 +68,7 @@ import com.tshh.classCore.vote.mapper.VoteMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.core.task.TaskRejectedException;
@@ -118,6 +120,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     private final SystemSettingMapper settingMapper;
     private final BackupMapper backupMapper;
     private final SystemOperationMapper operationMapper;
+    private final ApplicationEventPublisher eventPublisher;
     private final AuditLogMapper auditMapper;
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
@@ -542,6 +545,14 @@ public class AdministrationServiceImpl implements AdministrationService {
             return AdministrationResponseCodes.error("课程审核失败");
         }
         audit("COURSE_REVIEW_" + decision, "COURSE", courseId);
+        eventPublisher.publishEvent(new UserNotificationEvent(
+                course.getTeacherId(),
+                "COURSE_REVIEW",
+                "课程审核结果",
+                "课程「" + course.getName() + "」" + ("PUBLISHED".equals(status)
+                        ? "已审核通过。" : "未通过审核：" + course.getReviewReason()),
+                "/pages/courses/index"
+        ));
         return SaResult.ok();
     }
 
@@ -656,10 +667,22 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (status == null) return AdministrationResponseCodes.error("反馈状态无效");
         if ("REPLIED".equals(status) && blank(request.getReply())) return AdministrationResponseCodes.error("已回复状态必须填写回复内容");
         if (request.getReply() != null && request.getReply().length() > 10000) return AdministrationResponseCodes.error("回复内容过长");
+        String previousStatus = item.getStatus();
+        String previousReply = item.getReply();
         item.setStatus(status);
         item.setReply(blankToNull(request.getReply()));
         if (feedbackMapper.updateById(item) != 1) {
             return AdministrationResponseCodes.error("处理反馈失败");
+        }
+        if ("REPLIED".equals(status)
+                && (!"REPLIED".equals(previousStatus) || !Objects.equals(previousReply, item.getReply()))) {
+            eventPublisher.publishEvent(new UserNotificationEvent(
+                    item.getSubmitterId(),
+                    "FEEDBACK_REPLY",
+                    "反馈收到回复",
+                    item.getReply(),
+                    "/pages/profile/index"
+            ));
         }
         audit("FEEDBACK_UPDATE", "FEEDBACK", feedbackId);
         return SaResult.ok();
