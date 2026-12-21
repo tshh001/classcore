@@ -26,7 +26,8 @@ public final class AssessmentDtos {
                            List<String> answer,
                            String analysis,
                            List<String> knowledgePointIds,
-                           String reviewStatus) {}
+                           String reviewStatus,
+                           String reviewReason) {}
     public record PaperQuestion(String questionId, BigDecimal score) {}
     public record PaperInput(String name, List<PaperQuestion> questions) {}
     public record Paper(String id, String name, List<PaperQuestion> questions, BigDecimal totalScore, String status) {}

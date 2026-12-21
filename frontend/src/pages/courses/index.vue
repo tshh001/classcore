@@ -120,6 +120,9 @@ async function searchByCourseCode() {
     searchedCourseCode.value = ''
     return loadCourses(true)
   }
+  if (!/^[2-9A-HJ-NP-Z]{8}$/i.test(code)) {
+    return uni.showToast({ title: '请输入有效的 8 位教学班码', icon: 'none' })
+  }
   keyword.value = ''
   searchedCourseCode.value = code
   await loadCourses(true)
@@ -139,9 +142,12 @@ function openCourse(course) {
 }
 
 async function applyWithCode() {
-  if (!joinCode.value.trim()) return uni.showToast({ title: '请先输入班级加入码', icon: 'none' })
+  const code = joinCode.value.trim()
+  if (!/^[2-9A-HJ-NP-Z]{8}$/i.test(code)) {
+    return uni.showToast({ title: '请输入有效的 8 位班级加入码', icon: 'none' })
+  }
   try {
-    await api.post('/course-join-applications', { joinCode: joinCode.value.trim() })
+    await api.post('/course-join-applications', { joinCode: code })
     joinCode.value = ''
     uni.showToast({ title: '加入申请已提交', icon: 'success' })
     await Promise.all([loadCourses(true), loadApplications(true)])
@@ -234,13 +240,13 @@ function statusLabel(status) {
       <text class="search-action" @tap="searchByName">搜索</text>
     </view>
     <view v-if="isTeacher" class="search surface course-code-search">
-      <input v-model="courseCode" placeholder="输入六位课程号或 8 位教学班码" confirm-type="search" @confirm="searchByCourseCode" />
+      <input v-model="courseCode" placeholder="输入教师分享的 8 位教学班码" maxlength="8" confirm-type="search" @confirm="searchByCourseCode" />
       <text class="search-action" @tap="searchByCourseCode">按码查找</text>
       <text v-if="searchedCourseCode" class="search-action" @tap="clearCourseCode">清除</text>
     </view>
     <view v-if="!canCreate" class="join-row">
       <view class="join-copy"><text class="join-title">加入课程教学班</text><text class="muted">输入授课教师分享的 8 位加入码</text></view>
-      <input v-model="joinCode" class="join-input" placeholder="8 位加入码" maxlength="100" />
+      <input v-model="joinCode" class="join-input" placeholder="8 位加入码" maxlength="8" />
       <button class="join-button" @tap="applyWithCode">申请加入</button>
     </view>
     <text v-if="!canCreate" class="join-note">加入码只对应一个教师创建的课程教学班；提交后需由授课教师审核。</text>
@@ -251,6 +257,7 @@ function statusLabel(status) {
         <view class="course-card-head"><text class="course-mark">{{ course.courseNo ? `专业号 ${course.courseNo} · ${course.classNumber ? `${course.classNumber}班` : '历史课程'}` : '课程教学班' }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
         <text class="semester">{{ course.semester || '课程空间' }}</text>
         <text class="course-name">{{ course.name }}</text>
+        <text v-if="course.status === 'REJECTED' && course.reviewReason" class="review-reason">审核意见：{{ course.reviewReason }}</text>
         <view class="bottom-line"><text>{{ course.assessmentMethod || '持续学习' }}</text><text class="arrow">↗</text></view>
       </view>
     </view>
@@ -346,6 +353,7 @@ function statusLabel(status) {
 .semester { color: var(--muted); font-size: 17rpx; }
 .status { padding: 7rpx 12rpx; border-radius: 20rpx; background: #e5e9e0; color: #5a705e; font-size: 15rpx; }
 .course-name { position: relative; z-index: 1; display: block; max-width: 85%; margin: 8rpx 0 21rpx; color: var(--ink); font: 500 31rpx/1.35 Georgia, serif; }
+.review-reason { display: block; margin: -10rpx 0 16rpx; color: #9c5847; font-size: 19rpx; line-height: 1.5; }
 .bottom-line { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding-top: 14rpx; border-top: 1rpx solid rgba(48,59,54,.08); color: var(--muted); font-size: 17rpx; }
 .arrow { color: var(--clay); font-size: 27rpx; }
 .empty { display: flex; flex-direction: column; align-items: center; padding: 52rpx 20rpx; border-radius: 28rpx 28rpx 28rpx 8rpx; text-align: center; }

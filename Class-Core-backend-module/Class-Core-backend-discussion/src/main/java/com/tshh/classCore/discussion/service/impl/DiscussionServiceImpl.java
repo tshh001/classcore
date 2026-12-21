@@ -257,7 +257,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         }
         LocalDateTime now = LocalDateTime.now();
         if ((discussion.getStartsAt() != null && now.isBefore(discussion.getStartsAt()))
-                || (discussion.getEndsAt() != null && now.isAfter(discussion.getEndsAt()))) {
+                || (discussion.getEndsAt() != null && !now.isBefore(discussion.getEndsAt()))) {
             return DiscussionResponseCodes.error("当前不在研讨时间范围内");
         }
         if (request == null || request.getContent() == null || request.getContent().isBlank()

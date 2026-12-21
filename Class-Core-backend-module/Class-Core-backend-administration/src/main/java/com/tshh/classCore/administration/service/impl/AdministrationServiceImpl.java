@@ -521,6 +521,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
+    @Transactional
     public SaResult reviewCourse(String courseId, Course request) {
         if (!isAdmin()) return forbidden();
         Course course = courseMapper.selectById(courseId);
@@ -537,7 +538,9 @@ public class AdministrationServiceImpl implements AdministrationService {
         course.setStatus(status);
         course.setReviewReason("APPROVE".equals(decision) ? null : request.getReviewReason().trim());
         course.setUpdatedAt(LocalDateTime.now());
-        courseMapper.updateById(course);
+        if (courseMapper.updateById(course) != 1) {
+            return AdministrationResponseCodes.error("课程审核失败");
+        }
         audit("COURSE_REVIEW_" + decision, "COURSE", courseId);
         return SaResult.ok();
     }
@@ -558,6 +561,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
+    @Transactional
     public SaResult reviewQuestion(String questionId, Question request) {
         if (!isAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
@@ -575,7 +579,9 @@ public class AdministrationServiceImpl implements AdministrationService {
         String decision = "APPROVED".equals(reviewStatus) ? "APPROVE" : "REJECT";
         question.setReviewStatus(reviewStatus);
         question.setReviewReason("APPROVE".equals(decision) ? null : request.getReviewReason().trim());
-        questionMapper.updateById(question);
+        if (questionMapper.updateById(question) != 1) {
+            return AdministrationResponseCodes.error("题目审核失败");
+        }
         audit("QUESTION_REVIEW_" + decision, "QUESTION", questionId);
         return SaResult.ok();
     }
@@ -640,6 +646,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
+    @Transactional
     public SaResult updateFeedback(String feedbackId, Feedback request) {
         if (!isAdmin()) return forbidden();
         Feedback item = feedbackMapper.selectById(feedbackId);
@@ -651,7 +658,9 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (request.getReply() != null && request.getReply().length() > 10000) return AdministrationResponseCodes.error("回复内容过长");
         item.setStatus(status);
         item.setReply(blankToNull(request.getReply()));
-        feedbackMapper.updateById(item);
+        if (feedbackMapper.updateById(item) != 1) {
+            return AdministrationResponseCodes.error("处理反馈失败");
+        }
         audit("FEEDBACK_UPDATE", "FEEDBACK", feedbackId);
         return SaResult.ok();
     }

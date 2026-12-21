@@ -198,11 +198,16 @@ class CourseServiceImplTest {
             stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
             stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
 
-            SaResult result = courseService.apply(new JoinCode("ABCD2345"));
+            SaResult result = courseService.apply(new JoinCode("abcd2345"));
 
             assertEquals(200, result.getCode());
         }
 
+        ArgumentCaptor<QueryWrapper> query = ArgumentCaptor.forClass(QueryWrapper.class);
+        verify(courseMapper).selectOne(query.capture());
+        query.getValue().getSqlSegment();
+        assertTrue(query.getValue().getParamNameValuePairs().containsValue("ABCD2345"),
+                () -> query.getValue().getParamNameValuePairs().toString());
         verify(applicationMapper).insert(any(CourseJoinApplication.class));
     }
 
@@ -275,7 +280,7 @@ class CourseServiceImplTest {
     }
 
     @Test
-    void teacherCanFindAnotherPublishedCourseByItsExactCourseOrClassCode() {
+    void teacherCanFindAnotherPublishedCourseByItsExactClassCode() {
         Page<Course> page = new Page<>(1, 20);
         page.setTotal(0);
         page.setRecords(List.of());
@@ -286,7 +291,7 @@ class CourseServiceImplTest {
             stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
             stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
 
-            SaResult result = courseService.courses(1L, 20L, null, null, null, "081200");
+            SaResult result = courseService.courses(1L, 20L, null, null, null, "abcd2345");
 
             assertEquals(200, result.getCode());
         }
@@ -294,14 +299,13 @@ class CourseServiceImplTest {
         verify(courseMapper).selectPage(any(Page.class), argThat(query ->
                 !query.getSqlSegment().contains("teacher_id")
                         && query.getSqlSegment().contains("join_code")
-                        && query.getSqlSegment().contains("course_no")
                         && query.getSqlSegment().contains("status")
                         && query instanceof QueryWrapper<?> queryWrapper
-                        && queryWrapper.getParamNameValuePairs().containsValue("081200")));
+                        && queryWrapper.getParamNameValuePairs().containsValue("ABCD2345")));
     }
 
     @Test
-    void teacherCanOpenPublishedCourseDetailsWithItsCourseOrClassCode() {
+    void teacherCanOpenPublishedCourseDetailsWithItsClassCode() {
         Course course = courseRequest("081200", "0812");
         course.setId("course-id");
         course.setTeacherId("another-teacher");
@@ -318,9 +322,24 @@ class CourseServiceImplTest {
             SaResult courseNumberResult = courseService.detail("course-id", "081200");
             SaResult classCodeResult = courseService.detail("course-id", "abcd2345");
 
-            assertEquals(200, courseNumberResult.getCode());
+            assertNotEquals(200, courseNumberResult.getCode());
             assertEquals(200, classCodeResult.getCode());
         }
+    }
+
+    @Test
+    void teacherSearchRejectsMajorCourseNumberInsteadOfReturningMisleadingResults() {
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+
+            SaResult result = courseService.courses(1L, 20L, null, null, null, "081200");
+
+            assertEquals(2100, result.getCode());
+        }
+
+        verify(courseMapper, never()).selectPage(any(Page.class), any(QueryWrapper.class));
     }
 
     @Test

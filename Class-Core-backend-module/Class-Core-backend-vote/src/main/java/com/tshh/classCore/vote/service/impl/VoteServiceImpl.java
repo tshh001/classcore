@@ -206,7 +206,7 @@ public class VoteServiceImpl implements VoteService {
         }
         LocalDateTime now = LocalDateTime.now();
         if ((vote.getStartsAt() != null && now.isBefore(vote.getStartsAt()))
-                || (vote.getEndsAt() != null && now.isAfter(vote.getEndsAt()))) {
+                || (vote.getEndsAt() != null && !now.isBefore(vote.getEndsAt()))) {
             return VoteResponseCodes.error("当前不在投票时间范围内");
         }
         if (request == null || request.optionIds() == null || request.optionIds().isEmpty()) {

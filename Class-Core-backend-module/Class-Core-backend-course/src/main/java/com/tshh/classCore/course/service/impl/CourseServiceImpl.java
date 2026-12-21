@@ -41,7 +41,6 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -86,12 +85,14 @@ public class CourseServiceImpl implements CourseService {
             query.and(condition -> condition.eq("status", PUBLISHED)
                     .or().eq("teacher_id", userId));
         } else if (StpUtil.hasRole("teacher")) {
+            if (!isBlank(courseCode) && normalizeCourseCode(courseCode) == null) {
+                return CourseResponseCodes.error("教学班码格式无效");
+            }
             String code = normalizeCourseCode(courseCode);
             if (code == null) {
                 query.eq("teacher_id", userId);
             } else {
-                query.eq("status", PUBLISHED)
-                        .and(codeMatch -> codeMatch.eq("join_code", code).or().eq("course_no", code));
+                query.eq("status", PUBLISHED).eq("join_code", code);
             }
         } else {
             List<String> joinedCourseIds = memberMapper.selectList(new QueryWrapper<CourseMember>()
@@ -185,7 +186,7 @@ public class CourseServiceImpl implements CourseService {
         boolean manageable = canManage(course);
         String requestedCode = normalizeCourseCode(courseCode);
         boolean foundByTeacherCode = StpUtil.hasRole("teacher") && PUBLISHED.equals(course.getStatus())
-                && matchesCourseCode(course, requestedCode);
+                && requestedCode != null && requestedCode.equals(normalizeCourseCode(course.getJoinCode()));
         if (!manageable && !foundByTeacherCode
                 && (!PUBLISHED.equals(course.getStatus()) || !isActiveMember(courseId))) {
             return forbidden();
@@ -297,11 +298,10 @@ public class CourseServiceImpl implements CourseService {
         if (!StpUtil.hasRole("student")) {
             return forbidden();
         }
-        if (request == null || isBlank(request.joinCode())) {
-            return CourseResponseCodes.error("班级加入码不能为空");
-        }
+        String joinCode = request == null ? null : normalizeCourseCode(request.joinCode());
+        if (joinCode == null) return CourseResponseCodes.error("请输入有效的 8 位班级加入码");
         Course course = courseMapper.selectOne(new QueryWrapper<Course>()
-                .eq("join_code", request.joinCode().trim())
+                .eq("join_code", joinCode)
                 .eq("status", PUBLISHED));
         if (course == null) {
             return CourseResponseCodes.error("班级加入码无效或课程未开放");
@@ -778,12 +778,9 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private String normalizeCourseCode(String courseCode) {
-        return isBlank(courseCode) ? null : courseCode.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private boolean matchesCourseCode(Course course, String code) {
-        return code != null && (code.equals(normalizeCourseCode(course.getJoinCode()))
-                || code.equals(normalizeCourseCode(course.getCourseNo())));
+        if (isBlank(courseCode)) return null;
+        String normalized = courseCode.trim().toUpperCase(java.util.Locale.ROOT);
+        return normalized.matches("[2-9A-HJ-NP-Z]{8}") ? normalized : null;
     }
 
     private SaResult forbidden() {
@@ -835,7 +832,8 @@ public class CourseServiceImpl implements CourseService {
                 teacherName,
                 course.getStatus(),
                 includeJoinCode ? course.getJoinCode() : null,
-                course.getCreatedAt()
+                course.getCreatedAt(),
+                course.getReviewReason()
         );
     }
 
