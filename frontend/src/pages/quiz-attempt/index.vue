@@ -18,6 +18,7 @@ const saving = ref(false)
 const submitted = ref(false)
 const remainingSeconds = ref(null)
 const aiEnabled = ref(false)
+const timed = ref(true)
 const aiPrompts = ref({})
 const aiAnswers = ref({})
 const aiImages = ref({})
@@ -61,13 +62,16 @@ async function loadAttempt() {
     const started = await api.post(`/quizzes/${encodeURIComponent(quizId.value)}/attempts`)
     questions.value = started.questions || []
     aiEnabled.value = Boolean(started.aiEnabled)
+    timed.value = started.timed !== false
     for (const item of detail.answers || []) answers.value[item.questionId] = item.answer || []
-    const deadline = new Date(attempt.value.deadlineAt).getTime()
-    remainingSeconds.value = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
-    clock = setInterval(() => {
-      remainingSeconds.value = Math.max(0, remainingSeconds.value - 1)
-      if (remainingSeconds.value === 0 && !submitted.value) submit(true)
-    }, 1000)
+    if (timed.value) {
+      const deadline = new Date(attempt.value.deadlineAt).getTime()
+      remainingSeconds.value = Math.max(0, Math.floor((deadline - Date.now()) / 1000))
+      clock = setInterval(() => {
+        remainingSeconds.value = Math.max(0, remainingSeconds.value - 1)
+        if (remainingSeconds.value === 0 && !submitted.value) submit(true)
+      }, 1000)
+    }
   } catch (error) { notifyError(error) }
 }
 
@@ -249,7 +253,8 @@ async function saveGrades() {
     <view v-else-if="attempt">
       <view class="row-between attempt-head">
         <view><view class="eyebrow">FOCUS TIME</view><text class="display-title">专注作答。</text></view>
-        <text v-if="!submitted" class="timer">{{ timeLabel }}</text>
+        <text v-if="!submitted && timed" class="timer">{{ timeLabel }}</text>
+        <text v-else-if="!submitted" class="muted">不限时作答</text>
       </view>
       <view v-for="(question, index) in questions" :key="question.questionId" class="surface question-card">
         <text class="question-index">QUESTION 0{{ index + 1 }} · {{ question.score }} 分</text>

@@ -133,6 +133,12 @@ public class AssessmentController {
         return assessmentService.updateQuiz(quizId, request);
     }
 
+    @PutMapping(value = "/quizzes/{quizId}/late-submission", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult updateLateSubmission(@PathVariable("quizId") String quizId,
+                                         @RequestBody LateSubmission request) {
+        return assessmentService.updateLateSubmission(quizId, request);
+    }
+
     @PostMapping("/quizzes/{quizId}/publish")
     public SaResult publishQuiz(@PathVariable("quizId") String quizId) {
         return assessmentService.publishQuiz(quizId);

@@ -452,6 +452,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         quiz.setStatus("DRAFT");
         quiz.setResultsPublished(false);
         quiz.setAiEnabled(Boolean.TRUE.equals(request.getAiEnabled()));
+        quiz.setAllowLateSubmission(Boolean.TRUE.equals(request.getAllowLateSubmission()));
         quiz.setCreatedAt(LocalDateTime.now());
         quizMapper.insert(quiz);
         return SaResult.data(toQuiz(quiz));
@@ -486,7 +487,27 @@ public class AssessmentServiceImpl implements AssessmentService {
         quiz.setDurationMinutes(request.getDurationMinutes());
         quiz.setMaxAttempts(request.getMaxAttempts());
         quiz.setAiEnabled(Boolean.TRUE.equals(request.getAiEnabled()));
+        quiz.setAllowLateSubmission(Boolean.TRUE.equals(request.getAllowLateSubmission()));
         return quizMapper.updateById(quiz) == 1 ? SaResult.data(toQuiz(quiz)) : AssessmentResponseCodes.error("更新测验失败");
+    }
+
+    @Override
+    @Transactional
+    public SaResult updateLateSubmission(String quizId, LateSubmission request) {
+        Quiz quiz = quizMapper.selectById(quizId);
+        if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
+        Course course = courseMapper.selectById(quiz.getCourseId());
+        if (!canManage(course)) return forbidden();
+        if (request == null || request.enabled() == null) {
+            return AssessmentResponseCodes.error("补交开关不能为空");
+        }
+        if (Boolean.TRUE.equals(quiz.getResultsPublished()) && request.enabled()) {
+            return AssessmentResponseCodes.error("成绩公布后不能再开放补交");
+        }
+        quiz.setAllowLateSubmission(request.enabled());
+        return quizMapper.updateById(quiz) == 1
+                ? SaResult.data(toQuiz(quiz))
+                : AssessmentResponseCodes.error("补交设置更新失败");
     }
 
     @Override
@@ -545,27 +566,37 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
         if (course == null || !isMember(course) || !StpUtil.hasRole("student")) return forbidden();
-        if (!List.of("PUBLISHED", "IN_PROGRESS").contains(quiz.getStatus())) {
-            return AssessmentResponseCodes.error("测验当前未开放");
-        }
-        LocalDateTime now = LocalDateTime.now();
-        if ((quiz.getStartsAt() != null && now.isBefore(quiz.getStartsAt()))
-                || (quiz.getEndsAt() != null && !now.isBefore(quiz.getEndsAt()))) {
-            return AssessmentResponseCodes.error("当前不在测验时间范围内");
-        }
         String userId = StpUtil.getLoginIdAsString();
         List<QuizAttempt> existing = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
                 .eq("quiz_id", quizId).eq("user_id", userId).orderByDesc("attempt_no"));
         QuizAttempt active = existing.stream().filter(attempt -> IN_PROGRESS.equals(attempt.getStatus()))
                 .findFirst().orElse(null);
         if (active != null) return SaResult.data(toStartResult(quiz, active));
+
+        boolean lateSubmissionAllowed = Boolean.TRUE.equals(quiz.getAllowLateSubmission())
+                && !Boolean.TRUE.equals(quiz.getResultsPublished());
+        if (!List.of("PUBLISHED", "IN_PROGRESS").contains(quiz.getStatus())
+                && !("ENDED".equals(quiz.getStatus()) && lateSubmissionAllowed)) {
+            return AssessmentResponseCodes.error("测验当前未开放");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        boolean lateSubmissionPeriod = lateSubmissionAllowed
+                && ("ENDED".equals(quiz.getStatus())
+                || quiz.getEndsAt() != null && !now.isBefore(quiz.getEndsAt()));
+        if ((quiz.getStartsAt() != null && now.isBefore(quiz.getStartsAt()))
+                || (!lateSubmissionPeriod && quiz.getEndsAt() != null && !now.isBefore(quiz.getEndsAt()))) {
+            return AssessmentResponseCodes.error("当前不在测验时间范围内");
+        }
         if (quiz.getMaxAttempts() != null && existing.size() >= quiz.getMaxAttempts()) {
             return AssessmentResponseCodes.error("已达到测验作答次数上限");
         }
         int nextAttempt = existing.stream().map(QuizAttempt::getAttemptNo).max(Integer::compareTo).orElse(0) + 1;
-        LocalDateTime deadline = quiz.getDurationMinutes() == null ? quiz.getEndsAt()
+        LocalDateTime deadline = lateSubmissionPeriod && quiz.getDurationMinutes() == null
+                ? now.plusYears(100)
+                : quiz.getDurationMinutes() == null ? quiz.getEndsAt()
                 : now.plusMinutes(quiz.getDurationMinutes());
-        if (quiz.getEndsAt() != null && (deadline == null || deadline.isAfter(quiz.getEndsAt()))) {
+        if (!lateSubmissionPeriod && quiz.getEndsAt() != null
+                && (deadline == null || deadline.isAfter(quiz.getEndsAt()))) {
             deadline = quiz.getEndsAt();
         }
         QuizAttempt attempt = new QuizAttempt();
@@ -581,8 +612,10 @@ public class AssessmentServiceImpl implements AssessmentService {
         } catch (DuplicateKeyException exception) {
             return AssessmentResponseCodes.error("作答记录已创建，请刷新后重试");
         }
-        quiz.setStatus("IN_PROGRESS");
-        quizMapper.updateById(quiz);
+        if (!"ENDED".equals(quiz.getStatus())) {
+            quiz.setStatus("IN_PROGRESS");
+            quizMapper.updateById(quiz);
+        }
         return SaResult.data(toStartResult(quiz, attempt));
     }
 
@@ -924,7 +957,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         List<StudentQuestion> studentQuestions = questions.stream().map(question -> new StudentQuestion(
                 question.getQuestionId(), question.getType(), question.getStem(),
                 readJsonOptions(question.getOptionsSnapshot()), question.getScore())).toList();
-        return new StartResult(toAttempt(attempt), studentQuestions, LocalDateTime.now(), quiz.getAiEnabled());
+        boolean timed = quiz.getDurationMinutes() != null
+                || quiz.getEndsAt() != null && quiz.getEndsAt().equals(attempt.getDeadlineAt());
+        return new StartResult(toAttempt(attempt), studentQuestions, LocalDateTime.now(), quiz.getAiEnabled(), timed);
     }
 
     private QuizQuestion snapshotQuestion(com.tshh.classCore.assessment.entity.Quiz quiz,
@@ -980,7 +1015,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         return new com.tshh.classCore.assessment.entity.dto.AssessmentDtos.Quiz(
                 quiz.getId(), quiz.getCourseId(), quiz.getPaperId(), quiz.getTitle(), quiz.getStartsAt(),
                 quiz.getEndsAt(), quiz.getDurationMinutes(), quiz.getMaxAttempts(), quiz.getStatus(),
-                quiz.getResultsPublished(), quiz.getAiEnabled());
+                quiz.getResultsPublished(), quiz.getAiEnabled(), quiz.getAllowLateSubmission());
     }
 
     private Attempt toAttempt(QuizAttempt attempt) {
