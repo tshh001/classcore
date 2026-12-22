@@ -276,14 +276,16 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
   }
 
   .web-page-content {
-    padding: 18px 38px 44px;
+    padding: 18px 28px 36px;
   }
 
   .web-shell .web-main .web-page-content :deep(.app-shell) {
     width: 100%;
-    max-width: 1500px;
+    max-width: 1000px;
     min-height: calc(100vh - 130px);
-    padding: 24px 0 56px;
+    margin-right: auto;
+    margin-left: auto;
+    padding: 20px 0 40px;
   }
 
   :deep(.custom-tab-bar) {

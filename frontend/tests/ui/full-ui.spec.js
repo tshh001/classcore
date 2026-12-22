@@ -348,7 +348,7 @@ test.describe('Core user journeys', () => {
     expect(submitted).toMatchObject({ account: 'ui-student', captchaCode: '1234' })
   })
 
-  test('desktop pages use a left navigation rail and wide content area', async ({ page }) => {
+  test('desktop pages keep a compact content width without horizontal overflow', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await installApiMocks(page, 'student')
     await openPage(page, 'pages/home', 'student')
@@ -357,8 +357,10 @@ test.describe('Core user journeys', () => {
     const width = await page.locator('.app-shell').evaluate(element => element.getBoundingClientRect().width)
     const sidebarRight = await page.locator('.web-sidebar').evaluate(element => element.getBoundingClientRect().right)
     const mainLeft = await page.locator('.web-main').evaluate(element => element.getBoundingClientRect().left)
-    expect(width).toBeGreaterThan(760)
+    const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+    expect(width).toBeLessThanOrEqual(1000)
     expect(mainLeft).toBeGreaterThanOrEqual(sidebarRight)
+    expect(documentWidth).toBeLessThanOrEqual(1440)
   })
 
   test('desktop login uses a split landing layout', async ({ page }) => {
