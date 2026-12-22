@@ -15,7 +15,7 @@ const loading = votePage.loading
 const total = votePage.total
 const creating = ref(false)
 const optionsText = ref('')
-const form = reactive({ title: '', selectionMode: 'SINGLE' })
+const form = reactive({ title: '', selectionMode: 'SINGLE', startsAt: '', endsAt: '' })
 const canManage = computed(() => canManageCourse(course.value, 'vote.manage'))
 
 onLoad(options => { courseId.value = options.courseId || '' })
@@ -47,12 +47,24 @@ async function createVote() {
     await api.post(`/courses/${encodeURIComponent(courseId.value)}/votes`, {
       title: form.title.trim(),
       selectionMode: form.selectionMode,
-      options
+      options,
+      startsAt: form.startsAt || null,
+      endsAt: form.endsAt || null
     })
     form.title = ''
+    form.startsAt = ''
+    form.endsAt = ''
     optionsText.value = ''
     creating.value = false
     await load()
+  } catch (error) { notifyError(error) }
+}
+
+async function close(vote) {
+  try {
+    await api.post(`/votes/${encodeURIComponent(vote.id)}/close`)
+    await load()
+    uni.showToast({ title: '投票已结束', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
 
@@ -75,6 +87,7 @@ async function publish(vote) {
       <text class="vote-title">{{ vote.title }}</text>
       <view class="row-between"><text class="muted">{{ vote.endsAt ? `截止 ${vote.endsAt}` : '参与课程投票' }}</text><text class="arrow">↗</text></view>
       <button v-if="canManage && vote.status === 'DRAFT'" class="secondary-button publish-button" @tap.stop="publish(vote)">发布投票</button>
+      <button v-if="canManage && vote.status === 'OPEN'" class="secondary-button publish-button" @tap.stop="close(vote)">结束投票</button>
     </view>
     <view v-if="!votes.length" class="surface empty">目前没有课程投票。</view>
     <view class="pagination-control">
@@ -88,6 +101,8 @@ async function publish(vote) {
       <picker :range="['SINGLE', 'MULTIPLE']" @change="form.selectionMode = ['SINGLE', 'MULTIPLE'][Number($event.detail.value)]">
         <view class="form-input picker-value">选择方式：{{ form.selectionMode === 'SINGLE' ? '单选' : '多选' }}</view>
       </picker>
+      <input v-model="form.startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
+      <input v-model="form.endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <textarea v-model="optionsText" class="text-area" placeholder="每行一个选项，至少两项" />
       <button class="primary-button" @tap="createVote">保存并发布草稿</button>
     </view>

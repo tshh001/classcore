@@ -46,8 +46,11 @@ const course = {
   majorCode: major.code,
   classId: classes[0].id,
   classNumber: classes[0].classNumber,
+  semester: '2026 秋季',
   departmentId: department.id,
   status: 'PUBLISHED',
+  categoryId: courseCategories[0].id,
+  assessmentMethod: assessmentMethods[0].name,
   joinCode: 'ABCD2345',
   teacherId: 'ui-teacher',
   teacherName: '测试教师'
@@ -58,6 +61,7 @@ const pageCases = [
   { path: 'pages/home', title: '学习概览', role: 'student' },
   { path: 'pages/courses', title: '课程', role: 'student' },
   { path: 'pages/course-detail', title: '课程空间', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/course-edit', title: '编辑课程', role: 'teacher', query: 'courseId=ui-edit-course' },
   { path: 'pages/course-members', title: '课程成员', role: 'teacher', query: 'courseId=ui-course' },
   { path: 'pages/course-applications', title: '加入申请', role: 'teacher', query: 'courseId=ui-course' },
   { path: 'pages/quiz-list', title: '测验', role: 'student', query: 'courseId=ui-course' },
@@ -120,6 +124,8 @@ function mockData(method, path, role, query) {
     if (path === '/courses') return { id: 'ui-created-course' }
     if (method === 'PUT' && path === '/courses/ui-course/join-code') return { joinCode: 'WXYZ6789' }
     if (method === 'POST' && path === '/courses/ui-course/notifications') return { recipientCount: 1 }
+    if (method === 'POST' && path === '/votes/ui-vote/ballots') return {}
+    if (method === 'POST' && path === '/admin/backups') return { id: 'ui-backup', status: 'PENDING' }
     if (method === 'POST' && path === '/quizzes/ui-quiz/attempts') {
       return {
         attempt: { id: 'ui-attempt', quizId: 'ui-quiz', status: 'IN_PROGRESS', deadlineAt: new Date(Date.now() + 3600000).toISOString() },
@@ -175,13 +181,19 @@ function mockData(method, path, role, query) {
   if (path === '/courses') return pageResult([course])
   if (path.startsWith('/courses/')) {
     const segments = path.split('/').filter(Boolean)
-    return segments.length === 2 ? { ...course, id: segments[1] } : pageResult([])
+    return segments.length === 2
+      ? { ...course, id: segments[1], status: segments[1] === 'ui-edit-course' ? 'DRAFT' : course.status }
+      : pageResult([])
   }
   if (path.startsWith('/discussions/ui-discussion')) {
     return { id: 'ui-discussion', title: '课程讨论主题', content: '测试内容', status: 'OPEN' }
   }
   if (path.startsWith('/votes/ui-vote')) {
-    if (path.endsWith('/results')) return { totalVoters: 1, options: [] }
+    if (path.endsWith('/ballots/mine')) return []
+    if (path.endsWith('/results')) return {
+      totalVoters: 1,
+      options: [{ optionId: 'ui-vote-option', percentage: 100 }]
+    }
     return {
       id: 'ui-vote',
       title: '课程投票',
@@ -204,7 +216,8 @@ function mockData(method, path, role, query) {
   }
   if (path === '/admin/roles' || path === '/admin/permissions') return []
   if (/^\/admin\/roles\/[^/]+\/permissions$/.test(path)) return []
-  if (path === '/admin/backup-policy') return { enabled: false, retentionDays: 30 }
+  if (path === '/admin/backup-policy') return { enabled: false, cron: '0 0 2 * * *', retentionCount: 7 }
+  if (path === '/admin/backups') return pageResult([])
   if (path === '/admin/storage-policy') return { maxFileBytes: 10485760, allowedExtensions: [], retentionDays: 30 }
   if (path === '/admin/settings') return { defaultActivityMinutes: 60, reminderMinutesBefore: 10 }
   if (path.startsWith('/admin/statistics/overview')) return {}
@@ -459,6 +472,22 @@ test.describe('Core user journeys', () => {
     await expect(page.getByText('WXYZ6789', { exact: true })).toBeVisible()
   })
 
+  test('teacher can edit a draft course and save it as a draft', async ({ page }) => {
+    const calls = []
+    await installApiMocks(page, 'teacher')
+    page.on('request', request => {
+      if (request.method() === 'PUT' && request.url().includes('/courses/ui-edit-course')) {
+        calls.push(request.postDataJSON())
+      }
+    })
+    await openPage(page, 'pages/course-edit', 'teacher', 'courseId=ui-edit-course')
+    await page.locator('input').first().fill('修改后的课程名称')
+    await page.getByText('保存草稿', { exact: true }).click()
+
+    await expect.poll(() => calls.length).toBe(1)
+    expect(calls[0]).toMatchObject({ name: '修改后的课程名称', classId: classes[0].id })
+  })
+
   test('teacher can send a course notice to its members', async ({ page }) => {
     let submitted
     page.on('request', request => {
@@ -592,6 +621,7 @@ test.describe('Core user journeys', () => {
         submitted = request.postDataJSON()
       }
     })
+
     await installApiMocks(page, 'admin')
     await openPage(page, 'pages/admin', 'admin')
 
@@ -602,6 +632,21 @@ test.describe('Core user journeys', () => {
     await page.locator('.create-card .primary-button').click()
     await expect.poll(() => submitted).toBeTruthy()
     expect(submitted).toMatchObject({ title: '字典公告', type: announcementTypes[0].name })
+  })
+
+  test('administrator can create and monitor a full backup', async ({ page }) => {
+    const calls = []
+    await installApiMocks(page, 'admin')
+    page.on('request', request => {
+      if (request.url().includes('/admin/backups')) calls.push(`${request.method()} ${request.url()}`)
+    })
+    await openPage(page, 'pages/admin-tools', 'admin')
+    await page.getByText('备份恢复', { exact: true }).click()
+    await page.getByText('立即创建完整备份', { exact: true }).click()
+    await page.getByText('OK', { exact: true }).click()
+
+    await expect(page.getByText('备份任务 · PENDING')).toBeVisible()
+    expect(calls.some(call => call.startsWith('POST '))).toBe(true)
   })
 
   test('teacher controls quiz AI and student sees it only in an enabled attempt', async ({ page }) => {

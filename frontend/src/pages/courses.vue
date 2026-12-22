@@ -111,6 +111,15 @@ async function loadApplications(reset = false) {
   } catch (error) { notifyError(error) }
 }
 
+async function withdrawApplication(application) {
+  try {
+    await api.delete(`/course-join-applications/${encodeURIComponent(application.id)}`)
+    applications.value = applications.value.filter(item => item.id !== application.id)
+    applicationTotal.value = Math.max(0, applicationTotal.value - 1)
+    uni.showToast({ title: '已撤回加入申请', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
 async function searchByName() {
   courseCode.value = ''
   searchedCourseCode.value = ''
@@ -276,7 +285,10 @@ function statusLabel(status) {
           <text class="application-title">{{ application.courseName || application.courseId }}</text>
           <text class="muted">{{ application.classNumber ? `${application.classNumber}班 · ` : '' }}{{ application.createdAt }}</text>
         </view>
-        <text :class="['application-status', { approved: application.status === 'APPROVED' }]">{{ application.status === 'PENDING' ? '待审核' : application.status === 'APPROVED' ? '已通过' : application.status === 'REJECTED' ? '未通过' : application.status }}</text>
+        <view class="application-actions">
+          <text :class="['application-status', { approved: application.status === 'APPROVED' }]">{{ application.status === 'PENDING' ? '待审核' : application.status === 'APPROVED' ? '已通过' : application.status === 'REJECTED' ? '未通过' : application.status === 'WITHDRAWN' ? '已撤回' : application.status }}</text>
+          <button v-if="application.status === 'PENDING'" class="secondary-button" @tap.stop="withdrawApplication(application)">撤回</button>
+        </view>
       </view>
       <view class="pagination-control">
         <button v-if="applicationHasMore" class="secondary-button" :loading="applicationLoading" @tap="loadApplications()">加载更多申请</button>
@@ -375,5 +387,7 @@ function statusLabel(status) {
 .application-row .muted { display: block; margin-top: 5rpx; color: #999b93; font-size: 15rpx; }
 .application-status { color: var(--clay); font-size: 17rpx; }
 .application-status.approved { color: #5a705e; }
+.application-actions { display: flex; align-items: center; gap: 10rpx; }
+.application-actions button { min-height: 54rpx; padding: 0 16rpx; font-size: 16rpx; }
 @media screen and (min-width: 768px) { .courses-page { max-width: 760px; } .course-list { display: grid; grid-template-columns: repeat(2, 1fr); } }
 </style>

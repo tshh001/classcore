@@ -63,6 +63,11 @@ public class VoteController {
         return voteService.vote(voteId, request);
     }
 
+    @GetMapping("/votes/{voteId}/ballots/mine")
+    public SaResult myBallot(@PathVariable("voteId") String voteId) {
+        return voteService.myBallot(voteId);
+    }
+
     @GetMapping("/votes/{voteId}/results")
     public SaResult results(@PathVariable("voteId") String voteId) {
         return voteService.results(voteId);

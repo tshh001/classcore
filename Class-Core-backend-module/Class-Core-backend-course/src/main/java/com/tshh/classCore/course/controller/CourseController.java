@@ -72,6 +72,11 @@ public class CourseController {
         return courseService.archive(courseId);
     }
 
+    @PostMapping("/courses/{courseId}/restore")
+    public SaResult restore(@PathVariable("courseId") String courseId) {
+        return courseService.restore(courseId);
+    }
+
     @PutMapping("/courses/{courseId}/join-code")
     public SaResult refreshJoinCode(@PathVariable("courseId") String courseId) {
         return courseService.refreshJoinCode(courseId);
@@ -85,6 +90,11 @@ public class CourseController {
     @GetMapping("/course-join-applications/mine")
     public SaResult myApplications(@Valid @ModelAttribute PageEntity<?> pageBean) {
         return courseService.myApplications(pageBean.getPageNum(), pageBean.getPageSize());
+    }
+
+    @DeleteMapping("/course-join-applications/{applicationId}")
+    public SaResult withdrawApplication(@PathVariable("applicationId") String applicationId) {
+        return courseService.withdrawApplication(applicationId);
     }
 
     @GetMapping("/courses/{courseId}/join-applications")

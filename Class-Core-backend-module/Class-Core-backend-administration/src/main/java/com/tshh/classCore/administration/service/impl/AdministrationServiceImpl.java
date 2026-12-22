@@ -223,6 +223,11 @@ public class AdministrationServiceImpl implements AdministrationService {
         }
         SysUser user = userMapper.selectById(userId);
         if (user == null) return AdministrationResponseCodes.error("用户不存在");
+        if (request.getStatus() == 0
+                && courseMapper.selectCount(new QueryWrapper<Course>()
+                .eq("teacher_id", userId).ne("status", "ARCHIVED")) > 0) {
+            return AdministrationResponseCodes.error("请先归档该教师负责的非归档课程，再停用账号");
+        }
         user.setStatus(request.getStatus());
         user.setUpdatedAt(LocalDateTime.now());
         if (userMapper.updateById(user) != 1) return AdministrationResponseCodes.error("更新用户状态失败");
@@ -515,6 +520,7 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (!isAdmin()) return forbidden();
         if (!validPage(pageNum, pageSize)) return AdministrationResponseCodes.error("分页参数无效");
         QueryWrapper<Course> query = new QueryWrapper<Course>().orderByDesc("created_at", "id");
+        query.ne("teacher_id", StpUtil.getLoginIdAsString());
         String normalized = normalizeStatus(status, List.of("PENDING_REVIEW", "PUBLISHED", "REJECTED", "DRAFT"));
         if (!blank(status) && normalized == null) return AdministrationResponseCodes.error("课程状态无效");
         if (normalized != null) query.eq("status", normalized);
@@ -529,6 +535,9 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (!isAdmin()) return forbidden();
         Course course = courseMapper.selectById(courseId);
         if (course == null) return AdministrationResponseCodes.error("课程不存在");
+        if (StpUtil.getLoginIdAsString().equals(course.getTeacherId())) {
+            return AdministrationResponseCodes.error("不能审核自己创建的课程");
+        }
         if (!"PENDING_REVIEW".equals(course.getStatus())) return AdministrationResponseCodes.error("课程当前不在待审核状态");
         String status = request == null ? null : request.getStatus();
         if (status == null || !List.of("PUBLISHED", "REJECTED").contains(status)) {
@@ -563,7 +572,7 @@ public class AdministrationServiceImpl implements AdministrationService {
         String normalized = normalizeStatus(status, List.of("PENDING", "APPROVED", "REJECTED"));
         if (!blank(status) && normalized == null) return AdministrationResponseCodes.error("审核状态无效");
         QueryWrapper<Question> query = new QueryWrapper<Question>().eq("scope", "SHARED")
-                .orderByDesc("created_at", "id");
+                .ne("owner_id", StpUtil.getLoginIdAsString()).orderByDesc("created_at", "id");
         if (normalized != null) query.eq("review_status", normalized);
         IPage<Question> page = questionMapper.selectPage(new Page<>(pageNum, pageSize), query);
         List<Question> result = page.getRecords();
@@ -577,6 +586,9 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (!isAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AdministrationResponseCodes.error("题目不存在");
+        if (StpUtil.getLoginIdAsString().equals(question.getOwnerId())) {
+            return AdministrationResponseCodes.error("不能审核自己创建的题目");
+        }
         if (!"SHARED".equals(question.getScope()) || !"PENDING".equals(question.getReviewStatus())) {
             return AdministrationResponseCodes.error("题目当前不在待审核状态");
         }
@@ -665,12 +677,15 @@ public class AdministrationServiceImpl implements AdministrationService {
         String status = request == null ? null : normalizeStatus(request.getStatus(),
                 List.of("PENDING", "IN_PROGRESS", "REPLIED", "CLOSED"));
         if (status == null) return AdministrationResponseCodes.error("反馈状态无效");
+        if (!feedbackTransitionAllowed(item.getStatus(), status)) {
+            return AdministrationResponseCodes.error("反馈状态不能从 " + item.getStatus() + " 变更为 " + status);
+        }
         if ("REPLIED".equals(status) && blank(request.getReply())) return AdministrationResponseCodes.error("已回复状态必须填写回复内容");
         if (request.getReply() != null && request.getReply().length() > 10000) return AdministrationResponseCodes.error("回复内容过长");
         String previousStatus = item.getStatus();
         String previousReply = item.getReply();
         item.setStatus(status);
-        item.setReply(blankToNull(request.getReply()));
+        if (request.getReply() != null) item.setReply(blankToNull(request.getReply()));
         if (feedbackMapper.updateById(item) != 1) {
             return AdministrationResponseCodes.error("处理反馈失败");
         }
@@ -1269,6 +1284,17 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (blank(status)) return null;
         String normalized = status.trim().toUpperCase();
         return allowed.contains(normalized) ? normalized : null;
+    }
+
+    private boolean feedbackTransitionAllowed(String current, String next) {
+        if (Objects.equals(current, next)) return true;
+        return switch (current) {
+            case "PENDING" -> List.of("IN_PROGRESS", "REPLIED", "CLOSED").contains(next);
+            case "IN_PROGRESS" -> List.of("REPLIED", "CLOSED").contains(next);
+            case "REPLIED" -> "CLOSED".equals(next);
+            case "CLOSED" -> false;
+            default -> false;
+        };
     }
 
     private <T> T readSetting(String key, Class<T> type) {

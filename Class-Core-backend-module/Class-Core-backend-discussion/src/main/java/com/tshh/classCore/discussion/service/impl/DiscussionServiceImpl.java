@@ -34,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -226,11 +228,25 @@ public class DiscussionServiceImpl implements DiscussionService {
             return forbidden();
         }
         List<DiscussionPost> posts = postMapper.selectList(new QueryWrapper<DiscussionPost>()
-                .eq("discussion_id", discussionId).select("id"));
+                .eq("discussion_id", discussionId).select("id", "parent_id"));
         List<String> postIds = posts.stream().map(DiscussionPost::getId).toList();
         if (!postIds.isEmpty()) {
             likeMapper.delete(new QueryWrapper<DiscussionPostLike>().in("post_id", postIds));
-            postMapper.delete(new QueryWrapper<DiscussionPost>().in("id", postIds));
+            Set<String> remaining = new HashSet<>(postIds);
+            while (!remaining.isEmpty()) {
+                Set<String> parentIds = posts.stream()
+                        .map(DiscussionPost::getParentId)
+                        .filter(parentId -> parentId != null && remaining.contains(parentId))
+                        .collect(java.util.stream.Collectors.toSet());
+                List<String> leaves = remaining.stream().filter(id -> !parentIds.contains(id)).toList();
+                if (leaves.isEmpty()) {
+                    throw new IllegalStateException("Discussion post replies contain a cycle");
+                }
+                if (postMapper.delete(new QueryWrapper<DiscussionPost>().in("id", leaves)) != leaves.size()) {
+                    throw new IllegalStateException("Failed to delete discussion posts");
+                }
+                remaining.removeAll(leaves);
+            }
         }
         return discussionMapper.deleteById(discussionId) == 1 ? SaResult.ok() : DiscussionResponseCodes.error("删除研讨失败");
     }

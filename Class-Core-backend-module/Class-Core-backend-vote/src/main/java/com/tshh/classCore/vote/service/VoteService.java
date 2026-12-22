@@ -24,5 +24,7 @@ public interface VoteService {
 
     SaResult vote(String voteId, Ballot request);
 
+    SaResult myBallot(String voteId);
+
     SaResult results(String voteId);
 }

@@ -2,6 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { ref } from 'vue'
 import { api } from '../services/api'
+import { reportContent } from '../services/content-report'
 import { notifyError, requireSession } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
 
@@ -78,7 +79,10 @@ async function toggleLike(post) {
       <view v-for="post in posts" :key="post.id" class="surface post-card">
         <view class="row-between"><text class="display-name">{{ post.displayName || '课程成员' }}</text><text class="post-date">{{ post.createdAt }}</text></view>
         <text class="post-copy">{{ post.content }}</text>
-        <text class="like-action" @tap="toggleLike(post)">{{ post.liked ? '♥' : '♡' }} {{ post.likeCount || 0 }} 赞同</text>
+        <view class="post-actions">
+          <text class="like-action" @tap="toggleLike(post)">{{ post.liked ? '♥' : '♡' }} {{ post.likeCount || 0 }} 赞同</text>
+          <text class="report-action" @tap="reportContent('DISCUSSION_POST', post.id)">举报</text>
+        </view>
       </view>
       <view v-if="!posts.length" class="surface empty">做第一个分享想法的人。</view>
       <view class="pagination-control">
@@ -111,6 +115,8 @@ async function toggleLike(post) {
 .display-name { color: #465148; font-size: 20rpx; font-weight: 600; }
 .post-copy { display: block; margin: 13rpx 0; color: #5b625b; font-size: 21rpx; line-height: 1.6; white-space: pre-wrap; }
 .like-action { color: #a4614c; font-size: 18rpx; }
+.post-actions { display: flex; align-items: center; gap: 18rpx; }
+.report-action { color: #8b8f87; font-size: 17rpx; }
 .empty { padding: 32rpx; color: #91958d; text-align: center; }
 .composer { margin-top: 20rpx; padding: 16rpx; }
 .text-area { width: auto; min-height: 150rpx; padding: 12rpx; font-size: 20rpx; }

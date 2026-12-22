@@ -29,9 +29,13 @@ const paperHasMore = paperPage.hasMore
 const paperLoading = paperPage.loading
 const course = ref(null)
 const creating = ref(false)
+const editingQuizId = ref('')
 const title = ref('')
 const paperIndex = ref(-1)
 const duration = ref('')
+const maxAttempts = ref('1')
+const startsAt = ref('')
+const endsAt = ref('')
 const aiEnabled = ref(false)
 const allowLateSubmission = ref(false)
 const aiPanelOpen = ref(false)
@@ -96,10 +100,41 @@ async function load(reset = true) {
 }
 
 async function beginCreate() {
+  if (creating.value) {
+    creating.value = false
+    editingQuizId.value = ''
+    return
+  }
+  resetQuizForm()
   creating.value = !creating.value
   if (!creating.value || papers.value.length) return
   try {
     await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)), true)
+  } catch (error) { notifyError(error) }
+}
+
+async function beginEdit(quiz) {
+  try {
+    if (!papers.value.length) {
+      await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)), true)
+    }
+    let pagesLoaded = 0
+    while (paperHasMore.value && pagesLoaded < 100 && !papers.value.some(paper => paper.id === quiz.paperId)) {
+      await loadMorePapers()
+      pagesLoaded++
+    }
+    const index = papers.value.findIndex(paper => paper.id === quiz.paperId)
+    if (index < 0) return uni.showToast({ title: '原试卷当前不可用，无法编辑测验', icon: 'none' })
+    editingQuizId.value = quiz.id
+    title.value = quiz.title || ''
+    paperIndex.value = index
+    duration.value = quiz.durationMinutes ? String(quiz.durationMinutes) : ''
+    maxAttempts.value = String(quiz.maxAttempts || 1)
+    startsAt.value = quiz.startsAt || ''
+    endsAt.value = quiz.endsAt || ''
+    aiEnabled.value = Boolean(quiz.aiEnabled)
+    allowLateSubmission.value = Boolean(quiz.allowLateSubmission)
+    creating.value = true
   } catch (error) { notifyError(error) }
 }
 
@@ -125,23 +160,39 @@ async function createQuiz() {
     return uni.showToast({ title: '请填写标题并选择试卷', icon: 'none' })
   }
   try {
-    await api.post(`/courses/${encodeURIComponent(courseId.value)}/quizzes`, {
+    const payload = {
       title: title.value.trim(),
       paperId: paper.id,
       durationMinutes: duration.value ? Number(duration.value) : null,
-      maxAttempts: 1,
+      maxAttempts: maxAttempts.value ? Number(maxAttempts.value) : null,
+      startsAt: startsAt.value || null,
+      endsAt: endsAt.value || null,
       aiEnabled: aiEnabled.value,
       allowLateSubmission: allowLateSubmission.value
-    })
-    title.value = ''
-    duration.value = ''
-    aiEnabled.value = false
-    allowLateSubmission.value = false
-    paperIndex.value = -1
+    }
+    if (editingQuizId.value) {
+      await api.put(`/quizzes/${encodeURIComponent(editingQuizId.value)}`, payload)
+    } else {
+      await api.post(`/courses/${encodeURIComponent(courseId.value)}/quizzes`, payload)
+    }
+    const wasEditing = Boolean(editingQuizId.value)
+    resetQuizForm()
     creating.value = false
     await load()
-    uni.showToast({ title: '测验草稿已创建', icon: 'success' })
+    uni.showToast({ title: wasEditing ? '测验草稿已更新' : '测验草稿已创建', icon: 'success' })
   } catch (error) { notifyError(error) }
+}
+
+function resetQuizForm() {
+  editingQuizId.value = ''
+  title.value = ''
+  paperIndex.value = -1
+  duration.value = ''
+  maxAttempts.value = '1'
+  startsAt.value = ''
+  endsAt.value = ''
+  aiEnabled.value = false
+  allowLateSubmission.value = false
 }
 
 async function askCourseAi() {
@@ -318,6 +369,7 @@ function label(status) {
         <text v-if="quiz.aiEnabled && canUseAi" class="ai-badge">AI 辅助已开放</text>
         <view class="quiz-meta"><text class="quiz-duration">{{ quiz.durationMinutes ? `${quiz.durationMinutes} 分钟` : '不限时' }}</text><text class="quiz-time">{{ quiz.startsAt || '开放时间未设置' }}</text></view>
         <view class="quiz-actions">
+          <button v-if="isManager && quiz.status === 'DRAFT'" class="secondary-button" @tap="beginEdit(quiz)">编辑草稿</button>
           <button v-if="isManager && quiz.status === 'DRAFT'" class="primary-button" @tap="publish(quiz)">发布测验</button>
           <button v-else-if="!isManager && (quiz.status === 'PUBLISHED' || quiz.status === 'IN_PROGRESS')" class="primary-button" @tap="start(quiz)">进入测验</button>
           <button v-if="!isManager && quiz.status === 'ENDED' && quiz.allowLateSubmission && !quiz.resultsPublished" class="primary-button" @tap="start(quiz)">补交作答</button>
@@ -382,7 +434,7 @@ function label(status) {
 
     <button v-if="isManager" class="primary-button create-toggle" @tap="beginCreate">{{ creating ? '收起' : '＋ 创建测验' }}</button>
     <view v-if="creating" class="surface create-card">
-      <text class="form-title">新建测验草稿</text>
+      <text class="form-title">{{ editingQuizId ? '编辑测验草稿' : '新建测验草稿' }}</text>
       <input v-model="title" class="form-input" placeholder="测验名称" maxlength="200" />
       <picker :range="papers" range-key="name" @change="paperIndex = Number($event.detail.value)">
         <view class="form-input picker-value">{{ paperIndex >= 0 ? papers[paperIndex]?.name : '选择一份试卷' }}</view>
@@ -391,12 +443,15 @@ function label(status) {
         <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
       </view>
       <input v-model="duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
+      <input v-model="maxAttempts" class="form-input" type="number" placeholder="最多作答次数（默认 1）" />
+      <input v-model="startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
+      <input v-model="endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <view v-if="canTeachAi" class="switch-row">
         <view><text class="switch-title">允许学生使用 AI 辅助</text><text class="muted">仅对本测验生效，关闭时学生答题页不显示 AI。</text></view>
         <switch :checked="aiEnabled" color="#57705d" @change="aiEnabled = $event.detail.value" />
       </view>
       <view class="switch-row">
-        <view><text class="switch-title">允许截止后补交</text><text class="muted">学生可在截止或结束后开始新的作答；仍受作答次数限制，公布成绩后关闭。</text></view>
+        <view><text class="switch-title">允许截止后补交</text><text class="muted">补交阶段额外允许一次作答；公布成绩后关闭。</text></view>
         <switch :checked="allowLateSubmission" color="#57705d" @change="allowLateSubmission = $event.detail.value" />
       </view>
       <button class="primary-button" @tap="createQuiz">保存草稿</button>

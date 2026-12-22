@@ -3,6 +3,7 @@ const routes = Object.freeze({
   home: { path: '/pages/home', tab: true },
   courses: { path: '/pages/courses', tab: true },
   courseDetail: { path: '/pages/course-detail' },
+  courseEdit: { path: '/pages/course-edit' },
   courseMembers: { path: '/pages/course-members' },
   courseApplications: { path: '/pages/course-applications' },
   quizList: { path: '/pages/quiz-list' },

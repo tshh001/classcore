@@ -23,6 +23,7 @@ const baseActivities = [
 const canManage = computed(() => canManageCourse(course.value))
 const canSubmitReview = computed(() => canManageCourse(course.value, 'course.review'))
 const canArchive = computed(() => canManageCourse(course.value, 'course.archive'))
+const canRestore = computed(() => canManageCourse(course.value, 'course.manage'))
 const canManageMembers = computed(() => canManageCourse(course.value, 'course.members.manage'))
 const canViewApplications = computed(() => canManageCourse(course.value, 'course.applications.manage'))
 const canManageNotifications = computed(() => canManageCourse(course.value, 'notification.manage'))
@@ -71,6 +72,13 @@ async function archiveCourse() {
     await api.post(`/courses/${encodeURIComponent(courseId.value)}/archive`)
     course.value.status = 'ARCHIVED'
     uni.showToast({ title: '课程已归档，历史数据已保留', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function restoreCourse() {
+  try {
+    course.value = await api.post(`/courses/${encodeURIComponent(courseId.value)}/restore`)
+    uni.showToast({ title: '课程已恢复为草稿，重新发布前需提交审核', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
 
@@ -143,8 +151,10 @@ async function sendCourseNotice() {
       </view>
 
       <view v-if="canManage" class="management-row">
+        <button v-if="['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="navigate('courseEdit', { courseId: courseId })">编辑课程</button>
         <button v-if="canSubmitReview && ['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="submitReview">提交审核</button>
-        <button v-if="canArchive && course.status !== 'ARCHIVED'" class="secondary-button" @tap="archiveCourse">归档课程</button>
+        <button v-if="canArchive && ['DRAFT', 'PUBLISHED', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="archiveCourse">归档课程</button>
+        <button v-if="canRestore && course.status === 'ARCHIVED'" class="secondary-button" @tap="restoreCourse">恢复为草稿</button>
         <button v-if="canManageMembers" class="secondary-button" @tap="managePeople">成员管理</button>
         <button v-if="canViewApplications" class="secondary-button" @tap="viewApplications">加入申请</button>
       </view>

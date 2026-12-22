@@ -3,6 +3,7 @@ package com.tshh.classCore.course.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.util.SaResult;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tshh.auth.entity.SysUser;
 import com.tshh.auth.mapper.SysUserMapper;
@@ -192,6 +193,82 @@ class CourseServiceImplTest {
     }
 
     @Test
+    void archivedCourseCanOnlyBeRestoredAsDraft() {
+            Course course = new Course();
+            course.setId("course-id");
+            course.setTeacherId("teacher-id");
+            course.setStatus("ARCHIVED");
+            when(courseMapper.selectById("course-id")).thenReturn(course);
+            when(courseMapper.updateById(course)).thenReturn(1);
+
+            try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+                stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+                stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+                stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+                SaResult result = courseService.restore("course-id");
+
+                assertEquals(200, result.getCode());
+            }
+
+            assertEquals("DRAFT", course.getStatus());
+            verify(courseMapper).updateById(course);
+        }
+
+        @Test
+        void archivedCourseCannotApprovePendingJoinApplications() {
+            Course course = new Course();
+            course.setId("course-id");
+            course.setTeacherId("teacher-id");
+            course.setStatus("ARCHIVED");
+            when(courseMapper.selectById("course-id")).thenReturn(course);
+            CourseJoinApplication request = new CourseJoinApplication();
+            request.setStatus("APPROVED");
+
+            try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+                stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+                stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+                stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+                SaResult result = courseService.reviewApplication(
+                        "course-id", "application-id", request);
+
+                assertNotEquals(200, result.getCode());
+            }
+
+            verify(applicationMapper, never()).selectOne(any(QueryWrapper.class));
+            verify(memberMapper, never()).insert(any(CourseMember.class));
+        }
+
+        @Test
+        void studentCanWithdrawOwnPendingJoinApplication() {
+            when(applicationMapper.update(org.mockito.ArgumentMatchers.isNull(), any(UpdateWrapper.class))).thenReturn(1);
+
+            try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+                stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+
+                SaResult result = courseService.withdrawApplication("application-id");
+
+                assertEquals(200, result.getCode());
+            }
+
+            verify(applicationMapper).update(org.mockito.ArgumentMatchers.isNull(), any(UpdateWrapper.class));
+        }
+
+        @Test
+        void cannotWithdrawApplicationWhenItIsNotPendingOrOwned() {
+            when(applicationMapper.update(org.mockito.ArgumentMatchers.isNull(), any(UpdateWrapper.class))).thenReturn(0);
+
+            try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+                stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("other-student");
+
+                SaResult result = courseService.withdrawApplication("application-id");
+
+                assertNotEquals(200, result.getCode());
+            }
+        }
+
+    @Test
     void acceptsJoinCodeWhenStudentBelongsToAnotherAdministrativeClass() {
         Course course = courseRequest("081200", "0812");
         course.setId("course-id");
@@ -256,6 +333,7 @@ class CourseServiceImplTest {
         course.setId("course-id");
         course.setName("数学");
         course.setTeacherId("teacher-id");
+        course.setStatus("PUBLISHED");
         CourseJoinApplication application = new CourseJoinApplication();
         application.setId("application-id");
         application.setCourseId("course-id");

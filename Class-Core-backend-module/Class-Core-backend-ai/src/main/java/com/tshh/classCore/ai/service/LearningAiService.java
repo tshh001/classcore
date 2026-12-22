@@ -169,7 +169,8 @@ public class LearningAiService {
                     JOIN quiz_attempt_answer qaa ON qaa.attempt_id = qa.id
                     JOIN quiz_question qq ON qq.id = qaa.quiz_question_id
                     WHERE qa.user_id = ? AND q.course_id = ?
-                      AND qa.status IN ('SUBMITTED','PENDING_GRADING','GRADED')
+                      AND q.results_published = TRUE
+                      AND qa.status IN ('SUBMITTED','GRADED')
                       AND qaa.score IS NOT NULL AND qq.score IS NOT NULL
                       AND qaa.score < qq.score
                     ORDER BY qa.submitted_at DESC
