@@ -20,6 +20,8 @@ public interface AssessmentService {
 
     SaResult updateKnowledgePoint(String pointId, KnowledgePoint request);
 
+    SaResult deleteKnowledgePoint(String pointId);
+
     SaResult questions(Long pageNum, Long pageSize, String courseId, String type, String knowledgePointId, String scope);
 
     SaResult createQuestion(QuestionInput request);

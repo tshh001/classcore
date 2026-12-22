@@ -42,6 +42,11 @@ public class NotificationController {
         return notificationService.markRead(notificationId);
     }
 
+    @PutMapping("/notifications/read-all")
+    public SaResult markAllRead() {
+        return notificationService.markAllRead();
+    }
+
     @GetMapping("/heartbeat")
     public SaResult heartbeat(@RequestParam(value = "limit", defaultValue = "20") Long limit) {
         return notificationService.heartbeat(limit);

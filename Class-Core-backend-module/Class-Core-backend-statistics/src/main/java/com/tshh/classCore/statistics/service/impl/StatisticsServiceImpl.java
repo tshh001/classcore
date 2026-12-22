@@ -44,6 +44,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -187,11 +188,31 @@ public class StatisticsServiceImpl implements StatisticsService {
         }
         List<Course> courses = courseMapper.selectList(courseQuery);
         if (courses.isEmpty()) {
-            return SaResult.data(new Overview(0L, 0L, 0L, BigDecimal.ZERO));
+            return SaResult.data(new Overview(0L, 0L, 0L, BigDecimal.ZERO, List.of()));
         }
+        Overview totals = overviewMetrics(courses);
+        Map<DepartmentSemesterKey, List<Course>> grouped = new LinkedHashMap<>();
+        for (Course course : courses) {
+            DepartmentSemesterKey key = new DepartmentSemesterKey(course.getDepartmentId(), course.getSemester());
+            grouped.computeIfAbsent(key, unused -> new ArrayList<>()).add(course);
+        }
+        List<DepartmentSemesterOverview> breakdown = grouped.entrySet().stream().map(entry -> {
+            Overview group = overviewMetrics(entry.getValue());
+            return new DepartmentSemesterOverview(entry.getKey().departmentId(), entry.getKey().semester(),
+                    group.courseCount(), group.activityCount(), group.participantCount(), group.participationRate());
+        }).toList();
+        return SaResult.data(new Overview(totals.courseCount(), totals.activityCount(), totals.participantCount(),
+                totals.participationRate(), breakdown));
+    }
+
+    private Overview overviewMetrics(List<Course> courses) {
         List<String> courseIds = courses.stream().map(Course::getId).toList();
-        long memberSlots = memberMapper.selectCount(new QueryWrapper<CourseMember>()
-                .in("course_id", courseIds).eq("status", ACTIVE_MEMBER));
+        Set<String> activeMembers = new HashSet<>();
+        memberMapper.selectList(new QueryWrapper<CourseMember>()
+                        .in("course_id", courseIds).eq("status", ACTIVE_MEMBER)
+                        .select("course_id", "user_id"))
+                .forEach(member -> activeMembers.add(member.getCourseId() + ":" + member.getUserId()));
+        long memberSlots = activeMembers.size();
         List<String> discussionIds = discussionMapper.selectList(new QueryWrapper<Discussion>()
                         .in("course_id", courseIds).ne("status", "DRAFT").select("id")).stream()
                 .map(Discussion::getId).toList();
@@ -237,11 +258,14 @@ public class StatisticsServiceImpl implements StatisticsService {
                     .select("quiz_id", "user_id").isNotNull("submitted_at")).forEach(attempt -> participants.add(
                     quizCourses.get(attempt.getQuizId()) + ":" + attempt.getUserId()));
         }
+        participants.retainAll(activeMembers);
         BigDecimal participationRate = memberSlots == 0 ? BigDecimal.ZERO
                 : BigDecimal.valueOf(participants.size() * 100.0 / memberSlots).setScale(2, RoundingMode.HALF_UP);
-        return SaResult.data(new Overview((long) courses.size(), activityCount, (long) participants.size(),
-                participationRate));
+        return new Overview((long) courses.size(), activityCount, (long) participants.size(),
+                participationRate, List.of());
     }
+
+    private record DepartmentSemesterKey(String departmentId, String semester) {}
 
     private List<KnowledgeStat> knowledgeStats(String courseId, List<String> quizIds) {
         if (quizIds.isEmpty()) {

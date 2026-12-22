@@ -20,6 +20,7 @@ const quizHasMore = quizPage.hasMore
 const quizLoading = quizPage.loading
 const quizTotal = quizPage.total
 const attemptPages = reactive({})
+const gradeCorrectionRequests = ref([])
 const wrongQuestions = wrongQuestionPage.items
 const wrongHasMore = wrongQuestionPage.hasMore
 const wrongLoading = wrongQuestionPage.loading
@@ -96,6 +97,15 @@ async function load(reset = true) {
       api.get(`/courses/${encodeURIComponent(courseId.value)}`)
     ])
     course.value = courseInfo
+    if (isManager.value) {
+      const requests = await api.get(pagedUrl('/teacher/grade-corrections', 1, 100, {
+        courseId: courseId.value,
+        status: 'PENDING'
+      }))
+      gradeCorrectionRequests.value = requests?.data || []
+    } else {
+      gradeCorrectionRequests.value = []
+    }
   } catch (error) { notifyError(error) }
 }
 
@@ -129,7 +139,7 @@ async function beginEdit(quiz) {
     title.value = quiz.title || ''
     paperIndex.value = index
     duration.value = quiz.durationMinutes ? String(quiz.durationMinutes) : ''
-    maxAttempts.value = String(quiz.maxAttempts || 1)
+    maxAttempts.value = quiz.maxAttempts == null ? '' : String(quiz.maxAttempts)
     startsAt.value = quiz.startsAt || ''
     endsAt.value = quiz.endsAt || ''
     aiEnabled.value = Boolean(quiz.aiEnabled)
@@ -317,6 +327,15 @@ function openGrading(quiz, attempt) {
   navigate('quizAttempt', { quizId: quiz.id, attemptId: attempt.id, grade: 1 })
 }
 
+function openGradeCorrection(request) {
+  navigate('quizAttempt', {
+    quizId: request.quizId,
+    attemptId: request.attemptId,
+    grade: 1,
+    correctionRequestId: request.id
+  })
+}
+
 async function start(quiz) {
   try {
     const started = await api.post(`/quizzes/${encodeURIComponent(quiz.id)}/attempts`)
@@ -361,6 +380,14 @@ function label(status) {
     <template v-else>
     <view v-if="isManager" class="bank-link surface" @tap="navigate('questionBank', { courseId })">
       <view><text class="bank-title">题库与试卷</text><text class="muted">管理题目，组织练习</text></view><text class="arrow">↗</text>
+    </view>
+    <view v-if="isManager && gradeCorrectionRequests.length" class="surface correction-inbox">
+      <text class="section-title">待处理成绩更正</text>
+      <view v-for="request in gradeCorrectionRequests" :key="request.id" class="correction-request">
+        <text class="bank-title">{{ request.quizTitle }} · {{ request.studentName || request.studentId }}</text>
+        <text class="muted">{{ request.reason }}</text>
+        <button class="secondary-button" @tap="openGradeCorrection(request)">核验并更正成绩</button>
+      </view>
     </view>
     <view class="quiz-list">
       <view v-for="(quiz, index) in quizzes" :key="quiz.id" class="surface quiz-card">
@@ -443,7 +470,7 @@ function label(status) {
         <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
       </view>
       <input v-model="duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
-      <input v-model="maxAttempts" class="form-input" type="number" placeholder="最多作答次数（默认 1）" />
+      <input v-model="maxAttempts" class="form-input" type="number" placeholder="最多作答次数（留空不限）" />
       <input v-model="startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <input v-model="endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <view v-if="canTeachAi" class="switch-row">
@@ -479,6 +506,9 @@ function label(status) {
 .arrow { color: var(--clay); font-size: 30rpx; }
 .quiz-list { display: flex; flex-direction: column; gap: 13rpx; margin-top: 22rpx; }
 .quiz-card { position: relative; overflow: hidden; padding: 21rpx; border-radius: 19rpx 19rpx 19rpx 6rpx; }
+.correction-inbox { margin: 14rpx 0; padding: 18rpx; }
+.correction-request { padding: 12rpx 0; border-top: 1rpx solid #e8e5dc; }
+.correction-request .secondary-button { margin-top: 9rpx; }
 .quiz-card::before { position: absolute; top: 0; bottom: 0; left: 0; width: 5rpx; background: #849382; content: ""; }
 .quiz-card:nth-child(3n + 2)::before { background: #aa8068; }
 .quiz-card:nth-child(3n + 3)::before { background: #b19d70; }

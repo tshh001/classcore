@@ -49,6 +49,7 @@ class AssessmentLateSubmissionTest {
         QuizQuestionMapper questionMapper = mock(QuizQuestionMapper.class);
         AssessmentServiceImpl service = service(quizMapper, attemptMapper, memberMapper, questionMapper);
         when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(quizMapper.selectOne(any())).thenReturn(quiz);
         when(courseMapper.selectById("course")).thenReturn(course);
         when(memberMapper.selectCount(any())).thenReturn(1L);
         when(attemptMapper.selectList(any())).thenReturn(List.of(active));
@@ -82,6 +83,7 @@ class AssessmentLateSubmissionTest {
         QuizQuestionMapper questionMapper = mock(QuizQuestionMapper.class);
         AssessmentServiceImpl service = service(quizMapper, attemptMapper, memberMapper, questionMapper);
         when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(quizMapper.selectOne(any())).thenReturn(quiz);
         when(courseMapper.selectById("course")).thenReturn(course);
         when(memberMapper.selectCount(any())).thenReturn(1L);
         when(attemptMapper.selectList(any())).thenReturn(List.of());
@@ -126,6 +128,7 @@ class AssessmentLateSubmissionTest {
         QuizQuestionMapper questionMapper = mock(QuizQuestionMapper.class);
         AssessmentServiceImpl service = service(quizMapper, attemptMapper, memberMapper, questionMapper);
         when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(quizMapper.selectOne(any())).thenReturn(quiz);
         when(courseMapper.selectById("course")).thenReturn(course);
         when(memberMapper.selectCount(any())).thenReturn(1L);
         when(attemptMapper.selectList(any())).thenReturn(List.of(prior));
@@ -162,6 +165,7 @@ class AssessmentLateSubmissionTest {
         CourseMemberMapper memberMapper = mock(CourseMemberMapper.class);
         AssessmentServiceImpl service = service(quizMapper, attemptMapper, memberMapper, mock(QuizQuestionMapper.class));
         when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(quizMapper.selectOne(any())).thenReturn(quiz);
         when(courseMapper.selectById("course")).thenReturn(course);
         when(memberMapper.selectCount(any())).thenReturn(1L);
 
@@ -199,9 +203,10 @@ class AssessmentLateSubmissionTest {
         QuizQuestionMapper questionMapper = mock(QuizQuestionMapper.class);
         AssessmentServiceImpl service = service(quizMapper, attemptMapper, mock(CourseMemberMapper.class), questionMapper);
         when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(quizMapper.selectOne(any())).thenReturn(quiz);
         when(courseMapper.selectById("course")).thenReturn(course);
         when(attemptMapper.selectList(any())).thenReturn(List.of(active));
-        when(attemptMapper.updateById(active)).thenReturn(1);
+        when(attemptMapper.update(isNull(), any())).thenReturn(1);
         when(questionMapper.selectList(any())).thenReturn(List.of());
 
         try (var stpUtil = mockStatic(StpUtil.class)) {
@@ -215,7 +220,7 @@ class AssessmentLateSubmissionTest {
         }
 
         assertEquals("SUBMITTED", active.getStatus());
-        verify(attemptMapper).updateById(active);
+        verify(attemptMapper).update(isNull(), any());
         verify(quizMapper, never()).updateById(quiz);
     }
 
@@ -249,7 +254,7 @@ class AssessmentLateSubmissionTest {
     }
 
     @Test
-    void removedStudentCanResumeExistingAttemptButCannotStartAnother() {
+    void removedStudentCannotResumeOrStartAnAttempt() {
         Quiz quiz = new Quiz();
         quiz.setId("quiz");
         quiz.setCourseId("course");
@@ -269,6 +274,7 @@ class AssessmentLateSubmissionTest {
         AssessmentServiceImpl service = service(
                 quizMapper, attemptMapper, memberMapper, mock(QuizQuestionMapper.class));
         when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(quizMapper.selectOne(any())).thenReturn(quiz);
         when(courseMapper.selectById("course")).thenReturn(course);
         when(attemptMapper.selectList(any())).thenReturn(List.of(active), List.of());
 
@@ -279,11 +285,12 @@ class AssessmentLateSubmissionTest {
             var result = service.startAttempt("quiz");
             var nextResult = service.startAttempt("quiz");
 
-            assertEquals(200, result.getCode());
+            assertNotEquals(200, result.getCode());
             assertNotEquals(200, nextResult.getCode());
         }
 
-        verify(memberMapper).selectCount(any());
+        verify(memberMapper, times(2)).selectCount(any());
+        verify(attemptMapper, never()).selectList(any());
         verify(attemptMapper, never()).insert(any(QuizAttempt.class));
     }
 

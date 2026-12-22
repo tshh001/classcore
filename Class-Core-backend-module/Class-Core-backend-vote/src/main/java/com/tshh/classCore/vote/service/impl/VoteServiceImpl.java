@@ -98,7 +98,7 @@ public class VoteServiceImpl implements VoteService {
         if (course == null) {
             return VoteResponseCodes.error("课程不存在");
         }
-        if (!canManage(course)) {
+        if (!canWrite(course)) {
             return forbidden();
         }
         String error = validateInput(request);
@@ -137,7 +137,7 @@ public class VoteServiceImpl implements VoteService {
             return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
-        if (!canManage(course)) {
+        if (!canWrite(course)) {
             return forbidden();
         }
         if (!"DRAFT".equals(vote.getStatus())) {
@@ -167,7 +167,7 @@ public class VoteServiceImpl implements VoteService {
             return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
-        if (!canManage(course)) {
+        if (!canWrite(course)) {
             return forbidden();
         }
         if (!OPEN.equals(vote.getStatus())) {
@@ -198,7 +198,7 @@ public class VoteServiceImpl implements VoteService {
             return VoteResponseCodes.error("投票不存在");
         }
         Course course = courseMapper.selectById(vote.getCourseId());
-        if (course == null || !isMember(course)) {
+        if (!isCourseWritable(course) || !isMember(course)) {
             return forbidden();
         }
         if (!OPEN.equals(vote.getStatus())) {
@@ -346,6 +346,14 @@ public class VoteServiceImpl implements VoteService {
         return course != null && (StpUtil.hasRole("admin")
                 || StpUtil.hasRole("teacher")
                 && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
+    }
+
+    private boolean canWrite(Course course) {
+        return isCourseWritable(course) && canManage(course);
+    }
+
+    private boolean isCourseWritable(Course course) {
+        return course != null && !"ARCHIVED".equals(course.getStatus());
     }
 
     private boolean isMember(Course course) {

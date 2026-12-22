@@ -96,7 +96,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 LocalDateTime now = LocalDateTime.now();
                 List<QuizAttempt> overdue = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
                         .eq("status", IN_PROGRESS).le("deadline_at", now)
-                        .orderByAsc("deadline_at", "id").last("LIMIT 100"));
+                        .orderByAsc("deadline_at", "id").last("LIMIT 100 FOR UPDATE"));
                 overdue.forEach(attempt -> submitAttempt(attempt, now));
                 if (!overdue.isEmpty()) {
                     log.info("Timed-out quiz attempts submitted: count={}", overdue.size());
@@ -136,7 +136,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (course == null) {
             return AssessmentResponseCodes.error("课程不存在");
         }
-        if (!canManage(course)) {
+        if (!canManageWritable(course)) {
             return forbidden();
         }
         String error = validateKnowledgePoint(request);
@@ -164,7 +164,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (point == null) {
             return AssessmentResponseCodes.error("知识点不存在");
         }
-        if (!canManage(courseMapper.selectById(point.getCourseId()))) {
+        if (!canManageWritable(courseMapper.selectById(point.getCourseId()))) {
             return forbidden();
         }
         String error = validateKnowledgePoint(request);
@@ -184,6 +184,22 @@ public class AssessmentServiceImpl implements AssessmentService {
                 ? SaResult.data(new com.tshh.classCore.assessment.entity.dto.AssessmentDtos.KnowledgePoint(
                 point.getId(), point.getName(), point.getParentId()))
                 : AssessmentResponseCodes.error("更新知识点失败");
+    }
+
+    @Override
+    @Transactional
+    public SaResult deleteKnowledgePoint(String pointId) {
+        KnowledgePoint point = knowledgePointMapper.selectById(pointId);
+        if (point == null) return AssessmentResponseCodes.error("知识点不存在");
+        if (!canManageWritable(courseMapper.selectById(point.getCourseId()))) return forbidden();
+        if (knowledgePointMapper.selectCount(new QueryWrapper<KnowledgePoint>()
+                .eq("parent_id", pointId)) > 0
+                || questionKnowledgePointMapper.selectCount(new QueryWrapper<QuestionKnowledgePoint>()
+                .eq("knowledge_point_id", pointId)) > 0) {
+            return AssessmentResponseCodes.error("知识点仍被子知识点或题目引用，不能删除");
+        }
+        return knowledgePointMapper.deleteById(pointId) == 1
+                ? SaResult.ok() : AssessmentResponseCodes.error("删除知识点失败");
     }
 
     @Override
@@ -212,6 +228,20 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (type != null && !type.isBlank()) {
             query.eq("type", type.trim().toUpperCase());
         }
+        if (knowledgePointId != null && !knowledgePointId.isBlank()) {
+            KnowledgePoint point = knowledgePointMapper.selectById(knowledgePointId.trim());
+            if (point == null || course != null && !course.getId().equals(point.getCourseId())) {
+                return AssessmentResponseCodes.error("知识点不存在或不属于该课程");
+            }
+            List<String> questionIds = questionKnowledgePointMapper.selectList(
+                            new QueryWrapper<QuestionKnowledgePoint>()
+                                    .eq("knowledge_point_id", point.getId()).select("question_id"))
+                    .stream().map(QuestionKnowledgePoint::getQuestionId).toList();
+            if (questionIds.isEmpty()) {
+                return SaResult.data(toPage(pageNum, pageSize, 0, List.of()));
+            }
+            query.in("id", questionIds);
+        }
         if (scope != null && !scope.isBlank()) {
             String normalizedScope = scope.trim().toUpperCase();
             if (!List.of("PERSONAL", "COURSE", "SHARED").contains(normalizedScope)) {
@@ -235,7 +265,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Course course = request.courseId() == null || request.courseId().isBlank()
                 ? null : courseMapper.selectById(request.courseId());
         if (request.courseId() != null && !request.courseId().isBlank()
-                && (course == null || !canManage(course))) {
+                && (course == null || !canManageWritable(course))) {
             return course == null ? AssessmentResponseCodes.error("课程不存在") : forbidden();
         }
         if (!validKnowledgePointIds(course == null ? null : course.getId(), request.knowledgePointIds())) {
@@ -275,7 +305,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!isTeacherOrAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
-        if (!canManageQuestion(question) || !StpUtil.getLoginIdAsString().equals(question.getOwnerId())
+        if (!canWriteQuestion(question) || !StpUtil.getLoginIdAsString().equals(question.getOwnerId())
                 && !StpUtil.hasRole("admin")) return forbidden();
         String requestedCourseId = request == null ? null : blankToNull(request.courseId());
         if (requestedCourseId != null && !Objects.equals(question.getCourseId(), requestedCourseId)) {
@@ -309,7 +339,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (!isTeacherOrAdmin()) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
-        if (!canManageQuestion(question)) return forbidden();
+        if (!canWriteQuestion(question)) return forbidden();
         if (paperQuestionMapper.selectCount(new QueryWrapper<PaperQuestion>().eq("question_id", questionId)) > 0
                 || quizQuestionMapper.selectCount(new QueryWrapper<QuizQuestion>().eq("question_id", questionId)) > 0) {
             return AssessmentResponseCodes.error("题目已被试卷或测验引用，不能删除");
@@ -321,10 +351,10 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     @Override
     public SaResult submitShareReview(String questionId) {
-        if (!isTeacherOrAdmin()) return forbidden();
+        if (!isTeacherOrAdmin() || StpUtil.hasRole("admin")) return forbidden();
         Question question = questionMapper.selectById(questionId);
         if (question == null) return AssessmentResponseCodes.error("题目不存在");
-        if (!canManageQuestion(question)
+        if (!canWriteQuestion(question)
                 || !StpUtil.getLoginIdAsString().equals(question.getOwnerId())) return forbidden();
         if ("PENDING".equals(question.getReviewStatus())) return AssessmentResponseCodes.error("题目已在审核中");
         if ("APPROVED".equals(question.getReviewStatus())) {
@@ -440,7 +470,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     public SaResult createQuiz(String courseId, Quiz request) {
         Course course = courseMapper.selectById(courseId);
         if (course == null) return AssessmentResponseCodes.error("课程不存在");
-        if (!canManage(course)) return forbidden();
+        if (!canManageWritable(course)) return forbidden();
         String error = validateQuiz(request);
         if (error != null) return AssessmentResponseCodes.error(error);
         Paper paper = paperMapper.selectById(request.getPaperId());
@@ -479,7 +509,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Quiz quiz = quizMapper.selectById(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
-        if (!canManage(course)) return forbidden();
+        if (!canManageWritable(course)) return forbidden();
         if (!"DRAFT".equals(quiz.getStatus())) return AssessmentResponseCodes.error("只有草稿测验可以编辑");
         String error = validateQuiz(request);
         if (error != null) return AssessmentResponseCodes.error(error);
@@ -504,7 +534,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Quiz quiz = quizMapper.selectById(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
-        if (!canManage(course)) return forbidden();
+        if (!canManageWritable(course)) return forbidden();
         if (request == null || request.enabled() == null) {
             return AssessmentResponseCodes.error("补交开关不能为空");
         }
@@ -526,7 +556,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Quiz quiz = quizMapper.selectById(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
-        if (!canManage(course)) return forbidden();
+        if (!canManageWritable(course)) return forbidden();
         if (!"DRAFT".equals(quiz.getStatus())) return AssessmentResponseCodes.error("只有草稿测验可以发布");
         List<PaperQuestion> paperQuestions = paperQuestionMapper.selectList(new QueryWrapper<PaperQuestion>()
                 .eq("paper_id", quiz.getPaperId()).orderByAsc("sort_order"));
@@ -554,17 +584,17 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult endQuiz(String quizId) {
-        Quiz quiz = quizMapper.selectById(quizId);
+        Quiz quiz = loadQuizForUpdate(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
-        if (!canManage(course)) return forbidden();
+        if (!canManageWritable(course)) return forbidden();
         boolean alreadyEnded = "ENDED".equals(quiz.getStatus());
         if (!alreadyEnded && !List.of("PUBLISHED", "IN_PROGRESS").contains(quiz.getStatus())) {
             return AssessmentResponseCodes.error("当前测验状态不能结束");
         }
         LocalDateTime now = LocalDateTime.now();
         List<QuizAttempt> attempts = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
-                .eq("quiz_id", quizId).eq("status", IN_PROGRESS));
+                .eq("quiz_id", quizId).eq("status", IN_PROGRESS).last("FOR UPDATE"));
         if (alreadyEnded && attempts.isEmpty()) return SaResult.ok();
         for (QuizAttempt attempt : attempts) submitAttempt(attempt, now);
         if (alreadyEnded) return SaResult.ok();
@@ -575,10 +605,10 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult startAttempt(String quizId) {
-        Quiz quiz = quizMapper.selectById(quizId);
+        Quiz quiz = loadQuizForUpdate(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
-        if (course == null || !StpUtil.hasRole("student")) return forbidden();
+        if (!isCourseWritable(course) || !StpUtil.hasRole("student")) return forbidden();
         String userId = StpUtil.getLoginIdAsString();
         if (!isMember(course)) return forbidden();
         List<QuizAttempt> existing = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
@@ -639,10 +669,11 @@ public class AssessmentServiceImpl implements AssessmentService {
     public SaResult myAttempt(String attemptId) {
         QuizAttempt attempt = attemptMapper.selectById(attemptId);
         if (attempt == null) return AssessmentResponseCodes.error("作答记录不存在");
-        if (!StpUtil.getLoginIdAsString().equals(attempt.getUserId())) return forbidden();
+        Quiz quiz = quizMapper.selectById(attempt.getQuizId());
+        if (!canAccessAttempt(attempt, quiz)) return forbidden();
         List<QuizAttemptAnswer> answers = answerMapper.selectList(new QueryWrapper<QuizAttemptAnswer>()
                 .eq("attempt_id", attemptId));
-        Quiz quiz = quizMapper.selectById(attempt.getQuizId());
+        if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         List<QuizQuestion> questions = quizQuestionMapper.selectList(new QueryWrapper<QuizQuestion>()
                 .eq("quiz_id", quiz.getId()));
         Map<String, String> sourceIds = new HashMap<>();
@@ -659,7 +690,8 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Transactional
     public SaResult saveAnswers(String attemptId, Answers request) {
         QuizAttempt attempt = loadAttemptForUpdate(attemptId);
-        if (!canEditAttempt(attempt)) return attempt == null ? AssessmentResponseCodes.error("作答记录不存在") : forbidden();
+        if (attempt == null) return AssessmentResponseCodes.error("作答记录不存在");
+        if (!canWriteAttempt(attempt, quizMapper.selectById(attempt.getQuizId()))) return forbidden();
         LocalDateTime now = LocalDateTime.now();
         if (!IN_PROGRESS.equals(attempt.getStatus()) || !now.isBefore(attempt.getDeadlineAt())) {
             return AssessmentResponseCodes.error("作答已结束");
@@ -673,7 +705,8 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Transactional
     public SaResult submit(String attemptId, Answers request) {
         QuizAttempt attempt = loadAttemptForUpdate(attemptId);
-        if (!canEditAttempt(attempt)) return attempt == null ? AssessmentResponseCodes.error("作答记录不存在") : forbidden();
+        if (attempt == null) return AssessmentResponseCodes.error("作答记录不存在");
+        if (!canWriteAttempt(attempt, quizMapper.selectById(attempt.getQuizId()))) return forbidden();
         if (!IN_PROGRESS.equals(attempt.getStatus())) return AssessmentResponseCodes.error("作答已提交");
         LocalDateTime now = LocalDateTime.now();
         if (now.isBefore(attempt.getDeadlineAt())) {
@@ -730,7 +763,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         QuizAttempt attempt = loadAttemptForUpdate(attemptId);
         if (attempt == null) return AssessmentResponseCodes.error("作答记录不存在");
         Quiz quiz = quizMapper.selectOne(new QueryWrapper<Quiz>().eq("id", attempt.getQuizId()).last("FOR UPDATE"));
-        if (!canManage(courseMapper.selectById(quiz.getCourseId()))) return forbidden();
+        if (!canManageWritable(courseMapper.selectById(quiz.getCourseId()))) return forbidden();
         if (Boolean.TRUE.equals(quiz.getResultsPublished())) {
             return AssessmentResponseCodes.error("成绩已公布，不能修改批改结果");
         }
@@ -801,7 +834,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Quiz quiz = quizMapper.selectOne(new QueryWrapper<Quiz>().eq("id", quizId).last("FOR UPDATE"));
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
-        if (!canManage(course)) return forbidden();
+        if (!canManageWritable(course)) return forbidden();
         if (!"ENDED".equals(quiz.getStatus())) return AssessmentResponseCodes.error("请先结束测验再公布成绩");
         if (Boolean.TRUE.equals(quiz.getResultsPublished())) return AssessmentResponseCodes.error("成绩已经公布");
         if (attemptMapper.selectCount(new QueryWrapper<QuizAttempt>().eq("quiz_id", quizId)
@@ -827,6 +860,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         Quiz quiz = quizMapper.selectById(quizId);
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         if (!Boolean.TRUE.equals(quiz.getResultsPublished())) return AssessmentResponseCodes.error("成绩尚未公布");
+        Course course = courseMapper.selectById(quiz.getCourseId());
+        if (!StpUtil.hasRole("student") || !isMember(course)) return forbidden();
         String userId = StpUtil.getLoginIdAsString();
         List<QuizAttempt> attempts = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
                 .eq("quiz_id", quizId).eq("user_id", userId).orderByDesc("attempt_no"));
@@ -928,6 +963,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private void submitAttempt(QuizAttempt attempt, LocalDateTime now) {
+        if (!IN_PROGRESS.equals(attempt.getStatus())) return;
         List<QuizQuestion> questions = quizQuestionMapper.selectList(new QueryWrapper<QuizQuestion>()
                 .eq("quiz_id", attempt.getQuizId()));
         BigDecimal objectiveScore = BigDecimal.ZERO;
@@ -956,13 +992,22 @@ public class AssessmentServiceImpl implements AssessmentService {
                     .set("score", answer.getScore()).set("grading_status", answer.getGradingStatus())
                     .set("saved_at", now));
         }
-        attempt.setObjectiveScore(objectiveScore);
-        attempt.setTotalScore(needsGrading ? null : objectiveScore);
-        attempt.setSubmittedAt(now);
-        attempt.setStatus(needsGrading ? PENDING_GRADING : SUBMITTED);
-        if (attemptMapper.updateById(attempt) != 1) {
+        String status = needsGrading ? PENDING_GRADING : SUBMITTED;
+        BigDecimal totalScore = needsGrading ? null : objectiveScore;
+        int updated = attemptMapper.update(null, new UpdateWrapper<QuizAttempt>()
+                .eq("id", attempt.getId())
+                .eq("status", IN_PROGRESS)
+                .set("objective_score", objectiveScore)
+                .set("total_score", totalScore)
+                .set("submitted_at", now)
+                .set("status", status));
+        if (updated != 1) {
             throw new IllegalStateException("Failed to finalize quiz attempt");
         }
+        attempt.setObjectiveScore(objectiveScore);
+        attempt.setTotalScore(totalScore);
+        attempt.setSubmittedAt(now);
+        attempt.setStatus(status);
     }
 
     private boolean answerMatches(String answerJson, String expectedJson) {
@@ -976,6 +1021,10 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     private QuizAttempt loadAttemptForUpdate(String attemptId) {
         return attemptMapper.selectOne(new QueryWrapper<QuizAttempt>().eq("id", attemptId).last("FOR UPDATE"));
+    }
+
+    private Quiz loadQuizForUpdate(String quizId) {
+        return quizMapper.selectOne(new QueryWrapper<Quiz>().eq("id", quizId).last("FOR UPDATE"));
     }
 
     private StartResult toStartResult(com.tshh.classCore.assessment.entity.Quiz quiz, QuizAttempt attempt) {
@@ -1134,6 +1183,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                 && canManage(courseMapper.selectById(question.getCourseId()));
     }
 
+    private boolean canWriteQuestion(Question question) {
+        if (!canManageQuestion(question)) return false;
+        return question.getCourseId() == null
+                || isCourseWritable(courseMapper.selectById(question.getCourseId()));
+    }
+
     private boolean canManagePaper(Paper paper) {
         return StpUtil.hasRole("admin") || (StpUtil.hasRole("teacher")
                 && StpUtil.getLoginIdAsString().equals(paper.getOwnerId()));
@@ -1149,6 +1204,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                 && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
     }
 
+    private boolean canManageWritable(Course course) {
+        return isCourseWritable(course) && canManage(course);
+    }
+
+    private boolean isCourseWritable(Course course) {
+        return course != null && !"ARCHIVED".equals(course.getStatus());
+    }
+
     private boolean isTeacherOrAdmin() {
         return StpUtil.hasRole("teacher") || StpUtil.hasRole("admin");
     }
@@ -1160,8 +1223,15 @@ public class AssessmentServiceImpl implements AssessmentService {
                 .eq("user_id", StpUtil.getLoginIdAsString()).eq("status", ACTIVE_MEMBER)) > 0;
     }
 
-    private boolean canEditAttempt(QuizAttempt attempt) {
-        return attempt != null && StpUtil.getLoginIdAsString().equals(attempt.getUserId());
+    private boolean canAccessAttempt(QuizAttempt attempt, Quiz quiz) {
+        return attempt != null && quiz != null
+                && StpUtil.getLoginIdAsString().equals(attempt.getUserId())
+                && isMember(courseMapper.selectById(quiz.getCourseId()));
+    }
+
+    private boolean canWriteAttempt(QuizAttempt attempt, Quiz quiz) {
+        if (!canAccessAttempt(attempt, quiz)) return false;
+        return isCourseWritable(courseMapper.selectById(quiz.getCourseId()));
     }
 
     private boolean validParent(String courseId, String parentId) {

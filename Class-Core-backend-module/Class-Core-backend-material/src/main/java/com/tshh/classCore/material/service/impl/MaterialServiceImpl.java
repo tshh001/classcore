@@ -115,7 +115,7 @@ public class MaterialServiceImpl implements MaterialService {
         if (course == null) {
             return MaterialResponseCodes.error("课程不存在");
         }
-        if (!canManage(course)) {
+        if (!canWrite(course)) {
             return forbidden();
         }
         String error = validateFile(file);
@@ -141,6 +141,7 @@ public class MaterialServiceImpl implements MaterialService {
         material.setVisibility(normalizedVisibility);
         material.setDownloadable(downloadable);
         material.setCreatedAt(LocalDateTime.now());
+        material.setUpdatedAt(material.getCreatedAt());
         try {
             if (materialMapper.insert(material) != 1) {
                 throw new IllegalStateException("Failed to create material record");
@@ -166,7 +167,7 @@ public class MaterialServiceImpl implements MaterialService {
         if (material == null) {
             return MaterialResponseCodes.error("资料不存在");
         }
-        if (!canManage(courseMapper.selectById(material.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
         if (request == null || request.getName() == null || request.getName().isBlank()
@@ -179,6 +180,7 @@ public class MaterialServiceImpl implements MaterialService {
         material.setName(request.getName().trim());
         material.setVisibility(normalizeVisibility(request.getVisibility()));
         material.setDownloadable(request.getDownloadable());
+        material.setUpdatedAt(LocalDateTime.now());
         return materialMapper.updateById(material) == 1
                 ? SaResult.data(toDto(material)) : MaterialResponseCodes.error("更新资料失败");
     }
@@ -189,7 +191,7 @@ public class MaterialServiceImpl implements MaterialService {
         if (material == null) {
             return MaterialResponseCodes.error("资料不存在");
         }
-        if (!canManage(courseMapper.selectById(material.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
         String error = validateFile(file);
@@ -201,6 +203,7 @@ public class MaterialServiceImpl implements MaterialService {
         material.setStorageKey(newKey);
         material.setSize(file.getSize());
         material.setContentType(file.getContentType());
+        material.setUpdatedAt(LocalDateTime.now());
         try {
             if (materialMapper.updateById(material) != 1) {
                 throw new IllegalStateException("Failed to update material record");
@@ -220,7 +223,7 @@ public class MaterialServiceImpl implements MaterialService {
         if (material == null) {
             return MaterialResponseCodes.error("资料不存在");
         }
-        if (!canManage(courseMapper.selectById(material.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(material.getCourseId()))) {
             return forbidden();
         }
         downloadMapper.delete(new QueryWrapper<MaterialDownload>().eq("material_id", materialId));
@@ -411,7 +414,7 @@ public class MaterialServiceImpl implements MaterialService {
         }
         LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
         List<Material> expired = materialMapper.selectList(new QueryWrapper<Material>()
-                .lt("created_at", cutoff).orderByAsc("created_at", "id").last("LIMIT 100"));
+                .lt("updated_at", cutoff).orderByAsc("updated_at", "id").last("LIMIT 100"));
         if (expired.isEmpty()) {
             return;
         }
@@ -452,6 +455,10 @@ public class MaterialServiceImpl implements MaterialService {
         return course != null && (StpUtil.hasRole("admin")
                 || StpUtil.hasRole("teacher")
                 && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
+    }
+
+    private boolean canWrite(Course course) {
+        return course != null && !"ARCHIVED".equals(course.getStatus()) && canManage(course);
     }
 
     private boolean validPage(Long pageNum, Long pageSize) {

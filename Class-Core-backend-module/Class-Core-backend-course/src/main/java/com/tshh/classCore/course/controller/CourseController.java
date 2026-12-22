@@ -128,4 +128,9 @@ public class CourseController {
     public SaResult removeMember(@PathVariable("courseId") String courseId, @PathVariable("userId") String userId) {
         return courseService.removeMember(courseId, userId);
     }
+
+    @DeleteMapping("/courses/{courseId}/members/me")
+    public SaResult leaveCourse(@PathVariable("courseId") String courseId) {
+        return courseService.leaveCourse(courseId);
+    }
 }

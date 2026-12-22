@@ -18,13 +18,39 @@ import org.mockito.MockedStatic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class VoteServiceImplTest {
+    @Test
+    void archivedCourseCannotCreateVote() {
+        Course course = new Course();
+        course.setId("course-id");
+        course.setStatus("ARCHIVED");
+        CourseMapper courseMapper = mock(CourseMapper.class);
+        VoteMapper voteMapper = mock(VoteMapper.class);
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        VoteServiceImpl service = new VoteServiceImpl(
+                voteMapper, mock(VoteOptionMapper.class), mock(VoteBallotMapper.class),
+                mock(VoteBallotOptionMapper.class), courseMapper, mock(CourseMemberMapper.class),
+                mock(NotificationService.class));
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("teacher-id");
+
+            assertNotEquals(200, service.create("course-id", null).getCode());
+        }
+
+        verify(voteMapper, never()).insert(any(Vote.class));
+    }
+
     @Test
     void studentCanRestoreTheirOwnBallotAfterReloadingAnOpenVote() {
         Vote vote = new Vote();

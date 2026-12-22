@@ -47,4 +47,6 @@ public interface CourseService {
     SaResult importMembers(String courseId, MultipartFile file);
 
     SaResult removeMember(String courseId, String userId);
+
+    SaResult leaveCourse(String courseId);
 }

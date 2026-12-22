@@ -6,10 +6,16 @@ import { reportContent } from '../services/content-report'
 import { hasPermission, notifyError, requireSession, userRoles } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
 import { relaunch } from '../services/router'
+import SelectField from '../components/SelectField.vue'
 
 const courseId = ref('')
 const questionPage = usePagedList()
 const paperPage = usePagedList()
+const knowledgePoints = ref([])
+const knowledgePointParentOptions = computed(() => [
+  { id: '', name: '设为顶级知识点' },
+  ...knowledgePoints.value.filter(point => point.id !== editingKnowledgePointId.value)
+])
 const questions = questionPage.items
 const questionHasMore = questionPage.hasMore
 const questionLoading = questionPage.loading
@@ -21,9 +27,17 @@ const paperTotal = paperPage.total
 const activeTab = ref('questions')
 const creating = ref(false)
 const saving = ref(false)
+const editingQuestionId = ref('')
 const paperName = ref('')
+const editingPaperId = ref('')
 const selectedQuestions = ref([])
 const scores = ref({})
+const selectedKnowledgePointIds = ref([])
+const knowledgePointName = ref('')
+const knowledgePointParentId = ref('')
+const editingKnowledgePointId = ref('')
+const questionTypeFilter = ref('')
+const questionKnowledgePointFilter = ref('')
 const aiOpen = ref(false)
 const aiLoading = ref(false)
 const aiResult = ref(null)
@@ -36,6 +50,7 @@ const canManage = computed(() => {
       && hasPermission('menu.question-bank')
       && hasPermission('question-bank.manage'))
 })
+const canSubmitReview = computed(() => canManage.value && !userRoles().includes('admin'))
 const canGenerateAi = computed(() => userRoles().includes('teacher')
   && !userRoles().includes('admin')
   && hasPermission('menu.ai')
@@ -48,6 +63,7 @@ onLoad(options => {
     return
   }
   courseId.value = options.courseId || ''
+  loadKnowledgePoints()
 })
 onShow(load)
 
@@ -55,9 +71,121 @@ async function load(reset = true) {
   if (!requireSession() || !canManage.value) return
   try {
     await questionPage.load((pageNum, pageSize) => api.get(pagedUrl('/questions', pageNum, pageSize, {
-      courseId: courseId.value
+      courseId: courseId.value,
+      type: questionTypeFilter.value,
+      knowledgePointId: questionKnowledgePointFilter.value
     })), reset)
   } catch (error) { notifyError(error) }
+}
+
+async function loadKnowledgePoints() {
+  if (!courseId.value) return
+  try {
+    const result = await api.get(`/courses/${encodeURIComponent(courseId.value)}/knowledge-points`)
+    knowledgePoints.value = Array.isArray(result) ? result : []
+  } catch (error) { notifyError(error) }
+}
+
+async function saveKnowledgePoint() {
+  const name = knowledgePointName.value.trim()
+  if (!name) return uni.showToast({ title: '请填写知识点名称', icon: 'none' })
+  try {
+    const payload = { name, parentId: knowledgePointParentId.value || null }
+    if (editingKnowledgePointId.value) {
+      await api.put(`/knowledge-points/${encodeURIComponent(editingKnowledgePointId.value)}`, payload)
+    } else {
+      await api.post(`/courses/${encodeURIComponent(courseId.value)}/knowledge-points`, payload)
+    }
+    knowledgePointName.value = ''
+    knowledgePointParentId.value = ''
+    editingKnowledgePointId.value = ''
+    await loadKnowledgePoints()
+    uni.showToast({ title: '知识点已保存', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+function editKnowledgePoint(point) {
+  editingKnowledgePointId.value = point.id
+  knowledgePointName.value = point.name
+  knowledgePointParentId.value = point.parentId || ''
+}
+
+function cancelKnowledgePointEdit() {
+  editingKnowledgePointId.value = ''
+  knowledgePointName.value = ''
+  knowledgePointParentId.value = ''
+}
+
+function deleteKnowledgePoint(point) {
+  uni.showModal({
+    title: '删除知识点',
+    content: `确认删除“${point.name}”？已关联题目或子知识点时，系统会拒绝删除。`,
+    success: async ({ confirm }) => {
+      if (!confirm) return
+      try {
+        await api.delete(`/knowledge-points/${encodeURIComponent(point.id)}`)
+        if (questionKnowledgePointFilter.value === point.id) questionKnowledgePointFilter.value = ''
+        selectedKnowledgePointIds.value = selectedKnowledgePointIds.value.filter(id => id !== point.id)
+        await Promise.all([loadKnowledgePoints(), load(true)])
+      } catch (error) { notifyError(error) }
+    }
+  })
+}
+
+function resetQuestionForm() {
+  Object.assign(form, { type: 'SINGLE', stem: '', optionsText: '', answerText: 'A', analysis: '' })
+  selectedKnowledgePointIds.value = []
+  editingQuestionId.value = ''
+  creating.value = false
+}
+
+function toggleQuestionForm() {
+  if (creating.value) {
+    resetQuestionForm()
+    return
+  }
+  creating.value = true
+}
+
+async function editQuestion(question) {
+  try {
+    const detail = await api.get(`/questions/${encodeURIComponent(question.id)}`)
+    editingQuestionId.value = detail.id
+    const options = detail.options || []
+    const answers = detail.type === 'SINGLE' || detail.type === 'MULTIPLE'
+      ? (detail.answer || []).map(answerId => {
+        const index = options.findIndex(option => option.id === answerId)
+        return index < 0 ? answerId : String.fromCharCode(65 + index)
+      })
+      : (detail.answer || [])
+    Object.assign(form, {
+      type: detail.type,
+      stem: detail.stem,
+      optionsText: options.map(option => option.content).join('\n'),
+      answerText: answers.join(','),
+      analysis: detail.analysis || ''
+    })
+    selectedKnowledgePointIds.value = detail.knowledgePointIds || []
+    creating.value = true
+    activeTab.value = 'questions'
+    uni.pageScrollTo({ scrollTop: 0, duration: 180 })
+  } catch (error) { notifyError(error) }
+}
+
+function deleteQuestion(question) {
+  uni.showModal({
+    title: '删除题目',
+    content: '试卷或测验已引用的题目不能删除，确认继续吗？',
+    success: async ({ confirm }) => {
+      if (!confirm) return
+      try {
+        await api.delete(`/questions/${encodeURIComponent(question.id)}`)
+        selectedQuestions.value = selectedQuestions.value.filter(id => id !== question.id)
+        await load(true)
+        uni.showToast({ title: '题目已删除', icon: 'success' })
+      } catch (error) { notifyError(error) }
+    }
+  })
 }
 
 function optionList() {
@@ -70,33 +198,40 @@ async function createQuestion() {
   if (saving.value) return
   saving.value = true
   try {
+    const updating = Boolean(editingQuestionId.value)
     const type = form.type
     const options = ['SINGLE', 'MULTIPLE'].includes(type) ? optionList() : []
     const answer = type === 'TRUE_FALSE'
       ? [form.answerText.toLowerCase()]
       : ['SINGLE', 'MULTIPLE'].includes(type)
         ? form.answerText.split(',').map(value => value.trim()).filter(Boolean)
-        : []
-    await api.post('/questions', {
-      courseId: courseId.value || null,
+        : type === 'SUBJECTIVE' && form.answerText.trim()
+          ? [form.answerText.trim()]
+          : []
+    const payload = {
+      courseId: editingQuestionId.value ? null : (courseId.value || null),
       type,
       stem: form.stem.trim(),
       options,
       answer,
       analysis: form.analysis.trim() || null,
-      knowledgePointIds: []
-    })
-    Object.assign(form, { type: 'SINGLE', stem: '', optionsText: '', answerText: 'A', analysis: '' })
-    creating.value = false
+      knowledgePointIds: selectedKnowledgePointIds.value
+    }
+    if (editingQuestionId.value) {
+      await api.put(`/questions/${encodeURIComponent(editingQuestionId.value)}`, payload)
+    } else {
+      await api.post('/questions', payload)
+    }
+    resetQuestionForm()
     await load()
-    uni.showToast({ title: '题目已加入题库', icon: 'success' })
+    uni.showToast({ title: updating ? '题目已更新' : '题目已加入题库', icon: 'success' })
   } catch (error) { notifyError(error) }
   finally { saving.value = false }
 }
 
 async function submitForReview(question) {
   try {
-    await api.post(`/questions/${encodeURIComponent(question.id)}/submit-review`)
+    await api.post(`/questions/${encodeURIComponent(question.id)}/submit-share-review`)
     await load()
     uni.showToast({ title: '已提交共享题库审核', icon: 'success' })
   } catch (error) { notifyError(error) }
@@ -156,19 +291,64 @@ async function createPaper() {
     return uni.showToast({ title: '请填写试卷名称并选择题目', icon: 'none' })
   }
   try {
-    await api.post('/papers', {
+    const updating = Boolean(editingPaperId.value)
+    const payload = {
       name: paperName.value.trim(),
       questions: selectedQuestions.value.map(questionId => ({
         questionId,
         score: Number(scores.value[questionId]) || 1
       }))
-    })
+    }
+    if (editingPaperId.value) {
+      await api.put(`/papers/${encodeURIComponent(editingPaperId.value)}`, payload)
+    } else {
+      await api.post('/papers', payload)
+    }
     paperName.value = ''
+    editingPaperId.value = ''
     selectedQuestions.value = []
     scores.value = {}
-    uni.showToast({ title: '试卷草稿已创建', icon: 'success' })
+    await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)), true)
+    uni.showToast({ title: updating ? '试卷已更新' : '试卷草稿已创建', icon: 'success' })
     activeTab.value = 'papers'
   } catch (error) { notifyError(error) }
+}
+
+async function editPaper(paper) {
+  try {
+    const detail = await api.get(`/papers/${encodeURIComponent(paper.id)}`)
+    editingPaperId.value = detail.id
+    paperName.value = detail.name
+    selectedQuestions.value = (detail.questions || []).map(item => item.questionId)
+    scores.value = Object.fromEntries((detail.questions || []).map(item => [item.questionId, String(item.score)]))
+    activeTab.value = 'questions'
+    uni.pageScrollTo({ scrollTop: 0, duration: 180 })
+  } catch (error) { notifyError(error) }
+}
+
+function deletePaper(paper) {
+  uni.showModal({
+    title: '删除试卷',
+    content: '已被测验引用的试卷不能删除，确认继续吗？',
+    success: async ({ confirm }) => {
+      if (!confirm) return
+      try {
+        await api.delete(`/papers/${encodeURIComponent(paper.id)}`)
+        await paperPage.load((pageNum, pageSize) => api.get(pagedUrl('/papers', pageNum, pageSize)), true)
+        uni.showToast({ title: '试卷已删除', icon: 'success' })
+      } catch (error) { notifyError(error) }
+    }
+  })
+}
+
+function questionName(questionId) {
+  return questions.value.find(question => question.id === questionId)?.stem || `题目 ${questionId.slice(0, 8)}`
+}
+
+function canEditQuestion(question) {
+  if (userRoles().includes('admin')) return true
+  const user = uni.getStorageSync('currentUser') || {}
+  return question.ownerId === user.id
 }
 
 async function switchTab(tab) {
@@ -200,6 +380,29 @@ function questionType(type) {
       <text :class="{ active: activeTab === 'questions' }" @tap="switchTab('questions')">题库</text>
       <text :class="{ active: activeTab === 'papers' }" @tap="switchTab('papers')">试卷</text>
     </view>
+    <view v-if="canManage && courseId" class="surface knowledge-card">
+      <text class="form-title">课程知识点</text>
+      <view class="knowledge-form">
+        <input v-model="knowledgePointName" class="form-input" placeholder="知识点名称" maxlength="100" />
+        <SelectField
+          v-model="knowledgePointParentId"
+          :options="knowledgePointParentOptions"
+          placeholder="设为顶级知识点"
+        />
+        <button class="secondary-button" @tap="saveKnowledgePoint">{{ editingKnowledgePointId ? '保存修改' : '添加知识点' }}</button>
+        <button v-if="editingKnowledgePointId" class="secondary-button" @tap="cancelKnowledgePointEdit">取消</button>
+      </view>
+      <view v-if="knowledgePoints.length" class="knowledge-list">
+        <view v-for="point in knowledgePoints" :key="point.id" class="knowledge-row">
+          <text>{{ point.name }}<text v-if="point.parentId" class="muted"> · 子级</text></text>
+          <view class="knowledge-actions">
+            <text @tap="editKnowledgePoint(point)">编辑</text>
+            <text @tap="deleteKnowledgePoint(point)">删除</text>
+          </view>
+        </view>
+      </view>
+      <text v-else class="muted">尚未维护知识点。</text>
+    </view>
     <button v-if="canGenerateAi" class="secondary-button ai-toggle" @tap="aiOpen = !aiOpen">{{ aiOpen ? '收起 AI 出题' : 'AI 辅助出题' }}</button>
     <view v-if="aiOpen && canGenerateAi" class="surface ai-card">
       <text class="form-title">AI 辅助出题</text>
@@ -219,6 +422,27 @@ function questionType(type) {
     </view>
 
     <template v-if="activeTab === 'questions'">
+      <view class="filter-row">
+        <SelectField
+          v-model="questionTypeFilter"
+          :options="[
+            { id: '', name: '全部题型' },
+            { id: 'SINGLE', name: '单选' },
+            { id: 'MULTIPLE', name: '多选' },
+            { id: 'TRUE_FALSE', name: '判断' },
+            { id: 'SUBJECTIVE', name: '主观题' }
+          ]"
+          placeholder="全部题型"
+          @change="load(true)"
+        />
+        <SelectField
+          v-if="courseId"
+          v-model="questionKnowledgePointFilter"
+          :options="[{ id: '', name: '全部知识点' }, ...knowledgePoints]"
+          placeholder="全部知识点"
+          @change="load(true)"
+        />
+      </view>
       <view
         v-for="question in questions"
         :key="question.id"
@@ -235,8 +459,12 @@ function questionType(type) {
         <text class="muted">{{ question.scope }} · {{ question.reviewStatus || '未共享' }}</text>
         <text v-if="question.reviewStatus === 'REJECTED' && question.reviewReason" class="review-reason">审核意见：{{ question.reviewReason }}</text>
         <text class="report-action" @tap.stop="reportContent('QUESTION', question.id)">举报题目</text>
+        <view v-if="canManage && canEditQuestion(question)" class="question-actions">
+          <text @tap.stop="editQuestion(question)">编辑</text>
+          <text @tap.stop="deleteQuestion(question)">删除</text>
+        </view>
         <button
-          v-if="canManage && question.reviewStatus !== 'PENDING' && question.reviewStatus !== 'APPROVED'"
+          v-if="canSubmitReview && question.reviewStatus !== 'PENDING' && question.reviewStatus !== 'APPROVED'"
           class="secondary-button share-button"
           @tap.stop="submitForReview(question)"
         >{{ question.reviewStatus === 'REJECTED' ? '重新提交审核' : '提交到共享题库' }}</button>
@@ -246,30 +474,54 @@ function questionType(type) {
         <button v-if="questionHasMore" class="secondary-button" :loading="questionLoading" @tap="load(false)">加载更多题目</button>
         <text v-else>已显示 {{ questions.length }} / {{ questionTotal }} 道题目</text>
       </view>
-      <button v-if="canManage" class="primary-button action-button" @tap="creating = !creating">＋ 新建题目</button>
+      <button v-if="canManage" class="primary-button action-button" @tap="toggleQuestionForm">＋ 新建题目</button>
       <view v-if="creating" class="surface create-card">
-        <text class="form-title">编写一道题目</text>
+        <text class="form-title">{{ editingQuestionId ? '编辑题目' : '编写一道题目' }}</text>
         <picker :range="['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE']" @change="form.type = ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE'][Number($event.detail.value)]">
           <view class="form-input picker-value">题型：{{ questionType(form.type) }}</view>
         </picker>
         <textarea v-model="form.stem" class="text-area" placeholder="题干内容" maxlength="10000" />
         <textarea v-if="['SINGLE', 'MULTIPLE'].includes(form.type)" v-model="form.optionsText" class="text-area" placeholder="每行一个选项，例如：&#10;地球&#10;月球" />
         <input v-if="['SINGLE', 'MULTIPLE'].includes(form.type)" v-model="form.answerText" class="form-input" placeholder="标准答案编号，如 A 或 A,C" />
+        <textarea v-if="form.type === 'SUBJECTIVE'" v-model="form.answerText" class="text-area compact" placeholder="参考答案（可选）" />
         <picker v-if="form.type === 'TRUE_FALSE'" :range="['true', 'false']" @change="form.answerText = ['true', 'false'][Number($event.detail.value)]">
           <view class="form-input picker-value">判断答案：{{ form.answerText }}</view>
         </picker>
+        <view v-if="courseId && knowledgePoints.length" class="knowledge-picker">
+          <text class="muted">关联知识点</text>
+          <view class="knowledge-tags">
+            <text
+              v-for="point in knowledgePoints"
+              :key="point.id"
+              :class="['knowledge-tag', { selected: selectedKnowledgePointIds.includes(point.id) }]"
+              @tap="selectedKnowledgePointIds = selectedKnowledgePointIds.includes(point.id)
+                ? selectedKnowledgePointIds.filter(id => id !== point.id)
+                : [...selectedKnowledgePointIds, point.id]"
+            >{{ point.name }}</text>
+          </view>
+        </view>
         <textarea v-model="form.analysis" class="text-area compact" placeholder="解析（可选）" />
-        <button class="primary-button" :loading="saving" @tap="createQuestion">保存题目</button>
+        <button class="primary-button" :loading="saving" @tap="createQuestion">{{ editingQuestionId ? '保存修改' : '保存题目' }}</button>
+        <button class="secondary-button" @tap="resetQuestionForm">取消</button>
       </view>
       <view v-if="canManage && selectedQuestions.length" class="surface paper-builder">
-        <text class="form-title">将已选题目组成试卷（{{ selectedQuestions.length }}）</text>
+        <text class="form-title">{{ editingPaperId ? '编辑试卷' : `将已选题目组成试卷（${selectedQuestions.length}）` }}</text>
         <input v-model="paperName" class="form-input" placeholder="试卷名称" maxlength="200" />
-        <button class="secondary-button" @tap="createPaper">创建试卷草稿</button>
+        <view v-for="questionId in selectedQuestions" :key="questionId" class="paper-score-row">
+          <text>{{ questionName(questionId) }}</text>
+          <input v-model="scores[questionId]" class="form-input score-input" type="digit" placeholder="分值" />
+        </view>
+        <button class="secondary-button" @tap="createPaper">{{ editingPaperId ? '保存试卷修改' : '创建试卷草稿' }}</button>
+        <button v-if="editingPaperId" class="secondary-button" @tap="editingPaperId = ''; paperName = ''; selectedQuestions = []; scores = {}">取消编辑</button>
       </view>
     </template>
     <template v-else>
       <view v-for="paper in papers" :key="paper.id" class="surface paper-card">
         <text class="paper-name">{{ paper.name }}</text><text class="muted">{{ paper.questions?.length || 0 }} 道题 · {{ paper.totalScore }} 分</text>
+        <view class="paper-actions">
+          <text @tap="editPaper(paper)">编辑试卷</text>
+          <text @tap="deletePaper(paper)">删除试卷</text>
+        </view>
       </view>
       <view v-if="!papers.length" class="surface empty">还没有试卷。先从题库中选择题目创建试卷。</view>
       <view class="pagination-control">
@@ -290,6 +542,22 @@ function questionType(type) {
 .ai-toggle { margin-bottom: 14rpx; }
 .ai-card { margin-bottom: 18rpx; padding: 20rpx; }
 .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10rpx; }
+.knowledge-card { margin: 14rpx 0; padding: 18rpx; }
+.knowledge-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8rpx; align-items: center; }
+.knowledge-form .form-input, .knowledge-form :deep(.select-field) { margin: 0; }
+.knowledge-list { margin-top: 14rpx; }
+.knowledge-row, .paper-score-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; padding: 10rpx 0; border-top: 1rpx solid #eeede7; color: #465149; font-size: 18rpx; }
+.knowledge-actions, .paper-actions, .question-actions { display: flex; gap: 16rpx; color: var(--forest); font-size: 17rpx; }
+.filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220rpx, 1fr)); gap: 12rpx; margin: 10rpx 0; }
+.filter-row :deep(.select-field) { margin: 0; }
+.question-actions, .paper-actions { margin-top: 12rpx; }
+.knowledge-picker { margin: 12rpx 0; }
+.knowledge-tags { display: flex; flex-wrap: wrap; gap: 8rpx; margin-top: 8rpx; }
+.knowledge-tag { padding: 7rpx 12rpx; border: 1rpx solid #dce1d8; border-radius: 16rpx; color: #68726a; font-size: 17rpx; }
+.knowledge-tag.selected { border-color: #496751; background: #edf2ec; color: #34543c; }
+.score-input { width: 100rpx; margin: 0; text-align: right; }
+.paper-score-row { justify-content: flex-start; }
+.paper-score-row text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-output { display: block; max-height: 420rpx; overflow: auto; margin: 15rpx 0; padding: 14rpx; border-radius: 10rpx; background: #f4f5ef; color: #465149; font-size: 18rpx; line-height: 1.6; white-space: pre-wrap; }
 .question-row, .paper-card { margin-bottom: 12rpx; padding: 18rpx; }
 .question-row { border: 1rpx solid transparent; transition: border-color .16s ease, background-color .16s ease; }

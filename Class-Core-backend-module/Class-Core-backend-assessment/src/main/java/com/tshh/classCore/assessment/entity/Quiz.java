@@ -37,6 +37,8 @@ public class Quiz {
     private Boolean aiEnabled;
     /** 教师是否允许学生在截止后或结束后补交作答。 */
     private Boolean allowLateSubmission;
+    /** 管理员提前结束活动的原因。 */
+    private String closeReason;
     /** 记录创建时间。 */
     private LocalDateTime createdAt;
 }

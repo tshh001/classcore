@@ -15,18 +15,22 @@ public final class ApiPermissionRegistry {
             rule("PUT", "/courses/{courseId}", "course.manage"),
             rule("POST", "/courses/{courseId}/submit-review", "course.review"),
             rule("POST", "/courses/{courseId}/archive", "course.archive"),
+            rule("POST", "/courses/{courseId}/restore", "course.manage"),
             rule("PUT", "/courses/{courseId}/join-code", "course.manage"),
             rule("POST", "/course-join-applications", "course.join"),
             rule("GET", "/course-join-applications/mine", "course.applications.mine"),
+            rule("DELETE", "/course-join-applications/{applicationId}", "course.applications.mine"),
             rule("GET", "/courses/{courseId}/join-applications", "course.applications.manage"),
             rule("POST", "/courses/{courseId}/join-applications/{applicationId}/review", "course.members.manage"),
             rule("GET", "/courses/{courseId}/members", "course.members.read"),
             rule("POST", "/courses/{courseId}/members/import", "course.members.manage"),
+            rule("DELETE", "/courses/{courseId}/members/me", "course.applications.mine"),
             rule("DELETE", "/courses/{courseId}/members/{userId}", "course.members.manage"),
 
             rule("GET", "/courses/{courseId}/knowledge-points", "question-bank.read"),
             rule("POST", "/courses/{courseId}/knowledge-points", "question-bank.manage"),
             rule("PUT", "/knowledge-points/{pointId}", "question-bank.manage"),
+            rule("DELETE", "/knowledge-points/{pointId}", "question-bank.manage"),
             rule("GET", "/questions", "question-bank.read"),
             rule("POST", "/questions", "question-bank.manage"),
             rule("GET", "/questions/{questionId}", "question-bank.read"),
@@ -52,6 +56,13 @@ public final class ApiPermissionRegistry {
             rule("GET", "/quizzes/{quizId}/attempts", "assessment.manage"),
             rule("GET", "/teacher/quiz-attempts/{attemptId}", "assessment.manage"),
             rule("PUT", "/teacher/quiz-attempts/{attemptId}/grades", "assessment.grade"),
+            rule("POST", "/admin/grade-corrections", "admin.users.manage"),
+            rule("GET", "/admin/grade-corrections", "admin.users.read"),
+            rule("GET", "/admin/grade-corrections/eligible-attempts", "admin.users.read"),
+            rule("GET", "/teacher/grade-corrections", "assessment.grade"),
+            rule("GET", "/teacher/grade-corrections/{requestId}", "assessment.grade"),
+            rule("GET", "/grade-corrections/{requestId}/items", "assessment.grade"),
+            rule("PUT", "/teacher/grade-corrections/{requestId}", "assessment.grade"),
             rule("POST", "/quizzes/{quizId}/publish-results", "assessment.manage"),
             rule("GET", "/quizzes/{quizId}/results/mine", "assessment.take"),
             rule("GET", "/courses/{courseId}/wrong-questions/mine", "assessment.take"),
@@ -76,6 +87,7 @@ public final class ApiPermissionRegistry {
             rule("POST", "/votes/{voteId}/publish", "vote.manage"),
             rule("POST", "/votes/{voteId}/close", "vote.manage"),
             rule("GET", "/votes/{voteId}", "vote.read"),
+            rule("GET", "/votes/{voteId}/ballots/mine", "vote.read"),
             rule("POST", "/votes/{voteId}/ballots", "vote.participate"),
             rule("GET", "/votes/{voteId}/results", "vote.read"),
 
@@ -89,6 +101,7 @@ public final class ApiPermissionRegistry {
 
             rule("GET", "/notifications", "notification.read"),
             rule("PUT", "/notifications/{notificationId}/read", "notification.read"),
+            rule("PUT", "/notifications/read-all", "notification.read"),
             rule("GET", "/heartbeat", "notification.read"),
             rule("GET", "/announcements", "notification.read"),
             rule("POST", "/courses/{courseId}/notifications", "notification.manage"),
@@ -109,7 +122,8 @@ public final class ApiPermissionRegistry {
             "/courses", "/course-join-applications", "/knowledge-points", "/questions", "/papers",
             "/quizzes", "/quiz-attempts", "/teacher/quiz-attempts", "/discussions", "/discussion-posts",
             "/content-reports", "/votes", "/materials", "/notifications", "/heartbeat", "/announcements",
-            "/feedback", "/ai"
+            "/feedback", "/ai", "/admin/grade-corrections", "/teacher/grade-corrections",
+            "/grade-corrections"
     );
 
     private ApiPermissionRegistry() {

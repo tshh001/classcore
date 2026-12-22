@@ -135,7 +135,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public SaResult create(Course request) {
-        if (!isTeacherOrAdmin()) {
+        if (!StpUtil.hasRole("teacher") || StpUtil.hasRole("admin")) {
             return forbidden();
         }
         String validationError = validateCourse(request);
@@ -712,6 +712,32 @@ public class CourseServiceImpl implements CourseService {
                 .eq("status", ACTIVE_MEMBER)
                 .set("status", REMOVED_MEMBER));
         return affected == 1 ? SaResult.ok() : CourseResponseCodes.error("有效课程成员不存在");
+    }
+
+    @Override
+    @Transactional
+    public SaResult leaveCourse(String courseId) {
+        if (!StpUtil.hasRole("student") || StpUtil.hasRole("teacher") || isAdmin()) {
+            return forbidden();
+        }
+        Course course = courseMapper.selectById(courseId);
+        if (course == null) {
+            return CourseResponseCodes.error("课程不存在");
+        }
+        String userId = StpUtil.getLoginIdAsString();
+        int affected = memberMapper.update(null, new UpdateWrapper<CourseMember>()
+                .eq("course_id", courseId)
+                .eq("user_id", userId)
+                .eq("status", ACTIVE_MEMBER)
+                .set("status", REMOVED_MEMBER));
+        if (affected != 1) {
+            return CourseResponseCodes.error("你不是该课程的有效成员");
+        }
+        eventPublisher.publishEvent(new UserNotificationEvent(
+                course.getTeacherId(), "COURSE_MEMBER_LEFT", "学生退出课程",
+                "一名学生已退出课程“" + course.getName() + "”。",
+                "/pages/course-members?courseId=" + courseId));
+        return SaResult.ok();
     }
 
     private boolean validCatalogItem(String id, String kind) {

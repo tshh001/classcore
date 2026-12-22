@@ -144,6 +144,7 @@ CREATE TABLE discussion (
     ends_at DATETIME COMMENT '研讨截止时间。',
     status VARCHAR(32) NOT NULL COMMENT '研讨发布、开放或关闭状态。',
     pinned BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否置顶显示。',
+    close_reason TEXT COMMENT '管理员提前结束活动的原因。',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     KEY idx_discussion_course (course_id),
     FOREIGN KEY (course_id) REFERENCES course(id)
@@ -254,6 +255,7 @@ CREATE TABLE quiz (
     results_published BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否已向学生公布成绩。',
     ai_enabled BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否允许学生在该测验作答期间使用 AI 辅助。',
     allow_late_submission BOOLEAN NOT NULL DEFAULT FALSE COMMENT '教师是否允许学生在截止后或结束后补交作答。',
+    close_reason TEXT COMMENT '管理员提前结束活动的原因。',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     FOREIGN KEY (course_id) REFERENCES course(id),
     FOREIGN KEY (paper_id) REFERENCES paper(id)
@@ -301,6 +303,32 @@ CREATE TABLE quiz_attempt_answer (
     FOREIGN KEY (attempt_id) REFERENCES quiz_attempt(id),
     FOREIGN KEY (quiz_question_id) REFERENCES quiz_question(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='一次作答中学生对单道题目的答案和批改结果。';
+CREATE TABLE grade_correction_request (
+    id VARCHAR(64) PRIMARY KEY,
+    quiz_id VARCHAR(64) NOT NULL,
+    attempt_id VARCHAR(64) NOT NULL,
+    student_id VARCHAR(64) NOT NULL,
+    teacher_id VARCHAR(64) NOT NULL,
+    requested_by_admin_id VARCHAR(64) NOT NULL,
+    reason VARCHAR(1000) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_by_teacher_id VARCHAR(64),
+    completed_at DATETIME,
+    KEY idx_grade_correction_teacher_status (teacher_id, status, created_at),
+    KEY idx_grade_correction_attempt_status (attempt_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE grade_correction_item (
+    id VARCHAR(64) PRIMARY KEY,
+    request_id VARCHAR(64) NOT NULL,
+    question_id VARCHAR(64) NOT NULL,
+    old_score DECIMAL(10,2),
+    old_comment TEXT,
+    new_score DECIMAL(10,2) NOT NULL,
+    new_comment TEXT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_grade_correction_item_request (request_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE vote (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     course_id VARCHAR(64) NOT NULL COMMENT '投票所属课程 id。',
@@ -309,6 +337,7 @@ CREATE TABLE vote (
     starts_at DATETIME COMMENT '允许投票的开始时间。',
     ends_at DATETIME COMMENT '投票截止时间。',
     status VARCHAR(32) NOT NULL COMMENT '投票草稿、开放或结束状态。',
+    close_reason TEXT COMMENT '管理员提前结束活动的原因。',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     FOREIGN KEY (course_id) REFERENCES course(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程投票活动、选项规则和开放时间。';
@@ -345,6 +374,7 @@ CREATE TABLE material (
     visibility VARCHAR(32) NOT NULL COMMENT '资料可见范围，如全体课程成员或教师。',
     downloadable BOOLEAN NOT NULL DEFAULT FALSE COMMENT '是否允许下载；为 false 时只能按预设方式查看。',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '资料内容或元数据最后更新时间。',
     FOREIGN KEY (course_id) REFERENCES course(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课程资料元数据；文件内容由服务端文件系统保存。';
 CREATE TABLE material_download (
@@ -399,6 +429,15 @@ CREATE TABLE backup (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间。',
     completed_at DATETIME COMMENT '备份完成时间；任务未完成时为空。'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='数据库或文件备份任务及备份文件位置。';
+CREATE TABLE system_maintenance (
+    id TINYINT NOT NULL PRIMARY KEY,
+    maintenance_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    operation_id VARCHAR(64),
+    active_writes INT UNSIGNED NOT NULL DEFAULT 0,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO system_maintenance (id, maintenance_enabled, operation_id, active_writes)
+VALUES (1, FALSE, NULL, 0);
 CREATE TABLE system_operation (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     type VARCHAR(32) NOT NULL COMMENT '系统操作类型，如备份或恢复。',

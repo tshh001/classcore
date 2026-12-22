@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -148,6 +149,33 @@ class CourseServiceImplTest {
         }
 
         verify(courseMapper, never()).insert(any(Course.class));
+    }
+
+    @Test
+    void studentCanLeaveTheirOwnCourseAndTeacherIsNotified() {
+        Course course = new Course();
+        course.setId("course-id");
+        course.setName("Biology");
+        course.setTeacherId("teacher-id");
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(memberMapper.update(isNull(), any(UpdateWrapper.class))).thenReturn(1);
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+
+            SaResult result = courseService.leaveCourse("course-id");
+
+            assertEquals(200, result.getCode());
+        }
+
+        verify(memberMapper).update(isNull(), argThat(wrapper ->
+                wrapper.getSqlSegment().contains("course_id")
+                        && wrapper.getSqlSegment().contains("user_id")
+                        && wrapper.getSqlSegment().contains("status")));
+        verify(eventPublisher).publishEvent(any(UserNotificationEvent.class));
     }
 
     @Test

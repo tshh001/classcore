@@ -3,7 +3,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import SelectField from '../components/SelectField.vue'
 import { api } from '../services/api'
-import { hasPermission, isAdmin as isAdminUser, isTeacherOrAdmin, notifyError, pageData, queryString, requireSession, userRoles } from '../services/format'
+import { hasPermission, isAdmin as isAdminUser, notifyError, pageData, queryString, requireSession, userRoles } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
 import { usePageTransition } from '../services/page-transition'
 import { navigate } from '../services/router'
@@ -27,7 +27,9 @@ const joinCode = ref('')
 const courseCode = ref('')
 const searchedCourseCode = ref('')
 const showCreate = ref(false)
-const canCreate = computed(isTeacherOrAdmin)
+const canCreate = computed(() => userRoles().includes('teacher')
+  && !userRoles().includes('admin')
+  && hasPermission('course.create'))
 const isAdmin = computed(isAdminUser)
 const isTeacher = computed(() => userRoles().includes('teacher') && !isAdmin.value)
 const canJoinCourse = computed(() => userRoles().includes('student')
@@ -118,6 +120,23 @@ async function withdrawApplication(application) {
     applicationTotal.value = Math.max(0, applicationTotal.value - 1)
     uni.showToast({ title: '已撤回加入申请', icon: 'success' })
   } catch (error) { notifyError(error) }
+}
+
+function leaveCourse(course) {
+  uni.showModal({
+    title: '退出课程',
+    content: `退出“${course.name}”后将无法继续访问课程内容和参与活动，确定退出吗？`,
+    confirmText: '确认退出',
+    success: async ({ confirm }) => {
+      if (!confirm) return
+      try {
+        await api.delete(`/courses/${encodeURIComponent(course.id)}/members/me`)
+        courses.value = courses.value.filter(item => item.id !== course.id)
+        total.value = Math.max(0, total.value - 1)
+        uni.showToast({ title: '已退出课程', icon: 'success' })
+      } catch (error) { notifyError(error) }
+    }
+  })
 }
 
 async function searchByName() {
@@ -272,6 +291,7 @@ function statusLabel(status) {
         <text class="course-name">{{ course.name }}</text>
         <text v-if="course.status === 'REJECTED' && course.reviewReason" class="review-reason">审核意见：{{ course.reviewReason }}</text>
         <view class="bottom-line"><text>{{ course.assessmentMethod || '持续学习' }}</text><text class="arrow">↗</text></view>
+        <button v-if="canJoinCourse" class="secondary-button leave-course" @tap.stop="leaveCourse(course)">退出课程</button>
       </view>
     </view>
     <view v-else class="empty surface">
@@ -372,6 +392,7 @@ function statusLabel(status) {
 .course-name { position: relative; z-index: 1; display: block; max-width: 85%; margin: 8rpx 0 21rpx; color: var(--ink); font: 500 31rpx/1.35 Georgia, serif; }
 .review-reason { display: block; margin: -10rpx 0 16rpx; color: #9c5847; font-size: 19rpx; line-height: 1.5; }
 .bottom-line { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding-top: 14rpx; border-top: 1rpx solid rgba(48,59,54,.08); color: var(--muted); font-size: 17rpx; }
+.leave-course { position: relative; z-index: 1; margin: 13rpx 0 0 auto; }
 .arrow { color: var(--clay); font-size: 27rpx; }
 .empty { display: flex; flex-direction: column; align-items: center; padding: 52rpx 20rpx; border-radius: 28rpx 28rpx 28rpx 8rpx; text-align: center; }
 .empty-mark { color: var(--clay); font: 58rpx Georgia, serif; }

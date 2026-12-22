@@ -31,4 +31,6 @@ public class Material {
     private Boolean downloadable;
     /** 记录创建时间。 */
     private LocalDateTime createdAt;
+    /** 资料内容或元数据最后更新时间，用于保留期计算。 */
+    private LocalDateTime updatedAt;
 }

@@ -33,6 +33,9 @@ class AssessmentIntegrityTest {
     void answerSaveLocksAttemptRowBeforeCheckingAndWriting() {
         Quiz quiz = new Quiz();
         quiz.setId("quiz");
+        quiz.setCourseId("course");
+        Course course = new Course();
+        course.setId("course");
         QuizAttempt attempt = new QuizAttempt();
         attempt.setId("attempt");
         attempt.setQuizId("quiz");
@@ -42,11 +45,15 @@ class AssessmentIntegrityTest {
         QuizAttemptMapper attemptMapper = mock(QuizAttemptMapper.class);
         QuizMapper quizMapper = mock(QuizMapper.class);
         QuizQuestionMapper questionMapper = mock(QuizQuestionMapper.class);
+        CourseMapper courseMapper = mock(CourseMapper.class);
+        CourseMemberMapper memberMapper = mock(CourseMemberMapper.class);
         AssessmentServiceImpl service = service(
                 quizMapper, attemptMapper, mock(QuizAttemptAnswerMapper.class),
-                mock(CourseMapper.class), questionMapper);
+                courseMapper, questionMapper, memberMapper);
         when(attemptMapper.selectOne(any())).thenReturn(attempt);
         when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(courseMapper.selectById("course")).thenReturn(course);
+        when(memberMapper.selectCount(any())).thenReturn(1L);
         when(questionMapper.selectList(any())).thenReturn(List.of());
 
         try (var stpUtil = mockStatic(StpUtil.class)) {
@@ -106,11 +113,18 @@ class AssessmentIntegrityTest {
     private AssessmentServiceImpl service(QuizMapper quizMapper, QuizAttemptMapper attemptMapper,
                                           QuizAttemptAnswerMapper answerMapper, CourseMapper courseMapper,
                                           QuizQuestionMapper questionMapper) {
+        return service(quizMapper, attemptMapper, answerMapper, courseMapper, questionMapper,
+                mock(CourseMemberMapper.class));
+    }
+
+    private AssessmentServiceImpl service(QuizMapper quizMapper, QuizAttemptMapper attemptMapper,
+                                          QuizAttemptAnswerMapper answerMapper, CourseMapper courseMapper,
+                                          QuizQuestionMapper questionMapper, CourseMemberMapper memberMapper) {
         return new AssessmentServiceImpl(
                 mock(KnowledgePointMapper.class), mock(QuestionMapper.class), mock(QuestionOptionMapper.class),
                 mock(QuestionKnowledgePointMapper.class), mock(PaperMapper.class), mock(PaperQuestionMapper.class),
                 quizMapper, questionMapper, attemptMapper, answerMapper, courseMapper,
-                mock(CourseMemberMapper.class), mock(NotificationService.class), mock(SysUserMapper.class),
+                memberMapper, mock(NotificationService.class), mock(SysUserMapper.class),
                 new ObjectMapper(), mock(JdbcTemplate.class));
     }
 }

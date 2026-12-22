@@ -12,6 +12,8 @@ public interface NotificationService {
 
     SaResult markRead(String notificationId);
 
+    SaResult markAllRead();
+
     SaResult heartbeat(Long limit);
 
     SaResult announcements(Long pageNum, Long pageSize);

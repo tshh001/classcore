@@ -90,7 +90,19 @@ public class NotificationServiceImpl implements NotificationService {
                 .last("LIMIT " + limit));
         List<com.tshh.classCore.notification.entity.dto.NotificationDtos.Notification> pending =
                 records.stream().map(this::toNotificationDto).toList();
-        return SaResult.data(new HeartbeatResult(LocalDateTime.now(), pending));
+        long unreadCount = notificationMapper.selectCount(new QueryWrapper<Notification>()
+                .eq("user_id", userId).eq("is_read", false));
+        return SaResult.data(new HeartbeatResult(LocalDateTime.now(), pending, unreadCount));
+    }
+
+    @Override
+    @Transactional
+    public SaResult markAllRead() {
+        notificationMapper.update(null, new UpdateWrapper<Notification>()
+                .eq("user_id", StpUtil.getLoginIdAsString())
+                .eq("is_read", false)
+                .set("is_read", true));
+        return SaResult.ok();
     }
 
     @Override
@@ -117,7 +129,7 @@ public class NotificationServiceImpl implements NotificationService {
         if (course == null) {
             return NotificationResponseCodes.error("课程不存在");
         }
-        if (!canManage(course)) {
+        if (!isCourseWritable(course) || !canManage(course)) {
             return NotificationResponseCodes.error("无权执行此操作");
         }
         if (request == null || isBlank(request.title()) || isBlank(request.content())
@@ -286,5 +298,9 @@ public class NotificationServiceImpl implements NotificationService {
         return StpUtil.hasRole("admin")
                 || StpUtil.hasRole("teacher")
                 && StpUtil.getLoginIdAsString().equals(course.getTeacherId());
+    }
+
+    private boolean isCourseWritable(Course course) {
+        return course != null && !"ARCHIVED".equals(course.getStatus());
     }
 }

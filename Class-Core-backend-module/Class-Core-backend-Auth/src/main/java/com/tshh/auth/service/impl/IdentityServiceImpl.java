@@ -12,7 +12,9 @@ import com.tshh.auth.mapper.ProfileCatalogMapper;
 import com.tshh.auth.service.UserAuthorizationService;
 import com.tshh.auth.service.UserService;
 import com.tshh.auth.service.IdentityService;
+import com.tshh.classCore.common.event.SystemAuditEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -28,18 +30,19 @@ public class IdentityServiceImpl implements IdentityService {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final UserAuthorizationService authorizationService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public SaResult login(LoginRequest request) {
         if (request == null || isBlank(request.account()) || isBlank(request.password())) {
-            return AuthResponseCodes.error("账号、密码和验证码不能为空");
+            return loginFailure(null, "账号、密码和验证码不能为空");
         }
         if (request.account().trim().length() > 100
                 || request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            return AuthResponseCodes.error("账号或密码长度无效");
+            return loginFailure(null, "账号或密码长度无效");
         }
         if (!userService.verifyCaptcha(request.captchaKey(), request.captchaCode())) {
-            return AuthResponseCodes.error("验证码无效或已过期");
+            return loginFailure(null, "验证码无效或已过期");
         }
 
         SysUser user = sysUserMapper.selectOne(
@@ -47,12 +50,14 @@ public class IdentityServiceImpl implements IdentityService {
         );
         if (user == null || !Integer.valueOf(1).equals(user.getStatus())
                 || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            return AuthResponseCodes.error("账号或密码错误");
+            return loginFailure(user == null ? null : user.getId(), "账号或密码错误");
         }
 
         List<String> permissions = authorizationService.permissionsFor(user.getId());
         User userInfo = toUser(user);
         StpUtil.login(user.getId());
+        eventPublisher.publishEvent(new SystemAuditEvent(user.getId(), "AUTH_LOGIN_SUCCESS",
+                "AUTHENTICATION", null, "SUCCESS"));
         return SaResult.data(new LoginResult(
                 StpUtil.getTokenName(),
                 StpUtil.getTokenValue(),
@@ -63,8 +68,17 @@ public class IdentityServiceImpl implements IdentityService {
 
     @Override
     public SaResult logout() {
+        String userId = StpUtil.getLoginIdAsString();
         StpUtil.logout();
+        eventPublisher.publishEvent(new SystemAuditEvent(userId, "AUTH_LOGOUT",
+                "AUTHENTICATION", null, "SUCCESS"));
         return SaResult.ok();
+    }
+
+    private SaResult loginFailure(String userId, String message) {
+        eventPublisher.publishEvent(new SystemAuditEvent(userId, "AUTH_LOGIN_FAILURE",
+                "AUTHENTICATION", null, "FAILURE"));
+        return AuthResponseCodes.error(message);
     }
 
     @Override
@@ -216,7 +230,7 @@ public class IdentityServiceImpl implements IdentityService {
         if (sysUserMapper.updateById(user) != 1) {
             return AuthResponseCodes.error("密码更新失败");
         }
-        StpUtil.logout();
+        StpUtil.kickout(user.getId());
         return SaResult.ok();
     }
 

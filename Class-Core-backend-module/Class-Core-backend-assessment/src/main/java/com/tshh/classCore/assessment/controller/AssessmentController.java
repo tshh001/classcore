@@ -6,6 +6,7 @@ import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.*;
 import com.tshh.classCore.assessment.entity.KnowledgePoint;
 import com.tshh.classCore.assessment.entity.Quiz;
 import com.tshh.classCore.assessment.service.AssessmentService;
+import com.tshh.classCore.assessment.service.impl.GradeCorrectionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,6 +34,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AssessmentController {
     private final AssessmentService assessmentService;
+    private final GradeCorrectionService gradeCorrectionService;
 
 
     @GetMapping("/courses/{courseId}/knowledge-points")
@@ -48,6 +50,11 @@ public class AssessmentController {
     @PutMapping(value = "/knowledge-points/{pointId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateKnowledgePoint(@PathVariable("pointId") String pointId, @RequestBody KnowledgePoint request) {
         return assessmentService.updateKnowledgePoint(pointId, request);
+    }
+
+    @DeleteMapping("/knowledge-points/{pointId}")
+    public SaResult deleteKnowledgePoint(@PathVariable("pointId") String pointId) {
+        return assessmentService.deleteKnowledgePoint(pointId);
     }
 
     @GetMapping("/questions")
@@ -185,6 +192,46 @@ public class AssessmentController {
     @PutMapping(value = "/teacher/quiz-attempts/{attemptId}/grades", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult grade(@PathVariable("attemptId") String attemptId, @RequestBody Grades request) {
         return assessmentService.grade(attemptId, request);
+    }
+
+    @PostMapping(value = "/admin/grade-corrections", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult requestGradeCorrection(@RequestBody GradeCorrectionInput request) {
+        return gradeCorrectionService.createRequest(request);
+    }
+
+    @GetMapping("/admin/grade-corrections")
+    public SaResult adminGradeCorrections(@Valid @ModelAttribute PageEntity<?> pageBean,
+                                          @RequestParam(value = "status", required = false) String status) {
+        return gradeCorrectionService.adminRequests(pageBean.getPageNum(), pageBean.getPageSize(), status);
+    }
+
+    @GetMapping("/admin/grade-corrections/eligible-attempts")
+    public SaResult eligibleGradeCorrectionAttempts(@Valid @ModelAttribute PageEntity<?> pageBean,
+                                                     @RequestParam(value = "courseId", required = false) String courseId) {
+        return gradeCorrectionService.eligibleAttempts(pageBean.getPageNum(), pageBean.getPageSize(), courseId);
+    }
+
+    @GetMapping("/teacher/grade-corrections")
+    public SaResult teacherGradeCorrections(@Valid @ModelAttribute PageEntity<?> pageBean,
+                                            @RequestParam(value = "courseId", required = false) String courseId,
+                                            @RequestParam(value = "status", required = false) String status) {
+        return gradeCorrectionService.teacherRequests(
+                pageBean.getPageNum(), pageBean.getPageSize(), courseId, status);
+    }
+
+    @GetMapping("/teacher/grade-corrections/{requestId}")
+    public SaResult teacherGradeCorrection(@PathVariable("requestId") String requestId) {
+        return gradeCorrectionService.teacherRequest(requestId);
+    }
+
+    @GetMapping("/grade-corrections/{requestId}/items")
+    public SaResult gradeCorrectionItems(@PathVariable("requestId") String requestId) {
+        return gradeCorrectionService.correctionItems(requestId);
+    }
+
+    @PutMapping(value = "/teacher/grade-corrections/{requestId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SaResult applyGradeCorrection(@PathVariable("requestId") String requestId, @RequestBody Grades request) {
+        return gradeCorrectionService.apply(requestId, request);
     }
 
     @PostMapping("/quizzes/{quizId}/publish-results")

@@ -30,6 +30,7 @@ public final class NotificationDtos {
                            String status,
                            String reply,
                            LocalDateTime createdAt) {}
-    public record HeartbeatResult(LocalDateTime serverTime, List<Notification> pendingNotifications) {}
+    public record HeartbeatResult(LocalDateTime serverTime, List<Notification> pendingNotifications,
+                                  long unreadCount) {}
 
 }
