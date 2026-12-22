@@ -250,6 +250,19 @@ public class VoteServiceImpl implements VoteService {
     }
 
     @Override
+    public SaResult myBallot(String voteId) {
+        Vote vote = voteMapper.selectById(voteId);
+        if (vote == null) return VoteResponseCodes.error("投票不存在");
+        Course course = courseMapper.selectById(vote.getCourseId());
+        if (!canAccess(course)) return forbidden();
+        VoteBallot ballot = ballotMapper.selectOne(new QueryWrapper<VoteBallot>()
+                .eq("vote_id", voteId).eq("user_id", StpUtil.getLoginIdAsString()));
+        if (ballot == null) return SaResult.data(List.of());
+        return SaResult.data(ballotOptionMapper.selectList(new QueryWrapper<VoteBallotOption>()
+                .eq("ballot_id", ballot.getId())).stream().map(VoteBallotOption::getOptionId).toList());
+    }
+
+    @Override
     public SaResult results(String voteId) {
         Vote vote = voteMapper.selectById(voteId);
         if (vote == null) {

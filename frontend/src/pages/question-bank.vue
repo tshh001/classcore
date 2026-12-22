@@ -2,6 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { api } from '../services/api'
+import { reportContent } from '../services/content-report'
 import { hasPermission, notifyError, requireSession, userRoles } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
 import { relaunch } from '../services/router'
@@ -91,6 +92,14 @@ async function createQuestion() {
     uni.showToast({ title: '题目已加入题库', icon: 'success' })
   } catch (error) { notifyError(error) }
   finally { saving.value = false }
+}
+
+async function submitForReview(question) {
+  try {
+    await api.post(`/questions/${encodeURIComponent(question.id)}/submit-review`)
+    await load()
+    uni.showToast({ title: '已提交共享题库审核', icon: 'success' })
+  } catch (error) { notifyError(error) }
 }
 
 async function generateWithAi() {
@@ -225,6 +234,12 @@ function questionType(type) {
         <text class="stem">{{ question.stem }}</text>
         <text class="muted">{{ question.scope }} · {{ question.reviewStatus || '未共享' }}</text>
         <text v-if="question.reviewStatus === 'REJECTED' && question.reviewReason" class="review-reason">审核意见：{{ question.reviewReason }}</text>
+        <text class="report-action" @tap.stop="reportContent('QUESTION', question.id)">举报题目</text>
+        <button
+          v-if="canManage && question.reviewStatus !== 'PENDING' && question.reviewStatus !== 'APPROVED'"
+          class="secondary-button share-button"
+          @tap.stop="submitForReview(question)"
+        >{{ question.reviewStatus === 'REJECTED' ? '重新提交审核' : '提交到共享题库' }}</button>
       </view>
       <view v-if="!questions.length" class="surface empty">还没有题目记录。</view>
       <view class="pagination-control">
@@ -279,6 +294,8 @@ function questionType(type) {
 .question-row, .paper-card { margin-bottom: 12rpx; padding: 18rpx; }
 .question-row { border: 1rpx solid transparent; transition: border-color .16s ease, background-color .16s ease; }
 .question-row.selected { border-color: rgba(67,94,75,.38); background: #f3f5ef; }
+.share-button { margin-top: 12rpx; }
+.report-action { display: inline-block; margin-top: 10rpx; color: #8b8f87; font-size: 17rpx; }
 .type-tag { color: var(--clay); font-size: 17rpx; }
 .stem { display: block; margin: 12rpx 0; color: #354139; font-size: 22rpx; line-height: 1.5; }
 .review-reason { display: block; margin-top: 8rpx; color: #9c5847; font-size: 19rpx; line-height: 1.5; }

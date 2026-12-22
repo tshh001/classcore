@@ -389,6 +389,20 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
+    @Transactional
+    public SaResult withdrawApplication(String applicationId) {
+        int updated = applicationMapper.update(null, new UpdateWrapper<CourseJoinApplication>()
+                .eq("id", applicationId)
+                .eq("user_id", StpUtil.getLoginIdAsString())
+                .eq("status", PENDING_APPLICATION)
+                .set("status", "WITHDRAWN"));
+        if (updated != 1) {
+            return CourseResponseCodes.error("仅可撤回本人待审核的加入申请");
+        }
+        return SaResult.data(true);
+    }
+
+    @Override
     public SaResult applications(String courseId, Long pageNum, Long pageSize, String status) {
         if (!isValidPage(pageNum, pageSize)) {
             return CourseResponseCodes.error("分页参数无效");
@@ -437,6 +451,9 @@ public class CourseServiceImpl implements CourseService {
         }
         if (!canManage(course)) {
             return forbidden();
+        }
+        if (!PUBLISHED.equals(course.getStatus())) {
+            return CourseResponseCodes.error("只有已发布课程可以审核加入申请");
         }
         CourseJoinApplication application = applicationMapper.selectOne(new QueryWrapper<CourseJoinApplication>()
                 .eq("id", applicationId)
@@ -508,10 +525,36 @@ public class CourseServiceImpl implements CourseService {
         if (ARCHIVED.equals(course.getStatus())) {
             return SaResult.ok();
         }
+        if (!List.of("DRAFT", "PUBLISHED", "REJECTED").contains(course.getStatus())) {
+            return CourseResponseCodes.error("当前课程状态不能归档");
+        }
         course.setStatus(ARCHIVED);
         course.setUpdatedAt(LocalDateTime.now());
         return courseMapper.updateById(course) == 1
                 ? SaResult.ok() : CourseResponseCodes.error("课程归档失败");
+    }
+
+    @Override
+    @Transactional
+    public SaResult restore(String courseId) {
+        Course course = courseMapper.selectById(courseId);
+        if (course == null) {
+            return CourseResponseCodes.error("课程不存在");
+        }
+        if (!canManage(course)) {
+            return forbidden();
+        }
+        if (!ARCHIVED.equals(course.getStatus())) {
+            return CourseResponseCodes.error("只有已归档课程可以恢复");
+        }
+        course.setStatus("DRAFT");
+        course.setReviewReason(null);
+        course.setUpdatedAt(LocalDateTime.now());
+        if (courseMapper.updateById(course) != 1) {
+            return CourseResponseCodes.error("课程恢复失败");
+        }
+        return SaResult.data(toCourseDto(
+                course, findClassNumber(course.getClassId()), teacherName(course.getTeacherId()), true));
     }
 
     @Override

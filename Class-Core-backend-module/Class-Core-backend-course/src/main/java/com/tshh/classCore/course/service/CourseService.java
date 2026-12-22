@@ -28,11 +28,15 @@ public interface CourseService {
 
     SaResult archive(String courseId);
 
+    SaResult restore(String courseId);
+
     SaResult refreshJoinCode(String courseId);
 
     SaResult apply(JoinCode request);
 
     SaResult myApplications(Long pageNum, Long pageSize);
+
+    SaResult withdrawApplication(String applicationId);
 
     SaResult applications(String courseId, Long pageNum, Long pageSize, String status);
 

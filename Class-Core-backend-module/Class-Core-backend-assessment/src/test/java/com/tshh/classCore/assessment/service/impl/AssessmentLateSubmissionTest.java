@@ -103,6 +103,49 @@ class AssessmentLateSubmissionTest {
     }
 
     @Test
+    void lateSubmissionAllowsOneAdditionalAttemptBeyondConfiguredLimit() {
+        Quiz quiz = new Quiz();
+        quiz.setId("quiz");
+        quiz.setCourseId("course");
+        quiz.setStatus("ENDED");
+        quiz.setResultsPublished(false);
+        quiz.setAllowLateSubmission(true);
+        quiz.setMaxAttempts(1);
+        Course course = new Course();
+        course.setId("course");
+        QuizAttempt prior = new QuizAttempt();
+        prior.setId("prior");
+        prior.setQuizId("quiz");
+        prior.setUserId("student");
+        prior.setAttemptNo(1);
+        prior.setStatus("SUBMITTED");
+
+        QuizMapper quizMapper = mock(QuizMapper.class);
+        QuizAttemptMapper attemptMapper = mock(QuizAttemptMapper.class);
+        CourseMemberMapper memberMapper = mock(CourseMemberMapper.class);
+        QuizQuestionMapper questionMapper = mock(QuizQuestionMapper.class);
+        AssessmentServiceImpl service = service(quizMapper, attemptMapper, memberMapper, questionMapper);
+        when(quizMapper.selectById("quiz")).thenReturn(quiz);
+        when(courseMapper.selectById("course")).thenReturn(course);
+        when(memberMapper.selectCount(any())).thenReturn(1L);
+        when(attemptMapper.selectList(any())).thenReturn(List.of(prior));
+        when(questionMapper.selectList(any())).thenReturn(List.of());
+        when(attemptMapper.insert(any(QuizAttempt.class))).thenReturn(1);
+
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.getLoginIdAsString()).thenReturn("student");
+            var result = service.startAttempt("quiz");
+            assertEquals(200, result.getCode());
+        }
+
+        org.mockito.ArgumentCaptor<QuizAttempt> attemptCaptor =
+                org.mockito.ArgumentCaptor.forClass(QuizAttempt.class);
+        verify(attemptMapper).insert(attemptCaptor.capture());
+        assertEquals(2, attemptCaptor.getValue().getAttemptNo());
+    }
+
+    @Test
     void endedQuizDoesNotAcceptAttemptWhenLateSubmissionIsDisabled() {
         Quiz quiz = new Quiz();
         quiz.setId("quiz");

@@ -15,6 +15,7 @@ const tabs = [
   { id: 'reports', label: '举报' },
   { id: 'activities', label: '活动' },
   { id: 'storage', label: '存储策略' },
+  { id: 'backups', label: '备份恢复' },
   { id: 'settings', label: '系统设置' },
   { id: 'audit', label: '审计日志' }
 ]
@@ -34,6 +35,8 @@ const feedbackFilter = reactive({ status: 'PENDING', category: '' })
 const activityFilter = reactive({ type: '', status: '' })
 const auditFilter = reactive({ userId: '', type: '', from: '', to: '' })
 const storagePolicy = reactive({ maxFileBytes: 104857600, allowedExtensionsText: '', retentionDays: '' })
+const backupPolicy = reactive({ enabled: false, cron: '0 0 2 * * *', retentionCount: 7 })
+const backupPolicyLoaded = ref(false)
 const settings = reactive({ defaultActivityMinutes: '', reminderMinutesBefore: '' })
 const questionReasons = reactive({})
 const feedbackReplies = reactive({})
@@ -44,6 +47,7 @@ const feedbackPage = usePagedList()
 const reportPage = usePagedList()
 const activityPage = usePagedList()
 const auditPage = usePagedList()
+const backupPage = usePagedList()
 const questions = questionPage.items
 const questionHasMore = questionPage.hasMore
 const questionLoading = questionPage.loading
@@ -64,6 +68,11 @@ const auditLogs = auditPage.items
 const auditHasMore = auditPage.hasMore
 const auditLoading = auditPage.loading
 const auditTotal = auditPage.total
+const backups = backupPage.items
+const backupHasMore = backupPage.hasMore
+const backupLoading = backupPage.loading
+const backupTotal = backupPage.total
+const operationStates = ref([])
 
 onShow(() => {
   if (!requireSession()) return
@@ -111,6 +120,12 @@ async function loadTab(reset = true) {
         allowedExtensionsText: (policy.allowedExtensions || []).join(', '),
         retentionDays: policy.retentionDays ?? ''
       })
+    } else if (activeTab.value === 'backups') {
+      if (reset || !backupPolicyLoaded.value) {
+        Object.assign(backupPolicy, await api.get('/admin/backup-policy'))
+        backupPolicyLoaded.value = true
+      }
+      await loadPage(backupPage, '/admin/backups', {}, reset)
     } else if (activeTab.value === 'settings') {
       Object.assign(settings, await api.get('/admin/settings'))
     } else if (activeTab.value === 'audit') {
@@ -282,6 +297,79 @@ async function saveSettings() {
   try {
     await api.put('/admin/settings', { defaultActivityMinutes, reminderMinutesBefore })
     uni.showToast({ title: '系统设置已保存', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function saveBackupPolicy() {
+  const retentionCount = Number(backupPolicy.retentionCount)
+  if (!Number.isInteger(retentionCount) || retentionCount < 1 || retentionCount > 100
+      || !backupPolicy.cron.trim() || backupPolicy.cron.trim().length > 100) {
+    return uni.showToast({ title: '请检查备份计划和保留份数', icon: 'none' })
+  }
+  try {
+    await api.put('/admin/backup-policy', {
+      enabled: Boolean(backupPolicy.enabled),
+      cron: backupPolicy.cron.trim(),
+      retentionCount
+    })
+    uni.showToast({ title: '自动备份策略已保存', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function createBackup() {
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title: '立即备份',
+    content: '将创建包含数据库和课程资料的完整备份，是否继续？',
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    const result = await api.post('/admin/backups')
+    operationStates.value.unshift({
+      id: result.id,
+      type: 'BACKUP',
+      status: result.status,
+      message: '备份任务已排队'
+    })
+    await loadPage(backupPage, '/admin/backups', {}, true)
+    uni.showToast({ title: '备份任务已开始', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function restoreBackup(backup) {
+  const expected = `RESTORE ${backup.id}`
+  const response = await new Promise(resolve => uni.showModal({
+    title: '恢复数据库与资料',
+    content: `此操作会覆盖当前数据库和课程资料。请先安排低峰期维护并通知用户，再输入：${expected}`,
+    editable: true,
+    placeholderText: expected,
+    success: resolve,
+    fail: () => resolve({ confirm: false })
+  }))
+  if (!response.confirm) return
+  if (response.content !== expected) {
+    return uni.showToast({ title: `请输入 ${expected} 以确认恢复`, icon: 'none' })
+  }
+  try {
+    const operation = await api.post(`/admin/backups/${encodeURIComponent(backup.id)}/restore`, {
+      confirmation: response.content
+    })
+    operationStates.value.unshift({
+      id: operation.operationId,
+      type: 'RESTORE',
+      status: operation.status,
+      message: '恢复任务已排队'
+    })
+    uni.showToast({ title: '恢复任务已排队，请等待完成', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function refreshOperation(operation) {
+  try {
+    const current = await api.get(`/admin/operations/${encodeURIComponent(operation.id)}`)
+    Object.assign(operation, current)
+    if (operation.type === 'BACKUP') await loadPage(backupPage, '/admin/backups', {}, true)
   } catch (error) { notifyError(error) }
 }
 
@@ -470,6 +558,41 @@ function loadMore() {
       </view>
     </template>
 
+    <template v-else-if="activeTab === 'backups'">
+      <view class="surface tool-card">
+        <text class="section-title">自动备份</text>
+        <label class="setting-toggle">
+          <switch :checked="backupPolicy.enabled" color="#57705d" @change="backupPolicy.enabled = $event.detail.value" />
+          <text>启用自动备份</text>
+        </label>
+        <text class="muted">Spring 六字段 Cron，按服务器时区执行</text>
+        <input v-model="backupPolicy.cron" class="form-input" placeholder="例如 0 0 2 * * *" maxlength="100" />
+        <text class="muted">保留最近备份数量（1–100）</text>
+        <input v-model.number="backupPolicy.retentionCount" class="form-input" type="number" />
+        <button class="secondary-button" @tap="saveBackupPolicy">保存自动备份策略</button>
+      </view>
+      <view class="surface tool-card maintenance-notice">
+        <text class="section-title">恢复维护提醒</text>
+        <text class="body-copy">恢复会覆盖当前数据库和课程资料。请先安排低峰期维护并通知用户；恢复完成前不要操作系统数据。系统会在此处显示任务状态。</text>
+      </view>
+      <button class="primary-button backup-create" @tap="createBackup">立即创建完整备份</button>
+      <view v-for="item in backups" :key="item.id" class="surface tool-card backup-row">
+        <view class="row-between"><text class="row-title">备份 {{ item.id }}</text><text class="muted">{{ item.status }}</text></view>
+        <text class="muted">创建：{{ item.createdAt || '—' }} · 完成：{{ item.completedAt || '—' }}</text>
+        <button class="secondary-button" @tap="refreshOperation({ id: item.id, type: 'BACKUP' })">刷新状态</button>
+        <button v-if="item.status === 'SUCCEEDED'" class="danger-button" @tap="restoreBackup(item)">恢复此备份</button>
+      </view>
+      <view v-if="!backups.length" class="surface empty">尚无备份记录。</view>
+      <view class="pagination-control">
+        <button v-if="backupHasMore" class="secondary-button" :loading="backupLoading" @tap="loadMore">加载更多备份</button>
+        <text v-else>已显示 {{ backups.length }} / {{ backupTotal }} 条</text>
+      </view>
+      <view v-for="operation in operationStates" :key="operation.id" class="surface tool-card operation-row">
+        <view class="row-between"><text class="row-title">{{ operation.type === 'RESTORE' ? '恢复任务' : '备份任务' }} · {{ operation.status }}</text><text class="action-link" @tap="refreshOperation(operation)">刷新</text></view>
+        <text class="muted">{{ operation.message || operation.id }}</text>
+      </view>
+    </template>
+
     <template v-else-if="activeTab === 'settings'">
       <view class="surface tool-card">
         <text class="section-title">平台默认设置</text>
@@ -529,6 +652,14 @@ function loadMore() {
 .stat-card { display: flex; flex-direction: column; padding: 20rpx; color: #858981; font-size: 18rpx; }
 .stat-card strong { margin-top: 8rpx; color: var(--forest); font: 500 30rpx Georgia, serif; }
 .report-context { display: block; margin-top: 10rpx; padding: 12rpx; border-radius: 10rpx; background: #f5f2eb; color: #697067; font-size: 17rpx; }
+.setting-toggle { display: flex; align-items: center; color: #687067; font-size: 18rpx; }
+.setting-toggle switch { margin-left: -10rpx; transform: scale(.8); }
+.maintenance-notice { border-left: 4rpx solid #a4614c; }
+.maintenance-notice .body-copy { color: #8a5848; }
+.backup-create { margin: 14rpx 0; }
+.backup-row .secondary-button, .backup-row .danger-button { margin-top: 12rpx; }
+.danger-button { min-height: 68rpx; padding: 0 22rpx; border: 1rpx solid #b45f4c; border-radius: 10rpx; background: #fff8f5; color: #9e4c3c; font-size: 19rpx; }
+.operation-row { border-left: 4rpx solid #687d68; }
 .activity-copy { min-width: 0; flex: 1; }
 .audit-card .muted { overflow-wrap: anywhere; }
 </style>

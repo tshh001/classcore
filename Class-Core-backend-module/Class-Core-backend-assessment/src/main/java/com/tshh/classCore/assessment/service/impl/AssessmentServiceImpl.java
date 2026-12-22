@@ -253,7 +253,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         question.setReviewStatus("NONE");
         question.setCreatedAt(LocalDateTime.now());
         questionMapper.insert(question);
-        saveQuestionOptions(question.getId(), request.options());
+        Map<String, String> optionIds = saveQuestionOptions(question.getId(), request.options());
+        question.setAnswer(writeJson(normalizeAnswer(request.type(), mapOptionAnswers(request.answer(), optionIds))));
+        questionMapper.updateById(question);
         saveQuestionKnowledgePoints(question.getId(), request.knowledgePointIds());
         return SaResult.data(toQuestion(question));
     }
@@ -287,17 +289,17 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         question.setType(request.type().trim().toUpperCase());
         question.setStem(request.stem().trim());
-        question.setAnswer(writeJson(normalizeAnswer(request.type(), request.answer())));
         question.setAnalysis(blankToNull(request.analysis()));
         question.setReviewStatus("SHARED".equals(question.getScope()) ? "PENDING" : "NONE");
         question.setReviewReason(null);
+        questionOptionMapper.delete(new QueryWrapper<QuestionOption>().eq("question_id", questionId));
+        Map<String, String> optionIds = saveQuestionOptions(questionId, request.options());
+        question.setAnswer(writeJson(normalizeAnswer(request.type(), mapOptionAnswers(request.answer(), optionIds))));
+        questionKnowledgePointMapper.delete(new QueryWrapper<QuestionKnowledgePoint>().eq("question_id", questionId));
+        saveQuestionKnowledgePoints(questionId, request.knowledgePointIds());
         if (questionMapper.updateById(question) != 1) {
             return AssessmentResponseCodes.error("更新题目失败");
         }
-        questionOptionMapper.delete(new QueryWrapper<QuestionOption>().eq("question_id", questionId));
-        questionKnowledgePointMapper.delete(new QueryWrapper<QuestionKnowledgePoint>().eq("question_id", questionId));
-        saveQuestionOptions(questionId, request.options());
-        saveQuestionKnowledgePoints(questionId, request.knowledgePointIds());
         return SaResult.data(toQuestion(question));
     }
 
@@ -578,12 +580,12 @@ public class AssessmentServiceImpl implements AssessmentService {
         Course course = courseMapper.selectById(quiz.getCourseId());
         if (course == null || !StpUtil.hasRole("student")) return forbidden();
         String userId = StpUtil.getLoginIdAsString();
+        if (!isMember(course)) return forbidden();
         List<QuizAttempt> existing = attemptMapper.selectList(new QueryWrapper<QuizAttempt>()
                 .eq("quiz_id", quizId).eq("user_id", userId).orderByDesc("attempt_no"));
         QuizAttempt active = existing.stream().filter(attempt -> IN_PROGRESS.equals(attempt.getStatus()))
                 .findFirst().orElse(null);
         if (active != null) return SaResult.data(toStartResult(quiz, active));
-        if (!isMember(course)) return forbidden();
 
         boolean lateSubmissionAllowed = Boolean.TRUE.equals(quiz.getAllowLateSubmission())
                 && !Boolean.TRUE.equals(quiz.getResultsPublished());
@@ -599,7 +601,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                 || (!lateSubmissionPeriod && quiz.getEndsAt() != null && !now.isBefore(quiz.getEndsAt()))) {
             return AssessmentResponseCodes.error("当前不在测验时间范围内");
         }
-        if (quiz.getMaxAttempts() != null && existing.size() >= quiz.getMaxAttempts()) {
+        int attemptLimit = quiz.getMaxAttempts() == null ? Integer.MAX_VALUE : quiz.getMaxAttempts();
+        if (lateSubmissionPeriod && attemptLimit < Integer.MAX_VALUE) attemptLimit++;
+        if (existing.size() >= attemptLimit) {
             return AssessmentResponseCodes.error("已达到测验作答次数上限");
         }
         int nextAttempt = existing.stream().map(QuizAttempt::getAttemptNo).max(Integer::compareTo).orElse(0) + 1;
@@ -654,7 +658,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult saveAnswers(String attemptId, Answers request) {
-        QuizAttempt attempt = attemptMapper.selectById(attemptId);
+        QuizAttempt attempt = loadAttemptForUpdate(attemptId);
         if (!canEditAttempt(attempt)) return attempt == null ? AssessmentResponseCodes.error("作答记录不存在") : forbidden();
         LocalDateTime now = LocalDateTime.now();
         if (!IN_PROGRESS.equals(attempt.getStatus()) || !now.isBefore(attempt.getDeadlineAt())) {
@@ -668,7 +672,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult submit(String attemptId, Answers request) {
-        QuizAttempt attempt = attemptMapper.selectById(attemptId);
+        QuizAttempt attempt = loadAttemptForUpdate(attemptId);
         if (!canEditAttempt(attempt)) return attempt == null ? AssessmentResponseCodes.error("作答记录不存在") : forbidden();
         if (!IN_PROGRESS.equals(attempt.getStatus())) return AssessmentResponseCodes.error("作答已提交");
         LocalDateTime now = LocalDateTime.now();
@@ -723,10 +727,13 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult grade(String attemptId, Grades request) {
-        QuizAttempt attempt = attemptMapper.selectById(attemptId);
+        QuizAttempt attempt = loadAttemptForUpdate(attemptId);
         if (attempt == null) return AssessmentResponseCodes.error("作答记录不存在");
-        Quiz quiz = quizMapper.selectById(attempt.getQuizId());
+        Quiz quiz = quizMapper.selectOne(new QueryWrapper<Quiz>().eq("id", attempt.getQuizId()).last("FOR UPDATE"));
         if (!canManage(courseMapper.selectById(quiz.getCourseId()))) return forbidden();
+        if (Boolean.TRUE.equals(quiz.getResultsPublished())) {
+            return AssessmentResponseCodes.error("成绩已公布，不能修改批改结果");
+        }
         if (!List.of(SUBMITTED, PENDING_GRADING, GRADED).contains(attempt.getStatus())) {
             return AssessmentResponseCodes.error("作答尚未提交，不能批改");
         }
@@ -791,7 +798,7 @@ public class AssessmentServiceImpl implements AssessmentService {
     @Override
     @Transactional
     public SaResult publishResults(String quizId) {
-        Quiz quiz = quizMapper.selectById(quizId);
+        Quiz quiz = quizMapper.selectOne(new QueryWrapper<Quiz>().eq("id", quizId).last("FOR UPDATE"));
         if (quiz == null) return AssessmentResponseCodes.error("测验不存在");
         Course course = courseMapper.selectById(quiz.getCourseId());
         if (!canManage(course)) return forbidden();
@@ -906,7 +913,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             QuizAttemptAnswer answer = existing == null ? new QuizAttemptAnswer() : existing;
             answer.setAttemptId(attempt.getId());
             answer.setQuizQuestionId(question.getId());
-            answer.setAnswer(item.answer() == null ? null : writeJson(item.answer()));
+            answer.setAnswer(item.answer() == null ? null : writeJson(normalizeAnswer(question.getType(), item.answer())));
             answer.setScore(null);
             answer.setComment(null);
             answer.setGradingStatus(null);
@@ -961,8 +968,14 @@ public class AssessmentServiceImpl implements AssessmentService {
     private boolean answerMatches(String answerJson, String expectedJson) {
         List<String> answer = readJson(answerJson);
         List<String> expected = readJson(expectedJson);
+        answer = normalizeTrueFalseAnswer(answer);
+        expected = normalizeTrueFalseAnswer(expected);
         return answer != null && expected != null && new HashSet<>(answer).equals(new HashSet<>(expected))
                 && answer.size() == expected.size();
+    }
+
+    private QuizAttempt loadAttemptForUpdate(String attemptId) {
+        return attemptMapper.selectOne(new QueryWrapper<QuizAttempt>().eq("id", attemptId).last("FOR UPDATE"));
     }
 
     private StartResult toStartResult(com.tshh.classCore.assessment.entity.Quiz quiz, QuizAttempt attempt) {
@@ -1071,17 +1084,20 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
     }
 
-    private void saveQuestionOptions(String questionId, List<Option> options) {
-        if (options == null) return;
+    private Map<String, String> saveQuestionOptions(String questionId, List<Option> options) {
+        Map<String, String> optionIds = new HashMap<>();
+        if (options == null) return optionIds;
         for (int i = 0; i < options.size(); i++) {
             Option source = options.get(i);
             QuestionOption option = new QuestionOption();
-            option.setId(source.id().trim());
+            option.setId(UUID.randomUUID().toString());
             option.setQuestionId(questionId);
             option.setContent(source.content().trim());
             option.setSortOrder(i);
             questionOptionMapper.insert(option);
+            optionIds.put(source.id().trim(), option.getId());
         }
+        return optionIds;
     }
 
     private void saveQuestionKnowledgePoints(String questionId, List<String> pointIds) {
@@ -1277,11 +1293,17 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private List<String> normalizeAnswer(String type, List<String> answer) {
-        if ("TRUE_FALSE".equalsIgnoreCase(type) && answer != null && answer.size() == 1
-                && answer.get(0) != null) {
-            return List.of(answer.get(0).toLowerCase());
-        }
-        return answer;
+        return "TRUE_FALSE".equalsIgnoreCase(type) ? normalizeTrueFalseAnswer(answer) : answer;
+    }
+
+    private List<String> normalizeTrueFalseAnswer(List<String> answer) {
+        if (answer == null) return null;
+        return answer.stream().map(value -> value == null ? null : value.trim().toLowerCase()).toList();
+    }
+
+    private List<String> mapOptionAnswers(List<String> answers, Map<String, String> optionIds) {
+        if (answers == null || optionIds.isEmpty()) return answers;
+        return answers.stream().map(answer -> optionIds.getOrDefault(answer, answer)).toList();
     }
 
     private <T> PageEntity<T> toPage(Long pageNum, Long pageSize, long total, List<T> data) {

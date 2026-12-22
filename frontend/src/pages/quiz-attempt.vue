@@ -260,6 +260,14 @@ async function saveGrades() {
       <view v-for="(question, index) in questions" :key="question.questionId" class="surface question-card">
         <text class="question-index">QUESTION 0{{ index + 1 }} · {{ question.score }} 分</text>
         <text class="question-text">{{ question.stem }}</text>
+        <view v-if="question.type === 'TRUE_FALSE'" class="option-row" @tap="!submitted && selectAnswer(question, 'true', !(answers[question.questionId] || []).includes('true'))">
+          <text :class="['option-check', { selected: (answers[question.questionId] || []).includes('true') }]">{{ (answers[question.questionId] || []).includes('true') ? '✓' : '' }}</text>
+          <text class="option-copy">正确</text>
+        </view>
+        <view v-if="question.type === 'TRUE_FALSE'" class="option-row" @tap="!submitted && selectAnswer(question, 'false', !(answers[question.questionId] || []).includes('false'))">
+          <text :class="['option-check', { selected: (answers[question.questionId] || []).includes('false') }]">{{ (answers[question.questionId] || []).includes('false') ? '✓' : '' }}</text>
+          <text class="option-copy">错误</text>
+        </view>
         <view v-for="option in question.options || []" :key="option.id" class="option-row" @tap="!submitted && selectAnswer(question, option.id, !(answers[question.questionId] || []).includes(option.id))">
           <text :class="['option-check', { selected: (answers[question.questionId] || []).includes(option.id) }]">{{ (answers[question.questionId] || []).includes(option.id) ? '✓' : '' }}</text>
           <text class="option-copy">{{ option.content }}</text>
