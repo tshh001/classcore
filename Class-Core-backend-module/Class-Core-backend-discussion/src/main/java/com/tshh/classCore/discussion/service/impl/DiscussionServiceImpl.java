@@ -95,7 +95,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (course == null) {
             return DiscussionResponseCodes.error("课程不存在");
         }
-        if (!canManage(course)) {
+        if (!canWrite(course)) {
             return forbidden();
         }
         String error = validateInput(request);
@@ -139,7 +139,7 @@ public class DiscussionServiceImpl implements DiscussionService {
             return DiscussionResponseCodes.error("研讨不存在");
         }
         Course course = courseMapper.selectById(discussion.getCourseId());
-        if (!canManage(course)) {
+        if (!canWrite(course)) {
             return forbidden();
         }
         if (!"DRAFT".equals(discussion.getStatus())) {
@@ -165,7 +165,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (discussion == null) {
             return DiscussionResponseCodes.error("研讨不存在");
         }
-        if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
         if (!"DRAFT".equals(discussion.getStatus())) {
@@ -191,7 +191,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (discussion == null) {
             return DiscussionResponseCodes.error("研讨不存在");
         }
-        if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
         if (!PUBLISHED.equals(discussion.getStatus())) {
@@ -207,7 +207,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (discussion == null) {
             return DiscussionResponseCodes.error("研讨不存在");
         }
-        if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
         if (request == null || request.getPinned() == null) {
@@ -224,7 +224,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (discussion == null) {
             return DiscussionResponseCodes.error("研讨不存在");
         }
-        if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
         List<DiscussionPost> posts = postMapper.selectList(new QueryWrapper<DiscussionPost>()
@@ -279,7 +279,7 @@ public class DiscussionServiceImpl implements DiscussionService {
             return DiscussionResponseCodes.error("研讨不存在");
         }
         Course course = courseMapper.selectById(discussion.getCourseId());
-        if (course == null || !isMember(course)) {
+        if (!isCourseWritable(course) || !isMember(course)) {
             return forbidden();
         }
         if (!PUBLISHED.equals(discussion.getStatus())) {
@@ -327,10 +327,10 @@ public class DiscussionServiceImpl implements DiscussionService {
             return DiscussionResponseCodes.error("发言不存在");
         }
         Discussion discussion = discussionMapper.selectById(post.getDiscussionId());
-        if (discussion == null || !canAccess(courseMapper.selectById(discussion.getCourseId()))) {
+        Course course = discussion == null ? null : courseMapper.selectById(discussion.getCourseId());
+        if (discussion == null || !canAccess(course) || !isCourseWritable(course)) {
             return forbidden();
         }
-        Course course = courseMapper.selectById(discussion.getCourseId());
         if ("DRAFT".equals(discussion.getStatus()) && !canManage(course)) return forbidden();
         if (request == null || request.liked() == null) {
             return DiscussionResponseCodes.error("点赞状态不能为空");
@@ -358,7 +358,7 @@ public class DiscussionServiceImpl implements DiscussionService {
             return DiscussionResponseCodes.error("发言不存在");
         }
         Discussion discussion = discussionMapper.selectById(post.getDiscussionId());
-        if (!canManage(courseMapper.selectById(discussion.getCourseId()))) {
+        if (!canWrite(courseMapper.selectById(discussion.getCourseId()))) {
             return forbidden();
         }
         if (request == null || request.getPinned() == null) {
@@ -484,6 +484,14 @@ public class DiscussionServiceImpl implements DiscussionService {
         return course != null && (StpUtil.hasRole("admin")
                 || StpUtil.hasRole("teacher")
                 && StpUtil.getLoginIdAsString().equals(course.getTeacherId()));
+    }
+
+    private boolean canWrite(Course course) {
+        return isCourseWritable(course) && canManage(course);
+    }
+
+    private boolean isCourseWritable(Course course) {
+        return course != null && !"ARCHIVED".equals(course.getStatus());
     }
 
     private boolean isMember(Course course) {

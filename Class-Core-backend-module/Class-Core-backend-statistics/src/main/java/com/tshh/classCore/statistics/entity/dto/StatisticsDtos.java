@@ -26,6 +26,16 @@ public final class StatisticsDtos {
                                   Long voteCount,
                                   Long quizSubmittedCount,
                                   Long materialDownloadCount) {}
-    public record Overview(Long courseCount, Long activityCount, Long participantCount, BigDecimal participationRate) {}
+    public record Overview(Long courseCount,
+                           Long activityCount,
+                           Long participantCount,
+                           BigDecimal participationRate,
+                           List<DepartmentSemesterOverview> breakdown) {}
+    public record DepartmentSemesterOverview(String departmentId,
+                                             String semester,
+                                             Long courseCount,
+                                             Long activityCount,
+                                             Long participantCount,
+                                             BigDecimal participationRate) {}
 
 }

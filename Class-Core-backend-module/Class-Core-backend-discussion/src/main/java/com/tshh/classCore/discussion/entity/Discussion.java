@@ -31,6 +31,8 @@ public class Discussion {
     private String status;
     /** 是否置顶显示。 */
     private Boolean pinned;
+    /** 管理员提前结束活动的原因。 */
+    private String closeReason;
     /** 记录创建时间。 */
     private LocalDateTime createdAt;
 }

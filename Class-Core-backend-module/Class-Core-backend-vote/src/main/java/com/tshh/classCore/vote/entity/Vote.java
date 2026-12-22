@@ -27,6 +27,8 @@ public class Vote {
     private LocalDateTime endsAt;
     /** 投票草稿、开放或结束状态。 */
     private String status;
+    /** 管理员提前结束活动的原因。 */
+    private String closeReason;
     /** 记录创建时间。 */
     private LocalDateTime createdAt;
 }

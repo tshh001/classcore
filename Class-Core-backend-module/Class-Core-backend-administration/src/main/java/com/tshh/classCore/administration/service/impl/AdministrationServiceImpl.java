@@ -40,7 +40,9 @@ import com.tshh.classCore.assessment.mapper.QuizMapper;
 import com.tshh.classCore.assessment.mapper.QuizAttemptMapper;
 import com.tshh.classCore.assessment.mapper.QuizQuestionMapper;
 import com.tshh.classCore.common.entity.PageEntity;
+import com.tshh.classCore.common.event.CourseNotificationEvent;
 import com.tshh.classCore.common.event.UserNotificationEvent;
+import com.tshh.classCore.common.maintenance.RestoreMaintenanceGuard;
 import com.tshh.classCore.course.entity.CatalogItem;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.DepartmentDictionary;
@@ -125,6 +127,7 @@ public class AdministrationServiceImpl implements AdministrationService {
     private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
     private final BackupJobService backupJobService;
+    private final RestoreMaintenanceGuard maintenanceGuard;
 
     @Override
     public SaResult users(Long pageNum, Long pageSize, String account, String name, String role, Integer status) {
@@ -206,10 +209,45 @@ public class AdministrationServiceImpl implements AdministrationService {
         user.setTitle(blankToNull(request.getTitle()));
         user.setClassName(blankToNull(request.getClassName()));
         user.setContact(blankToNull(request.getContact()));
+        String catalogError = applyUserCatalog(user, request);
+        if (catalogError != null) return AdministrationResponseCodes.error(catalogError);
         user.setUpdatedAt(LocalDateTime.now());
         if (userMapper.updateById(user) != 1) return AdministrationResponseCodes.error("更新用户资料失败");
         audit("USER_UPDATE", "USER", userId);
         return SaResult.ok();
+    }
+
+    private String applyUserCatalog(SysUser user, SysUser request) {
+        if (request.getDepartmentId() == null && request.getMajorId() == null && request.getClassId() == null) {
+            return null;
+        }
+        String departmentId = blankToNull(request.getDepartmentId());
+        String majorId = blankToNull(request.getMajorId());
+        String classId = blankToNull(request.getClassId());
+        DepartmentDictionary department = departmentId == null ? null : departmentMapper.selectById(departmentId);
+        if (departmentId != null && (department == null || !Objects.equals(department.getStatus(), 1))) {
+            return "所属学院无效或已停用";
+        }
+        MajorDictionary major = majorId == null ? null : majorMapper.selectById(majorId);
+        if (majorId != null && (departmentId == null || major == null
+                || !Objects.equals(major.getStatus(), 1)
+                || !departmentId.equals(major.getDepartmentId()))) {
+            return "专业与所属学院不匹配或已停用";
+        }
+        MajorClassDictionary majorClass = classId == null ? null : majorClassMapper.selectById(classId);
+        if (classId != null && (majorId == null || majorClass == null
+                || !Objects.equals(majorClass.getStatus(), 1)
+                || !majorId.equals(majorClass.getMajorId()))) {
+            return "班级与所属专业不匹配或已停用";
+        }
+        user.setDepartmentId(departmentId);
+        user.setMajorId(majorId);
+        user.setClassId(classId);
+        user.setClassNumber(majorClass == null ? null : majorClass.getClassNumber());
+        user.setDepartment(department == null ? null : department.getName());
+        user.setClassName(major == null ? null : major.getName()
+                + (majorClass == null ? "" : " " + majorClass.getClassNumber() + "班"));
+        return null;
     }
 
     @Override
@@ -606,6 +644,14 @@ public class AdministrationServiceImpl implements AdministrationService {
             return AdministrationResponseCodes.error("题目审核失败");
         }
         audit("QUESTION_REVIEW_" + decision, "QUESTION", questionId);
+        eventPublisher.publishEvent(new UserNotificationEvent(
+                question.getOwnerId(),
+                "QUESTION_REVIEW",
+                "共享题目审核结果",
+                "题目「" + question.getStem() + "」" + ("APPROVED".equals(reviewStatus)
+                        ? "已通过审核。" : "未通过审核：" + question.getReviewReason()),
+                "/pages/question-bank"
+        ));
         return SaResult.ok();
     }
 
@@ -717,21 +763,24 @@ public class AdministrationServiceImpl implements AdministrationService {
             if (!blank(courseId)) query.eq("course_id", courseId.trim());
             if (!blank(status)) query.eq("status", status.trim().toUpperCase());
             discussionMapper.selectList(query).forEach(item -> all.add(new Activity(
-                    item.getId(), item.getCourseId(), "DISCUSSION", item.getTitle(), item.getStatus())));
+                    item.getId(), item.getCourseId(), "DISCUSSION", item.getTitle(), item.getStatus(),
+                    item.getCloseReason())));
         }
         if (normalizedType == null || "VOTE".equals(normalizedType)) {
             QueryWrapper<Vote> query = new QueryWrapper<>();
             if (!blank(courseId)) query.eq("course_id", courseId.trim());
             if (!blank(status)) query.eq("status", status.trim().toUpperCase());
             voteMapper.selectList(query).forEach(item -> all.add(new Activity(
-                    item.getId(), item.getCourseId(), "VOTE", item.getTitle(), item.getStatus())));
+                    item.getId(), item.getCourseId(), "VOTE", item.getTitle(), item.getStatus(),
+                    item.getCloseReason())));
         }
         if (normalizedType == null || "QUIZ".equals(normalizedType)) {
             QueryWrapper<Quiz> query = new QueryWrapper<>();
             if (!blank(courseId)) query.eq("course_id", courseId.trim());
             if (!blank(status)) query.eq("status", status.trim().toUpperCase());
             quizMapper.selectList(query).forEach(item -> all.add(new Activity(
-                    item.getId(), item.getCourseId(), "QUIZ", item.getTitle(), item.getStatus())));
+                    item.getId(), item.getCourseId(), "QUIZ", item.getTitle(), item.getStatus(),
+                    item.getCloseReason())));
         }
         all.sort(Comparator.comparing(Activity::id));
         long from = Math.min((pageNum - 1) * pageSize, all.size());
@@ -741,22 +790,34 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
+    @Transactional
     public SaResult closeActivity(String type, String activityId, Reason request) {
         if (!isAdmin()) return forbidden();
+        if (request == null || blank(request.reason()) || request.reason().trim().length() > 2000) {
+            return AdministrationResponseCodes.error("结束原因不能为空且不能超过 2000 个字符");
+        }
         String normalized = type == null ? "" : type.trim().toUpperCase();
         boolean updated;
+        String courseId;
+        String title;
         if ("DISCUSSION".equals(normalized)) {
             Discussion item = discussionMapper.selectById(activityId);
             if (item == null) return AdministrationResponseCodes.error("研讨不存在");
             if (!"PUBLISHED".equals(item.getStatus())) return AdministrationResponseCodes.error("研讨当前不能关闭");
             item.setStatus("CLOSED");
+            item.setCloseReason(request.reason().trim());
             updated = discussionMapper.updateById(item) == 1;
+            courseId = item.getCourseId();
+            title = item.getTitle();
         } else if ("VOTE".equals(normalized)) {
             Vote item = voteMapper.selectById(activityId);
             if (item == null) return AdministrationResponseCodes.error("投票不存在");
             if (!"OPEN".equals(item.getStatus())) return AdministrationResponseCodes.error("投票当前不能关闭");
             item.setStatus("CLOSED");
+            item.setCloseReason(request.reason().trim());
             updated = voteMapper.updateById(item) == 1;
+            courseId = item.getCourseId();
+            title = item.getTitle();
         } else if ("QUIZ".equals(normalized)) {
             Quiz item = quizMapper.selectById(activityId);
             if (item == null) return AdministrationResponseCodes.error("测验不存在");
@@ -768,12 +829,19 @@ public class AdministrationServiceImpl implements AdministrationService {
                 return AdministrationResponseCodes.error("测验仍有未提交作答，请通过测验结束功能提交并自动判分");
             }
             item.setStatus("ENDED");
+            item.setCloseReason(request.reason().trim());
             updated = quizMapper.updateById(item) == 1;
+            courseId = item.getCourseId();
+            title = item.getTitle();
         } else {
             return AdministrationResponseCodes.error("活动类型无效");
         }
         if (!updated) return AdministrationResponseCodes.error("关闭活动失败");
         audit("ACTIVITY_CLOSE_" + normalized, normalized, activityId);
+        eventPublisher.publishEvent(new CourseNotificationEvent(
+                courseId, "ACTIVITY_CLOSED", title,
+                "管理员已提前结束此活动。原因：" + request.reason().trim(),
+                "/pages/course-detail?courseId=" + courseId));
         return SaResult.ok();
     }
 
@@ -807,6 +875,10 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (request == null || request.getResolutionAction() == null) return AdministrationResponseCodes.error("处理方式无效");
         String action = request.getResolutionAction().trim().toUpperCase();
         if (!List.of("DISMISS", "REMOVE_CONTENT").contains(action)) return AdministrationResponseCodes.error("处理方式无效");
+        if (request.getResolutionReason() != null && request.getResolutionReason().length() > 2000) {
+            return AdministrationResponseCodes.error("处理说明不能超过 2000 个字符");
+        }
+        String contentAuthorId = reportedContentAuthor(report);
         if ("REMOVE_CONTENT".equals(action)) {
             String error = removeReportedContent(report);
             if (error != null) return AdministrationResponseCodes.error(error);
@@ -816,8 +888,22 @@ public class AdministrationServiceImpl implements AdministrationService {
         report.setResolutionReason(blankToNull(request.getResolutionReason()));
         report.setResolverId(StpUtil.getLoginIdAsString());
         report.setResolvedAt(LocalDateTime.now());
-        reportMapper.updateById(report);
+        if (reportMapper.updateById(report) != 1) {
+            return AdministrationResponseCodes.error("处理举报失败");
+        }
         audit("CONTENT_REPORT_" + action, report.getTargetType(), report.getTargetId());
+        String outcome = "DISMISS".equals(action) ? "举报已核查，内容予以保留。" : "举报已核实，相关内容已移除。";
+        String reason = blankToNull(request.getResolutionReason());
+        if (reason != null) outcome += " 处理说明：" + reason;
+        eventPublisher.publishEvent(new UserNotificationEvent(
+                report.getReporterId(), "CONTENT_REPORT_RESULT", "举报处理结果", outcome, "/pages/notifications"));
+        if (!blank(contentAuthorId) && !contentAuthorId.equals(report.getReporterId())) {
+            eventPublisher.publishEvent(new UserNotificationEvent(
+                    contentAuthorId, "CONTENT_MODERATION", "内容管理结果",
+                    "你发布的内容已由管理员处理。" + ("DISMISS".equals(action)
+                            ? " 内容保留。" : " 内容已移除。") + (reason == null ? "" : " 说明：" + reason),
+                    "/pages/notifications"));
+        }
         return SaResult.ok();
     }
 
@@ -943,10 +1029,15 @@ public class AdministrationServiceImpl implements AdministrationService {
         if (operationMapper.insert(operation) != 1) {
             throw new IllegalStateException("Failed to create restore operation");
         }
+        if (!maintenanceGuard.beginMaintenance(operationId)) {
+            operationMapper.deleteById(operationId);
+            return AdministrationResponseCodes.error("已有恢复任务正在执行，请稍后重试");
+        }
         audit("BACKUP_RESTORE", "BACKUP", backupId);
         try {
             backupJobService.restoreBackup(backupId, backup.getStorageKey(), operationId);
         } catch (TaskRejectedException exception) {
+            maintenanceGuard.endMaintenance(operationId);
             markBackupOperationFailed(operationId);
             return AdministrationResponseCodes.error("恢复任务队列已满，请稍后重试");
         }
@@ -1017,6 +1108,19 @@ public class AdministrationServiceImpl implements AdministrationService {
         writeSetting(SETTINGS_GENERAL, request);
         audit("SYSTEM_SETTINGS_UPDATE", "SYSTEM_SETTING", SETTINGS_GENERAL);
         return SaResult.ok();
+    }
+
+    private String reportedContentAuthor(ContentReport report) {
+        if ("QUESTION".equalsIgnoreCase(report.getTargetType())) {
+            Question question = questionMapper.selectById(report.getTargetId());
+            return question == null ? null : question.getOwnerId();
+        }
+        if ("DISCUSSION_POST".equalsIgnoreCase(report.getTargetType())
+                || "POST".equalsIgnoreCase(report.getTargetType())) {
+            DiscussionPost post = postMapper.selectById(report.getTargetId());
+            return post == null ? null : post.getUserId();
+        }
+        return null;
     }
 
     private String removeReportedContent(ContentReport report) {

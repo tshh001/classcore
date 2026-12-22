@@ -6,6 +6,7 @@ import com.tshh.classCore.administration.entity.Backup;
 import com.tshh.classCore.administration.entity.SystemOperation;
 import com.tshh.classCore.administration.mapper.BackupMapper;
 import com.tshh.classCore.administration.mapper.SystemOperationMapper;
+import com.tshh.classCore.common.maintenance.RestoreMaintenanceGuard;
 import com.tshh.classCore.common.storage.LocalStorageDirectories;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +35,7 @@ public class BackupJobService {
     private static final Duration PROCESS_TIMEOUT = Duration.ofMinutes(30);
     private final BackupMapper backupMapper;
     private final SystemOperationMapper operationMapper;
+    private final RestoreMaintenanceGuard maintenanceGuard;
     private final Environment environment;
     private final Path backupRoot;
     private final Path materialRoot;
@@ -41,12 +43,14 @@ public class BackupJobService {
     private final String dumpClient;
 
     public BackupJobService(BackupMapper backupMapper, SystemOperationMapper operationMapper,
+                            RestoreMaintenanceGuard maintenanceGuard,
                             Environment environment,
                             @Value("${classcore.storage.root:./resource}") String storageDirectory,
                             @Value("mysql") String mysqlClient,
                             @Value("mysqldump") String dumpClient) {
         this.backupMapper = backupMapper;
         this.operationMapper = operationMapper;
+        this.maintenanceGuard = maintenanceGuard;
         this.environment = environment;
         LocalStorageDirectories storageDirectories = new LocalStorageDirectories(storageDirectory);
         this.backupRoot = storageDirectories.backups();
@@ -96,7 +100,7 @@ public class BackupJobService {
 
     @Async("backupTaskExecutor")
     public void restoreBackup(String backupId, String storageKey, String operationId) {
-        Path archive = backupPath(storageKey);
+        Path archive = null;
         Path sqlFile = null;
         Path rollbackSql = null;
         Path staging = null;
@@ -105,8 +109,11 @@ public class BackupJobService {
         boolean previousMoved = false;
         boolean restoreCompleted = false;
         boolean databaseRestoreStarted = false;
+        boolean rollbackFailed = false;
         try {
             markOperation(operationId, "IN_PROGRESS", "备份恢复正在执行");
+            maintenanceGuard.awaitWritesDrained(operationId, PROCESS_TIMEOUT);
+            archive = backupPath(storageKey);
             Files.createDirectories(backupRoot);
             Files.createDirectories(materialRoot.getParent());
             sqlFile = Files.createTempFile(backupRoot, "classcore-restore-", ".sql");
@@ -133,6 +140,7 @@ public class BackupJobService {
                 try {
                     execute(databaseCommand(mysqlClient, false), rollbackSql, null);
                 } catch (Exception rollbackException) {
+                    rollbackFailed = true;
                     log.error("Database rollback after restore failure also failed: backupId={}", backupId,
                             rollbackException);
                 }
@@ -144,12 +152,13 @@ public class BackupJobService {
                         moveDirectory(previous, materialRoot);
                     }
                 } catch (Exception rollbackException) {
+                    rollbackFailed = true;
                     log.error("Material rollback after restore failure also failed: backupId={}", backupId,
                             rollbackException);
                 }
             }
             try {
-                failOperation(operationId, exception);
+                failOperation(operationId, exception, rollbackFailed);
             } finally {
                 if (exception instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
@@ -161,6 +170,20 @@ public class BackupJobService {
             deleteQuietly(staging);
             if (restoreCompleted && previousMoved) {
                 deleteQuietly(previous);
+            }
+            if (!rollbackFailed) {
+                try {
+                    maintenanceGuard.endMaintenance(operationId);
+                } catch (RuntimeException exception) {
+                    log.error("Restore maintenance lock could not be released: operationId={}",
+                            operationId, exception);
+                    markOperation(operationId, "FAILED",
+                            "恢复已停止，但系统写保护未能释放，请联系运维人员");
+                    throw exception;
+                }
+            } else {
+                log.error("Restore maintenance lock remains enabled after an unsuccessful rollback: "
+                        + "operationId={}", operationId);
             }
         }
     }
@@ -252,7 +275,9 @@ public class BackupJobService {
                 "--default-character-set=utf8mb4"));
         if (dump) {
             command.addAll(List.of("--single-transaction", "--routines", "--triggers", "--events",
-                    "--hex-blob", "--databases", database));
+                    "--hex-blob", "--ignore-table=" + database + ".system_maintenance",
+                    "--ignore-table=" + database + ".system_operation",
+                    "--ignore-table=" + database + ".audit_log", "--databases", database));
         } else {
             command.addAll(List.of("--database", database));
         }
@@ -325,9 +350,11 @@ public class BackupJobService {
         markOperation(operationId, "FAILED", "备份执行失败，请检查服务端日志和数据库客户端配置");
     }
 
-    private void failOperation(String operationId, Exception exception) {
+    private void failOperation(String operationId, Exception exception, boolean rollbackFailed) {
         log.error("Backup restore failed: operationId={}", operationId, exception);
-        markOperation(operationId, "FAILED", "恢复执行失败，请检查服务端日志和数据库客户端配置");
+        markOperation(operationId, "FAILED", rollbackFailed
+                ? "恢复失败且回滚未完成，系统写保护已保留，请联系运维人员"
+                : "恢复执行失败，请检查服务端日志和数据库客户端配置");
     }
 
     private void deleteTree(Path path) throws IOException {

@@ -8,6 +8,7 @@ import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
 import com.tshh.classCore.notification.entity.Notification;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.CourseNotice;
+import com.tshh.classCore.notification.entity.dto.NotificationDtos.HeartbeatResult;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.NotificationDispatch;
 import com.tshh.classCore.notification.mapper.AnnouncementMapper;
 import com.tshh.classCore.notification.mapper.FeedbackMapper;
@@ -23,6 +24,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -112,6 +114,25 @@ class NotificationServiceImplTest {
         assertEquals("COURSE_APPLICATION", notification.getValue().getType());
         assertEquals(false, notification.getValue().getIsRead());
         assertEquals("/pages/courses", notification.getValue().getTargetUrl());
+    }
+
+    @Test
+    void heartbeatReturnsTotalUnreadCountAndAllowsMarkingAllRead() {
+        when(notificationMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of());
+        when(notificationMapper.selectCount(any(QueryWrapper.class))).thenReturn(37L);
+        NotificationServiceImpl service = new NotificationServiceImpl(
+                notificationMapper, announcementMapper, feedbackMapper, courseMapper, courseMemberMapper);
+
+        try (MockedStatic<StpUtil> stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("student-id");
+
+            var result = service.heartbeat(5L);
+
+            assertEquals(37L, ((HeartbeatResult) result.getData()).unreadCount());
+            service.markAllRead();
+        }
+
+        verify(notificationMapper).update(isNull(), any());
     }
 
     private CourseMember member(String userId) {

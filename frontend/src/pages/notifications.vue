@@ -19,16 +19,19 @@ const announcementHasMore = announcementPage.hasMore
 const announcementLoading = announcementPage.loading
 const announcementTotal = announcementPage.total
 const selectedTab = ref('notifications')
+const unreadCount = ref(0)
 
 onShow(load)
 
 async function load() {
   if (!requireSession()) return
   try {
-    await Promise.all([
+    const [, , heartbeat] = await Promise.all([
       loadNotifications(true),
-      loadAnnouncements(true)
+      loadAnnouncements(true),
+      api.get('/heartbeat?limit=1')
     ])
+    unreadCount.value = Number(heartbeat.unreadCount || 0)
   } catch (error) { notifyError(error) }
 }
 
@@ -45,6 +48,14 @@ async function markRead(item) {
   try {
     await api.put(`/notifications/${encodeURIComponent(item.id)}/read`)
     item.read = true
+  } catch (error) { notifyError(error) }
+}
+
+async function markAllRead() {
+  try {
+    await api.put('/notifications/read-all')
+    notifications.value.forEach(item => { item.read = true })
+    unreadCount.value = 0
   } catch (error) { notifyError(error) }
 }
 
@@ -68,6 +79,7 @@ function follow(item) {
       <text :class="{ active: selectedTab === 'announcements' }" @tap="selectedTab = 'announcements'">课程公告</text>
     </view>
     <template v-if="selectedTab === 'notifications'">
+      <view class="row-between"><text>{{ unreadCount }} 条未读</text><button v-if="unreadCount" class="secondary-button" @tap="markAllRead">全部标为已读</button></view>
       <view v-for="item in notifications" :key="item.id" :class="['surface', 'notice-card', { unread: !item.read }]" @tap="markRead(item); follow(item)">
         <view class="notice-dot" />
         <view class="notice-copy"><text class="notice-title">{{ item.title }}</text><text class="notice-content">{{ item.content }}</text><text class="notice-date">{{ item.createdAt }}</text></view>

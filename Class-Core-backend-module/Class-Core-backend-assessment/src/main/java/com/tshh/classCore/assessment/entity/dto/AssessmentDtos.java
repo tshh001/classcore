@@ -82,6 +82,17 @@ public final class AssessmentDtos {
     public record TeacherAttempt(Attempt attempt, Student student, List<TeacherQuestion> questions) {}
     public record Grade(String questionId, BigDecimal score, String comment) {}
     public record Grades(List<Grade> grades) {}
+    public record GradeCorrectionInput(String attemptId, String reason) {}
+    public record GradeCorrectionCandidate(String attemptId, String quizId, String quizTitle, String courseId,
+                                           String studentId, String studentName, Integer attemptNo,
+                                           BigDecimal totalScore) {}
+    public record GradeCorrectionRequestView(String id, String attemptId, String quizId, String courseId,
+                                             String quizTitle, String studentId, String studentName,
+                                             String requestedByAdminId, String reason, String status,
+                                             LocalDateTime createdAt, String completedByTeacherId,
+                                             LocalDateTime completedAt) {}
+    public record GradeCorrectionItemView(String questionId, BigDecimal oldScore, String oldComment,
+                                          BigDecimal newScore, String newComment, LocalDateTime createdAt) {}
     public record GradeResult(String attemptId, String status, BigDecimal totalScore) {}
     public record ResultQuestion(String questionId,
                                  String stem,

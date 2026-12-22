@@ -33,7 +33,7 @@ async function load() {
         api.get('/heartbeat?limit=5'),
         api.get('/announcements?pageNum=1&pageSize=3')
       ])
-      pendingCount.value = (heartbeat.pendingNotifications || []).length
+      pendingCount.value = Number(heartbeat.unreadCount || 0)
       announcements.value = pageData(noticePage)
     } else {
       pendingCount.value = 0

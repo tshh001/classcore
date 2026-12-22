@@ -12,6 +12,9 @@ const answers = ref({})
 const results = ref(null)
 const gradingData = ref(null)
 const gradeMode = ref(false)
+const correctionRequestId = ref('')
+const correctionRequest = ref(null)
+const correctionHistory = ref([])
 const gradeScores = ref({})
 const gradeComments = ref({})
 const saving = ref(false)
@@ -39,6 +42,7 @@ onLoad(async options => {
   if (!requireSession()) return
   if (options.grade) {
     gradeMode.value = true
+    correctionRequestId.value = options.correctionRequestId || ''
     return loadGrading()
   }
   if (options.results) return loadResults()
@@ -184,10 +188,20 @@ async function loadResults() {
 async function loadGrading() {
   try {
     gradingData.value = await api.get(`/teacher/quiz-attempts/${encodeURIComponent(attemptId.value)}`)
+    if (correctionRequestId.value) {
+      correctionRequest.value = await api.get(`/teacher/grade-corrections/${encodeURIComponent(correctionRequestId.value)}`)
+      correctionHistory.value = await api.get(`/grade-corrections/${encodeURIComponent(correctionRequestId.value)}/items`)
+      for (const item of correctionHistory.value) {
+        gradeScores.value[item.questionId] = String(item.newScore)
+        gradeComments.value[item.questionId] = item.newComment || ''
+      }
+    }
     for (const question of gradingData.value.questions || []) {
       if (['SUBJECTIVE', 'ESSAY'].includes(question.type)) {
-        gradeScores.value[question.questionId] = question.score === null ? '' : String(question.score)
-        gradeComments.value[question.questionId] = question.comment || ''
+        if (gradeScores.value[question.questionId] === undefined) {
+          gradeScores.value[question.questionId] = question.score === null ? '' : String(question.score)
+          gradeComments.value[question.questionId] = question.comment || ''
+        }
       }
     }
   } catch (error) { notifyError(error) }
@@ -206,8 +220,12 @@ async function saveGrades() {
     return uni.showToast({ title: '请为每道主观题填写有效得分', icon: 'none' })
   }
   try {
-    await api.put(`/teacher/quiz-attempts/${encodeURIComponent(attemptId.value)}/grades`, { grades })
-    uni.showToast({ title: '批改结果已保存', icon: 'success' })
+    if (correctionRequestId.value) {
+      await api.put(`/teacher/grade-corrections/${encodeURIComponent(correctionRequestId.value)}`, { grades })
+    } else {
+      await api.put(`/teacher/quiz-attempts/${encodeURIComponent(attemptId.value)}/grades`, { grades })
+    }
+    uni.showToast({ title: correctionRequestId.value ? '成绩更正已保存' : '批改结果已保存', icon: 'success' })
     uni.navigateBack()
   } catch (error) { notifyError(error) }
 }
@@ -218,7 +236,11 @@ async function saveGrades() {
   <view class="app-shell attempt-page">
     <view v-if="gradeMode && gradingData">
       <view class="eyebrow">TEACHER REVIEW</view>
-      <text class="display-title">给思考，一个回应。</text>
+      <text class="display-title">{{ correctionRequestId ? '核验成绩更正。' : '给思考，一个回应。' }}</text>
+      <view v-if="correctionRequest" class="surface student-summary">
+        <text class="answer-label">管理员更正依据</text>
+        <text class="answer-copy">{{ correctionRequest.reason }}</text>
+      </view>
       <view class="surface student-summary"><text class="student-name">{{ gradingData.student?.name || '学生' }}</text><text class="muted">第 {{ gradingData.attempt?.attemptNo }} 次作答</text></view>
       <view v-for="(question, index) in gradingData.questions || []" :key="question.questionId" class="surface question-card">
         <text class="question-index">QUESTION 0{{ index + 1 }} · {{ question.maxScore }} 分</text>
@@ -226,12 +248,13 @@ async function saveGrades() {
         <text class="answer-label">学生回答</text><text class="answer-copy">{{ (question.answer || []).join('、') || '未作答' }}</text>
         <template v-if="['SUBJECTIVE', 'ESSAY'].includes(question.type)">
           <text class="answer-label">参考答案</text><text class="answer-copy">{{ (question.standardAnswer || []).join('、') || '无参考答案' }}</text>
+          <text v-if="correctionRequestId" class="muted">当前分数 {{ question.score ?? '—' }} / {{ question.maxScore }}</text>
           <input v-model="gradeScores[question.questionId]" class="form-input" type="digit" :placeholder="`得分（最高 ${question.maxScore}）`" />
           <textarea v-model="gradeComments[question.questionId]" class="essay-input" placeholder="批改意见（可选）" maxlength="4000" />
         </template>
         <text v-else class="auto-grade">客观题已由系统自动判分：{{ question.score ?? '—' }} / {{ question.maxScore }}</text>
       </view>
-      <button class="primary-button submit-button" @tap="saveGrades">保存主观题批改</button>
+      <button class="primary-button submit-button" @tap="saveGrades">{{ correctionRequestId ? '提交成绩更正' : '保存主观题批改' }}</button>
     </view>
     <view v-else-if="results">
       <view class="eyebrow">YOUR RESULT</view>

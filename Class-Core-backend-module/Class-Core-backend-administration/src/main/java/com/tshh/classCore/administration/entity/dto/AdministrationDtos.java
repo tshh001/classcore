@@ -84,7 +84,8 @@ public final class AdministrationDtos {
                            LocalDateTime createdAt) {
     }
 
-    public record Activity(String id, String courseId, String type, String title, String status) {
+    public record Activity(String id, String courseId, String type, String title, String status,
+                           String closeReason) {
     }
 
     public record Reason(String reason) {

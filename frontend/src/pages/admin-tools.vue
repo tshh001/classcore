@@ -16,6 +16,7 @@ const tabs = [
   { id: 'activities', label: '活动' },
   { id: 'storage', label: '存储策略' },
   { id: 'backups', label: '备份恢复' },
+  { id: 'grade-corrections', label: '成绩更正' },
   { id: 'settings', label: '系统设置' },
   { id: 'audit', label: '审计日志' }
 ]
@@ -34,12 +35,24 @@ const questionFilter = reactive({ status: 'PENDING' })
 const feedbackFilter = reactive({ status: 'PENDING', category: '' })
 const activityFilter = reactive({ type: '', status: '' })
 const auditFilter = reactive({ userId: '', type: '', from: '', to: '' })
+const correctionCandidatePage = usePagedList()
+const correctionRequestPage = usePagedList()
+const correctionCandidates = correctionCandidatePage.items
+const correctionRequests = correctionRequestPage.items
+const correctionCandidateHasMore = correctionCandidatePage.hasMore
+const correctionCandidateLoading = correctionCandidatePage.loading
+const correctionRequestHasMore = correctionRequestPage.hasMore
+const correctionRequestLoading = correctionRequestPage.loading
+const selectedCorrectionCandidate = ref(null)
+const correctionReason = ref('')
 const storagePolicy = reactive({ maxFileBytes: 104857600, allowedExtensionsText: '', retentionDays: '' })
 const backupPolicy = reactive({ enabled: false, cron: '0 0 2 * * *', retentionCount: 7 })
 const backupPolicyLoaded = ref(false)
 const settings = reactive({ defaultActivityMinutes: '', reminderMinutesBefore: '' })
 const questionReasons = reactive({})
 const feedbackReplies = reactive({})
+const closingActivityId = ref('')
+const activityCloseReason = ref('')
 const busy = ref(false)
 
 const questionPage = usePagedList()
@@ -128,12 +141,45 @@ async function loadTab(reset = true) {
       await loadPage(backupPage, '/admin/backups', {}, reset)
     } else if (activeTab.value === 'settings') {
       Object.assign(settings, await api.get('/admin/settings'))
+    } else if (activeTab.value === 'grade-corrections') {
+      await Promise.all([
+        loadPage(correctionCandidatePage, '/admin/grade-corrections/eligible-attempts', {}, reset),
+        loadPage(correctionRequestPage, '/admin/grade-corrections', {}, reset)
+      ])
     } else if (activeTab.value === 'audit') {
       await loadPage(auditPage, '/admin/audit-logs', auditFilter, reset)
     }
   } catch (error) {
     notifyError(error)
   }
+}
+
+async function createGradeCorrectionRequest() {
+  if (!selectedCorrectionCandidate.value) return uni.showToast({ title: '请选择一条已公布成绩', icon: 'none' })
+  if (correctionReason.value.trim().length < 5) return uni.showToast({ title: '请填写至少 5 个字符的更正原因', icon: 'none' })
+  try {
+    await api.post('/admin/grade-corrections', {
+      attemptId: selectedCorrectionCandidate.value.attemptId,
+      reason: correctionReason.value.trim()
+    })
+    selectedCorrectionCandidate.value = null
+    correctionReason.value = ''
+    await Promise.all([
+      loadPage(correctionCandidatePage, '/admin/grade-corrections/eligible-attempts', {}, true),
+      loadPage(correctionRequestPage, '/admin/grade-corrections', {}, true)
+    ])
+    uni.showToast({ title: '已通知任课教师处理', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
+async function showCorrectionItems(item) {
+  try {
+    const items = await api.get(`/grade-corrections/${encodeURIComponent(item.id)}/items`)
+    const content = items.map(change =>
+      `${change.questionId}: ${change.oldScore ?? '—'} → ${change.newScore}${change.newComment ? `\n${change.newComment}` : ''}`
+    ).join('\n\n') || '无逐题记录'
+    uni.showModal({ title: '逐题成绩更正记录', content, showCancel: false })
+  } catch (error) { notifyError(error) }
 }
 
 function query(params) {
@@ -255,17 +301,20 @@ async function resolveReport(item, resolutionAction) {
   } catch (error) { notifyError(error) }
 }
 
-async function closeActivity(item) {
-  const confirmed = await new Promise(resolve => uni.showModal({
-    title: '结束活动',
-    content: `确认结束“${item.title}”？`,
-    success: result => resolve(result.confirm),
-    fail: () => resolve(false)
-  }))
-  if (!confirmed) return
+function closeActivity(item) {
+  closingActivityId.value = item.id
+  activityCloseReason.value = ''
+}
+
+async function confirmCloseActivity(item) {
+  const reason = activityCloseReason.value.trim()
+  if (!reason) return uni.showToast({ title: '请填写结束原因', icon: 'none' })
   try {
-    await api.post(`/admin/activities/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}/close`, { reason: '' })
+    await api.post(`/admin/activities/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}/close`, { reason })
     item.status = item.type === 'QUIZ' ? 'ENDED' : 'CLOSED'
+    item.closeReason = reason
+    closingActivityId.value = ''
+    activityCloseReason.value = ''
   } catch (error) { notifyError(error) }
 }
 
@@ -402,6 +451,16 @@ function loadMore() {
         <view class="surface stat-card"><text>参与人次</text><strong>{{ overview.participantCount ?? 0 }}</strong></view>
         <view class="surface stat-card"><text>参与率</text><strong>{{ overview.participationRate ?? 0 }}%</strong></view>
       </view>
+      <view v-if="overview?.breakdown?.length" class="surface tool-card">
+        <text class="section-title">院系与学期统计</text>
+        <view v-for="item in overview.breakdown" :key="`${item.departmentId || 'none'}-${item.semester || 'none'}`" class="record-row">
+          <view class="record-main">
+            <strong>{{ item.departmentId || '未设置院系' }} · {{ item.semester || '未设置学期' }}</strong>
+            <text>课程 {{ item.courseCount }} · 活动 {{ item.activityCount }} · 参与人数 {{ item.participantCount }}</text>
+          </view>
+          <text class="muted">{{ item.participationRate }}%</text>
+        </view>
+      </view>
     </template>
 
     <template v-else-if="activeTab === 'catalog'">
@@ -536,7 +595,13 @@ function loadMore() {
       </view>
       <view v-for="item in activities" :key="`${item.type}-${item.id}`" class="surface tool-row">
         <view class="activity-copy"><text class="row-title">{{ item.title }}</text><text class="muted">{{ item.type }} · {{ item.status }} · {{ item.courseId }}</text></view>
-        <text v-if="['PUBLISHED', 'OPEN', 'IN_PROGRESS'].includes(item.status)" class="action-link" @tap="closeActivity(item)">结束</text>
+        <text v-if="item.closeReason" class="muted">{{ item.closeReason }}</text>
+        <text v-if="['PUBLISHED', 'OPEN', 'IN_PROGRESS'].includes(item.status) && closingActivityId !== item.id" class="action-link" @tap="closeActivity(item)">结束</text>
+        <view v-if="closingActivityId === item.id" class="activity-close-form">
+          <input v-model="activityCloseReason" class="form-input" placeholder="填写提前结束原因" />
+          <button class="secondary-button" @tap="closingActivityId = ''; activityCloseReason = ''">取消</button>
+          <button class="primary-button" @tap="confirmCloseActivity(item)">确认结束</button>
+        </view>
       </view>
       <view v-if="!activities.length" class="surface empty">没有符合条件的活动。</view>
       <view class="pagination-control">
@@ -590,6 +655,41 @@ function loadMore() {
       <view v-for="operation in operationStates" :key="operation.id" class="surface tool-card operation-row">
         <view class="row-between"><text class="row-title">{{ operation.type === 'RESTORE' ? '恢复任务' : '备份任务' }} · {{ operation.status }}</text><text class="action-link" @tap="refreshOperation(operation)">刷新</text></view>
         <text class="muted">{{ operation.message || operation.id }}</text>
+      </view>
+    </template>
+
+    <template v-else-if="activeTab === 'grade-corrections'">
+      <view class="surface tool-card">
+        <text class="section-title">已公布成绩</text>
+        <text class="body-copy">仅列出已公布且完成批改的作答。选择后填写依据，任课教师必须按申请核验并提交逐题更正。</text>
+        <view
+          v-for="item in correctionCandidates"
+          :key="item.attemptId"
+          :class="['correction-candidate', { selected: selectedCorrectionCandidate?.attemptId === item.attemptId }]"
+          @tap="selectedCorrectionCandidate = item"
+        >
+          <view class="row-between"><text class="row-title">{{ item.quizTitle }} · {{ item.studentName || item.studentId }}</text><text class="muted">{{ item.totalScore }} 分</text></view>
+          <text class="muted">{{ item.courseId }} · 第 {{ item.attemptNo || '—' }} 次作答</text>
+        </view>
+        <view v-if="selectedCorrectionCandidate" class="correction-form">
+          <text class="muted">更正原因（至少 5 个字符）</text>
+          <textarea v-model="correctionReason" class="text-area" maxlength="1000" placeholder="说明成绩更正的依据与原因" />
+          <button class="primary-button" @tap="createGradeCorrectionRequest">通知任课教师</button>
+        </view>
+        <view v-if="!correctionCandidates.length" class="empty">没有可申请更正的已公布成绩。</view>
+        <button v-if="correctionCandidateHasMore" class="secondary-button" :loading="correctionCandidateLoading" @tap="loadPage(correctionCandidatePage, '/admin/grade-corrections/eligible-attempts', {}, false)">加载更多成绩</button>
+      </view>
+      <view class="surface tool-card">
+        <text class="section-title">更正申请记录</text>
+        <view v-for="item in correctionRequests" :key="item.id" class="correction-request">
+          <view class="row-between"><text class="row-title">{{ item.quizTitle }} · {{ item.studentName || item.studentId }}</text><text class="muted">{{ item.status }}</text></view>
+          <text class="body-copy">{{ item.reason }}</text>
+          <text class="muted">发起 {{ item.createdAt }} · 任课教师 {{ item.teacherId }}</text>
+          <text v-if="item.completedAt" class="muted">完成 {{ item.completedAt }} · 操作人 {{ item.completedByTeacherId }}</text>
+          <button class="secondary-button" @tap="showCorrectionItems(item)">查看更正明细</button>
+        </view>
+        <view v-if="!correctionRequests.length" class="empty">尚无更正申请。</view>
+        <button v-if="correctionRequestHasMore" class="secondary-button" :loading="correctionRequestLoading" @tap="loadPage(correctionRequestPage, '/admin/grade-corrections', {}, false)">加载更多申请</button>
       </view>
     </template>
 
@@ -662,4 +762,9 @@ function loadMore() {
 .operation-row { border-left: 4rpx solid #687d68; }
 .activity-copy { min-width: 0; flex: 1; }
 .audit-card .muted { overflow-wrap: anywhere; }
+.correction-candidate, .correction-request { margin-top: 12rpx; padding: 15rpx; border: 1rpx solid #e8e8e0; border-radius: 12rpx; }
+.correction-candidate.selected { border-color: #57705d; background: #f2f5ef; }
+.correction-form { margin-top: 14rpx; }
+.correction-form .text-area { width: auto; min-height: 120rpx; }
+.correction-request .secondary-button { margin-top: 10rpx; }
 </style>

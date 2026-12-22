@@ -24,4 +24,18 @@ class ApiPermissionRegistryTest {
                 ApiPermissionRegistry.permissionFor("PATCH", "/courses/42/unregistered-action"));
         assertNull(ApiPermissionRegistry.permissionFor("GET", "/users/me"));
     }
+
+    @Test
+    void mapsRecentlyAddedCourseAndVoteRoutes() {
+        assertEquals("course.manage",
+                ApiPermissionRegistry.permissionFor("POST", "/courses/42/restore"));
+        assertEquals("course.applications.mine",
+                ApiPermissionRegistry.permissionFor("DELETE", "/course-join-applications/app-7"));
+        assertEquals("vote.read",
+                ApiPermissionRegistry.permissionFor("GET", "/votes/42/ballots/mine"));
+        assertEquals("notification.read",
+                ApiPermissionRegistry.permissionFor("PUT", "/notifications/read-all"));
+        assertEquals("course.applications.mine",
+                ApiPermissionRegistry.permissionFor("DELETE", "/courses/42/members/me"));
+    }
 }

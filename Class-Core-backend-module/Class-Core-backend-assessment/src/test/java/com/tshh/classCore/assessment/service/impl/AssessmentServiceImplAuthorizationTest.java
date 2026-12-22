@@ -16,8 +16,10 @@ import com.tshh.classCore.assessment.mapper.QuizQuestionMapper;
 import com.tshh.classCore.assessment.entity.Question;
 import com.tshh.classCore.assessment.entity.QuestionOption;
 import com.tshh.classCore.assessment.entity.Quiz;
+import com.tshh.classCore.assessment.entity.QuizAttempt;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.Option;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.QuestionInput;
+import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.Answers;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.mapper.CourseMapper;
 import com.tshh.classCore.course.mapper.CourseMemberMapper;
@@ -83,6 +85,7 @@ class AssessmentServiceImplAuthorizationTest {
         CourseMemberMapper memberMapper = mock(CourseMemberMapper.class);
         QuizAttemptMapper attemptMapper = mock(QuizAttemptMapper.class);
         when(quizMapper.selectById("quiz-id")).thenReturn(quiz);
+        when(quizMapper.selectOne(any())).thenReturn(quiz);
         when(courseMapper.selectById("course-id")).thenReturn(course);
         when(memberMapper.selectCount(any())).thenReturn(0L);
         AssessmentServiceImpl service = new AssessmentServiceImpl(
@@ -105,6 +108,50 @@ class AssessmentServiceImplAuthorizationTest {
         }
 
         verify(attemptMapper, never()).selectList(any());
+    }
+
+    @Test
+    void removedStudentCannotReadOrWriteExistingAttemptOrResults() {
+        Quiz quiz = new Quiz();
+        quiz.setId("quiz-id");
+        quiz.setCourseId("course-id");
+        quiz.setResultsPublished(true);
+        Course course = new Course();
+        course.setId("course-id");
+        QuizAttempt attempt = new QuizAttempt();
+        attempt.setId("attempt-id");
+        attempt.setQuizId("quiz-id");
+        attempt.setUserId("removed-student");
+        QuizMapper quizMapper = mock(QuizMapper.class);
+        CourseMapper courseMapper = mock(CourseMapper.class);
+        CourseMemberMapper memberMapper = mock(CourseMemberMapper.class);
+        QuizAttemptMapper attemptMapper = mock(QuizAttemptMapper.class);
+        when(quizMapper.selectById("quiz-id")).thenReturn(quiz);
+        when(courseMapper.selectById("course-id")).thenReturn(course);
+        when(memberMapper.selectCount(any())).thenReturn(0L);
+        when(attemptMapper.selectById("attempt-id")).thenReturn(attempt);
+        when(attemptMapper.selectOne(any())).thenReturn(attempt);
+        AssessmentServiceImpl service = new AssessmentServiceImpl(
+                mock(KnowledgePointMapper.class), mock(QuestionMapper.class),
+                mock(QuestionOptionMapper.class), mock(QuestionKnowledgePointMapper.class),
+                mock(PaperMapper.class), mock(PaperQuestionMapper.class), quizMapper,
+                mock(QuizQuestionMapper.class), attemptMapper, mock(QuizAttemptAnswerMapper.class),
+                courseMapper, memberMapper, mock(NotificationService.class), mock(SysUserMapper.class),
+                new ObjectMapper(), mock(JdbcTemplate.class));
+
+        try (var stpUtil = mockStatic(StpUtil.class)) {
+            stpUtil.when(() -> StpUtil.hasRole("student")).thenReturn(true);
+            stpUtil.when(() -> StpUtil.hasRole("admin")).thenReturn(false);
+            stpUtil.when(() -> StpUtil.hasRole("teacher")).thenReturn(false);
+            stpUtil.when(StpUtil::getLoginIdAsString).thenReturn("removed-student");
+
+            assertNotEquals(200, service.myAttempt("attempt-id").getCode());
+            assertNotEquals(200, service.saveAnswers("attempt-id", new Answers(java.util.List.of())).getCode());
+            assertNotEquals(200, service.myResults("quiz-id").getCode());
+        }
+
+        verify(attemptMapper, never()).selectList(any());
+        verify(attemptMapper, never()).update(any(), any());
     }
 
     @Test
