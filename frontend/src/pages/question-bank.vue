@@ -253,17 +253,51 @@ async function generateWithAi() {
   finally { aiLoading.value = false }
 }
 
+function parseAiQuestions(answer) {
+  const text = String(answer || '').trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+  try {
+    return JSON.parse(text)
+  } catch {
+    const start = text.indexOf('[')
+    const end = text.lastIndexOf(']')
+    if (start < 0 || end <= start) throw new Error('invalid')
+    return JSON.parse(text.slice(start, end + 1))
+  }
+}
+
+function optionContent(option) {
+  if (typeof option === 'string') {
+    return option.replace(/^\s*[A-H][\s.)、:：-]+/i, '').trim()
+  }
+  if (!option || typeof option !== 'object') return ''
+  return String(option.content ?? option.text ?? option.label ?? option.value ?? '').trim()
+}
+
+function aiQuestionOptions(question) {
+  const source = question.options ?? question.choices ?? question.optionList
+  if (Array.isArray(source)) return source.map(optionContent).filter(Boolean)
+  if (typeof source === 'string') return source.split(/\r?\n/).map(optionContent).filter(Boolean)
+  if (source && typeof source === 'object') {
+    return Object.values(source).map(optionContent).filter(Boolean)
+  }
+  return []
+}
+
 function useFirstAiQuestion() {
   try {
-    const text = aiResult.value?.answer || ''
-    const questions = JSON.parse(text.replace(/^```json\s*|\s*```$/g, ''))
+    const questions = parseAiQuestions(aiResult.value?.answer)
     const question = Array.isArray(questions) ? questions[0] : questions
     if (!question?.stem) throw new Error('invalid')
-    const options = Array.isArray(question.options)
-      ? question.options.map(option => typeof option === 'string' ? option : option.content).filter(Boolean)
-      : []
+    const type = question.type || aiForm.type
+    const options = aiQuestionOptions(question)
+    if (['SINGLE', 'MULTIPLE'].includes(type) && options.length < 2) {
+      uni.showToast({ title: 'AI 未返回完整选项，请重新生成', icon: 'none' })
+      return
+    }
     Object.assign(form, {
-      type: question.type || aiForm.type,
+      type,
       stem: question.stem,
       optionsText: options.join('\n'),
       answerText: Array.isArray(question.answer) ? question.answer.join(',') : String(question.answer || ''),

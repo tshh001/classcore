@@ -84,9 +84,15 @@ public class LearningAiService {
                     : materialContextService.load(courseId, request.topic(), true);
             String prompt = """
                     请为教师生成 %d 道%s题，难度为%s，主题为：%s。
-                    返回严格 JSON 数组，每项包含 type、stem、options、answer、analysis。
-                    选项题 options 使用 A/B/C/D 编号，answer 只放编号；主观题给评分要点。
-                    不要输出 Markdown 代码围栏。
+                    只返回可解析的 JSON 数组，不要输出 Markdown 代码围栏或其他说明文字。
+                    每题必须包含 type、stem、options、answer、analysis 五个字段。
+                    SINGLE 和 MULTIPLE 题必须提供 4 个完整且有区分度的选项，不能省略、留空或只输出选项编号。
+                    options 必须是对象数组，每项格式为 {"id":"A","content":"选项完整内容"}，编号依次为 A、B、C、D。
+                    answer 必须是选项编号数组，例如 ["B"] 或 ["A","C"]，不能只写答案解析。
+                    SINGLE 只允许一个正确编号；MULTIPLE 至少两个正确编号；analysis 解释正确答案和关键依据。
+                    TRUE_FALSE 的 options 也按相同格式提供“正确”和“错误”两项，answer 填对应编号。
+                    SUBJECTIVE 的 options 返回空数组，answer 给参考答案，analysis 给出评分要点。
+                    JSON 格式示例：[{"type":"SINGLE","stem":"题干","options":[{"id":"A","content":"选项甲"},{"id":"B","content":"选项乙"},{"id":"C","content":"选项丙"},{"id":"D","content":"选项丁"}],"answer":["B"],"analysis":"解析"}]
                     %s
                     """.formatted(
                     count,
