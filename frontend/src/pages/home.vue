@@ -117,7 +117,7 @@ function openAdmin() {
 .welcome-copy { display: flex; flex-direction: column; }
 .welcome { display: block; margin-top: 11rpx; color: var(--ink); font-size: 38rpx; font-weight: 650; letter-spacing: -1rpx; }
 .avatar { display: flex; width: 78rpx; height: 78rpx; align-items: center; justify-content: center; border: 4rpx solid #fff; border-radius: 50%; background: var(--mint); color: #317b67; font-size: 30rpx; font-weight: 650; box-shadow: 0 5rpx 14rpx rgba(54,81,110,.07); }
-.hero { position: relative; display: flex; min-height: 340rpx; align-items: center; justify-content: space-between; gap: 20rpx; overflow: hidden; padding: 36rpx; border: 1rpx solid rgba(65,105,201,.09); border-radius: 24rpx; background: linear-gradient(118deg, #eaf2f8 0%, #f5fafc 72%, #edf7f3 100%); color: var(--ink); }
+.hero { position: relative; display: flex; min-height: 340rpx; align-items: center; justify-content: space-between; gap: 20rpx; overflow: hidden; padding: 36rpx; border: 1rpx solid rgba(65,105,201,.12); border-radius: 24rpx; background: linear-gradient(118deg, #e2ebf5 0%, #edf2f7 72%, #e2eee9 100%); color: var(--ink); }
 .hero-copy-block { position: relative; z-index: 1; min-width: 0; flex: 1; }
 .hero-kicker { color: #52749b; font-size: 19rpx; font-weight: 600; }
 .hero-title { display: block; max-width: 500rpx; margin-top: 24rpx; color: var(--ink); font-size: 43rpx; font-weight: 700; letter-spacing: -1rpx; line-height: 1.42; }
@@ -126,21 +126,21 @@ function openAdmin() {
 .hero-arrow { font-size: 25rpx; }
 .hero-illustration { position: relative; width: 282rpx; height: 224rpx; flex: 0 0 282rpx; }
 .lesson-sheet { position: absolute; width: 228rpx; height: 190rpx; border: 1rpx solid rgba(65,105,201,.12); border-radius: 16rpx; }
-.lesson-sheet-back { top: 10rpx; right: 8rpx; background: #d9eee8; transform: rotate(7deg); }
-.lesson-sheet-front { top: 18rpx; left: 4rpx; display: flex; flex-direction: column; justify-content: center; padding: 19rpx; box-sizing: border-box; background: rgba(255,255,255,.92); box-shadow: 0 12rpx 30rpx rgba(54,81,110,.1); transform: rotate(-3deg); }
+.lesson-sheet-back { top: 10rpx; right: 8rpx; background: #d6eae2; transform: rotate(7deg); }
+.lesson-sheet-front { top: 18rpx; left: 4rpx; display: flex; flex-direction: column; justify-content: center; padding: 19rpx; box-sizing: border-box; background: rgba(248,250,252,.94); box-shadow: 0 12rpx 30rpx rgba(54,81,110,.1); transform: rotate(-3deg); }
 .sheet-heading { margin-bottom: 14rpx; color: var(--ink); font-size: 19rpx; font-weight: 700; }
 .sheet-row { display: flex; align-items: center; gap: 8rpx; margin: 5rpx 0; color: #61758a; font-size: 14rpx; }
 .sheet-mark { width: 10rpx; height: 10rpx; border-radius: 3rpx; }
 .course-mark { background: #6790db; }
 .practice-mark { background: #73b89b; }
-.sheet-line { width: 48rpx; height: 5rpx; margin-left: auto; border-radius: 5rpx; background: #e5edf4; }
+.sheet-line { width: 48rpx; height: 5rpx; margin-left: auto; border-radius: 5rpx; background: #dce5ed; }
 .short-line { width: 32rpx; }
-.sheet-progress { height: 6rpx; margin-top: 12rpx; overflow: hidden; border-radius: 8rpx; background: #e9f0f5; }
+.sheet-progress { height: 6rpx; margin-top: 12rpx; overflow: hidden; border-radius: 8rpx; background: #dce5ed; }
 .sheet-progress view { width: 62%; height: 100%; border-radius: inherit; background: #73b89b; }
 .status-row { align-items: stretch; gap: 12rpx; margin: 18rpx 0 40rpx; }
 .status-card { position: relative; display: flex; min-height: 112rpx; flex: 1; align-items: center; padding: 16rpx; border-radius: 20rpx; }
-.status-connection { background: #fffefa; }
-.status-notice { background: #e9e9e1; }
+.status-connection { background: var(--card); }
+.status-notice { background: #e3e9ee; }
 .pulse { width: 14rpx; height: 14rpx; margin: 0 16rpx 0 4rpx; border-radius: 50%; background: #57a887; box-shadow: 0 0 0 7rpx rgba(87,168,135,.12); }
 .notice-number { display: flex; width: 52rpx; height: 52rpx; flex: 0 0 52rpx; align-items: center; justify-content: center; margin-right: 14rpx; border-radius: 50%; background: var(--sun); color: #8c6617; font-size: 24rpx; font-weight: 700; }
 .status-value, .status-label { display: block; }
@@ -162,8 +162,8 @@ function openAdmin() {
 .quick { position: relative; display: flex; min-height: 200rpx; overflow: hidden; flex: 1; flex-direction: column; justify-content: flex-end; padding: 20rpx; border-radius: 24rpx 24rpx 24rpx 7rpx; }
 .quick-practice { min-height: 210rpx; flex: 1.12; }
 .quick-notices { min-height: 174rpx; flex: .88; margin-top: 25rpx; }
-.quick-practice { background: #eaf2f8; color: var(--ink); }
-.quick-notices { border: 1rpx solid rgba(65,105,201,.14); background: #f2f8fc; color: var(--ink); }
+.quick-practice { background: #e3eaf1; color: var(--ink); }
+.quick-notices { border: 1rpx solid rgba(65,105,201,.16); background: #eaf0f5; color: var(--ink); }
 .quick-orbit { position: absolute; top: 10rpx; right: 15rpx; color: rgba(65,105,201,.12); font-size: 78rpx; line-height: 1; }
 .quick-notices .quick-orbit { top: auto; right: 18rpx; bottom: 76rpx; color: rgba(87,168,135,.18); font-size: 62rpx; }
 .quick-index { color: #6a83a0; font-size: 14rpx; font-weight: 600; }
