@@ -1,7 +1,7 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { api } from '../services/api'
+import { AI_REQUEST_TIMEOUT, api } from '../services/api'
 import { reportContent } from '../services/content-report'
 import { hasPermission, notifyError, requireSession, userRoles } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
@@ -248,7 +248,7 @@ async function generateWithAi() {
       count: Number(aiForm.count) || 3,
       difficulty: aiForm.difficulty,
       includeMaterials: true
-    })
+    }, AI_REQUEST_TIMEOUT)
   } catch (error) { notifyError(error) }
   finally { aiLoading.value = false }
 }

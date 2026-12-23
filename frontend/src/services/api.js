@@ -1,4 +1,5 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8085/core'
+export const AI_REQUEST_TIMEOUT = 120000
 
 function getHeader(json = true) {
   const header = json ? { 'content-type': 'application/json' } : {}
@@ -21,14 +22,14 @@ function isUnauthorized(statusCode, body) {
   return statusCode === 401 || code === 401 || code === 1002 || code === 1102
 }
 
-export function request(path, method = 'GET', data) {
+export function request(path, method = 'GET', data, timeout = 20000) {
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${API_BASE_URL}${path}`,
       method,
       data,
       header: getHeader(),
-      timeout: 20000,
+      timeout,
       success(response) {
         const body = response.data || {}
         if (isUnauthorized(response.statusCode, body)) {
@@ -180,7 +181,7 @@ export function preview(path, contentType) {
 
 export const api = {
   get: path => request(path),
-  post: (path, body = {}) => request(path, 'POST', body),
+  post: (path, body = {}, timeout) => request(path, 'POST', body, timeout),
   put: (path, body = {}) => request(path, 'PUT', body),
   delete: path => request(path, 'DELETE')
 }

@@ -47,7 +47,7 @@ classcore:
   ai:
     enabled: ${CLASSCORE_AI_ENABLED:true}
     provider-order: ${CLASSCORE_AI_PROVIDER_ORDER:local-first}
-    max-material-chars: ${CLASSCORE_AI_MAX_MATERIAL_CHARS:60000}
+    max-material-chars: ${CLASSCORE_AI_MAX_MATERIAL_CHARS:12000}
     max-image-bytes: ${CLASSCORE_AI_MAX_IMAGE_BYTES:5242880}
     qwen:
       base-url: ${CLASSCORE_QWEN_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
@@ -56,7 +56,8 @@ classcore:
     deepseek:
       base-url: ${CLASSCORE_DEEPSEEK_BASE_URL:http://127.0.0.1:11434/v1}
       api-key: ${CLASSCORE_DEEPSEEK_API_KEY:}
-      model: ${CLASSCORE_DEEPSEEK_MODEL:deepseek-r1:latest}
+      model: ${CLASSCORE_DEEPSEEK_MODEL:deepseek-r1:8b}
+      max-tokens: ${CLASSCORE_DEEPSEEK_MAX_TOKENS:768}
     mcp:
       enabled: ${CLASSCORE_AI_MCP_ENABLED:false}
       endpoint: ${CLASSCORE_AI_MCP_ENDPOINT:}
