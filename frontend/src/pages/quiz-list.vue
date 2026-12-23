@@ -1,7 +1,7 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
-import { api } from '../services/api'
+import { AI_REQUEST_TIMEOUT, api } from '../services/api'
 import { canManageCourse, hasPermission, notifyError, requireSession } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
 import { navigate } from '../services/router'
@@ -256,7 +256,7 @@ async function askCourseAi() {
       includeMaterials: true,
       imageBase64: aiImage.value?.base64 || null,
       imageMimeType: aiImage.value?.mimeType || null
-    })
+    }, AI_REQUEST_TIMEOUT)
   } catch (error) { notifyError(error) }
   finally { aiLoading.value = false }
 }
@@ -302,7 +302,7 @@ async function analyzeWeaknesses(generatePractice = false) {
   try {
     weaknessResult.value = await api.post(`/ai/courses/${encodeURIComponent(courseId.value)}/weaknesses`, {
       generatePractice
-    })
+    }, AI_REQUEST_TIMEOUT)
   } catch (error) { notifyError(error) }
   finally { weaknessLoading.value = false }
 }

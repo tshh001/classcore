@@ -25,7 +25,7 @@ public class OpenAiCompatibleProvider implements AiProvider {
         this.supportsImages = supportsImages;
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
-        requestFactory.setReadTimeout(Duration.ofSeconds(90));
+        requestFactory.setReadTimeout(Duration.ofSeconds(180));
         RestClient.Builder builder = RestClient.builder().requestFactory(requestFactory);
         if (StringUtils.hasText(properties.getBaseUrl())) {
             builder.baseUrl(properties.getBaseUrl().trim().replaceAll("/+$", "") + "/");
@@ -69,7 +69,7 @@ public class OpenAiCompatibleProvider implements AiProvider {
         body.put("model", properties.getModel().trim());
         body.put("messages", messages);
         body.put("temperature", 0.2);
-        body.put("max_tokens", 1600);
+        body.put("max_tokens", properties.getMaxTokens());
         if ("qwen4-max".equals(name)) {
             body.put("enable_thinking", false);
         }

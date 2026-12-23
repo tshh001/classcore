@@ -1,7 +1,7 @@
 <script setup>
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
-import { api } from '../services/api'
+import { AI_REQUEST_TIMEOUT, api } from '../services/api'
 import { notifyError, requireSession } from '../services/format'
 
 const attemptId = ref('')
@@ -97,7 +97,7 @@ async function askQuestionAi(question) {
       question: aiPrompts.value[question.questionId] || '请讲解这道题的考点和思路',
       imageBase64: image?.base64 || null,
       imageMimeType: image?.mimeType || null
-    })
+    }, AI_REQUEST_TIMEOUT)
   } catch (error) { notifyError(error) }
   finally { aiLoadingQuestion.value = '' }
 }
