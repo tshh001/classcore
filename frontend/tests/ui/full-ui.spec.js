@@ -663,7 +663,7 @@ test.describe('Core user journeys', () => {
 
     await page.getByText('公告', { exact: true }).click()
     await expect(page.locator('.create-card .el-select')).toContainText(announcementTypes[0].name)
-    await page.locator('.create-card input.uni-input-input').fill('字典公告')
+    await page.locator('.create-card input.uni-input-input').first().fill('字典公告')
     await page.locator('.create-card textarea').fill('公告正文')
     await page.locator('.create-card .primary-button').click()
     await expect.poll(() => submitted).toBeTruthy()
