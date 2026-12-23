@@ -315,6 +315,40 @@ test.describe('Full registered-page UI smoke', () => {
 })
 
 test.describe('Core user journeys', () => {
+  test('quiz submission waits for an in-flight autosave', async ({ page }) => {
+    const events = []
+    await installApiMocks(page, 'student')
+    await page.route('**/core/quiz-attempts/ui-attempt/answers', async route => {
+      events.push('save-start')
+      await new Promise(resolve => setTimeout(resolve, 700))
+      events.push('save-end')
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 200, msg: 'ok', data: {} })
+      })
+    })
+    await page.route('**/core/quiz-attempts/ui-attempt/submit', async route => {
+      events.push('submit')
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 200, msg: 'ok', data: {} })
+      })
+    })
+    await openPage(page, 'pages/quiz-attempt', 'student', 'quizId=ui-quiz&attemptId=ui-attempt')
+    await page.evaluate(() => {
+      uni.showModal = options => options.success({ confirm: true, cancel: false })
+    })
+
+    await page.locator('.option-row').first().click()
+    await expect.poll(() => events.includes('save-start')).toBe(true)
+    await page.locator('.submit-button').click()
+    await expect(page.getByText('已提交，等待成绩公布。')).toBeVisible()
+
+    expect(events).toEqual(['save-start', 'save-end', 'submit'])
+  })
+
   test('registration requests only account credentials and a role', async ({ page }) => {
     const runtimeErrors = []
     let submitted
