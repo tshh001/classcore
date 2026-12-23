@@ -37,5 +37,7 @@ class ApiPermissionRegistryTest {
                 ApiPermissionRegistry.permissionFor("PUT", "/notifications/read-all"));
         assertEquals("course.applications.mine",
                 ApiPermissionRegistry.permissionFor("DELETE", "/courses/42/members/me"));
+        assertEquals("assessment.take",
+                ApiPermissionRegistry.permissionFor("GET", "/courses/42/wrong-questions/mine/filters"));
     }
 }

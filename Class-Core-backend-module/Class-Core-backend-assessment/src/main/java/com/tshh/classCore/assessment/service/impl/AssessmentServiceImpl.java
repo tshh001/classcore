@@ -51,6 +51,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -682,7 +683,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 sourceIds.get(answer.getQuizQuestionId()), readJson(answer.getAnswer()))).toList();
         Attempt attemptDto = Boolean.TRUE.equals(quiz.getResultsPublished()) ? toAttempt(attempt)
                 : new Attempt(attempt.getId(), attempt.getQuizId(), attempt.getAttemptNo(), attempt.getStartedAt(),
-                attempt.getDeadlineAt(), attempt.getStatus(), attempt.getSubmittedAt(), null, null);
+                attempt.getDeadlineAt(), attempt.getStatus(), attempt.getSubmittedAt(), null, null, null);
         return SaResult.data(new AttemptDetail(attemptDto, answerDtos));
     }
 
@@ -728,7 +729,15 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (status != null && !status.isBlank()) query.eq("status", status.trim().toUpperCase());
         if (studentId != null && !studentId.isBlank()) query.eq("user_id", studentId.trim());
         IPage<QuizAttempt> result = attemptMapper.selectPage(new Page<>(pageNum, pageSize), query);
-        List<Attempt> data = result.getRecords().stream().map(this::toAttempt).toList();
+        List<String> studentIds = result.getRecords().stream().map(QuizAttempt::getUserId).distinct().toList();
+        Map<String, SysUser> students = studentIds.isEmpty() ? Map.of()
+                : userMapper.selectBatchIds(studentIds).stream()
+                .collect(Collectors.toMap(SysUser::getId, user -> user));
+        List<Attempt> data = result.getRecords().stream().map(attempt -> {
+            SysUser student = students.get(attempt.getUserId());
+            return toAttempt(attempt, student == null || student.getName() == null || student.getName().isBlank()
+                    ? attempt.getUserId() : student.getName());
+        }).toList();
         return SaResult.data(toPage(pageNum, pageSize, result.getTotal(), data));
     }
 
@@ -927,6 +936,23 @@ public class AssessmentServiceImpl implements AssessmentService {
         return SaResult.data(toPage(pageNum, pageSize, unique.size(), unique.subList(from, to)));
     }
 
+    @Override
+    public SaResult wrongQuestionFilters(String courseId) {
+        Course course = courseMapper.selectById(courseId);
+        if (course == null) return AssessmentResponseCodes.error("课程不存在");
+        if (!isMember(course) || !StpUtil.hasRole("student")) return forbidden();
+        List<com.tshh.classCore.assessment.entity.dto.AssessmentDtos.KnowledgePoint> points =
+                knowledgePointMapper.selectList(new QueryWrapper<KnowledgePoint>()
+                                .eq("course_id", courseId).orderByAsc("parent_id", "name", "id"))
+                        .stream().map(point -> new com.tshh.classCore.assessment.entity.dto.AssessmentDtos.KnowledgePoint(
+                                point.getId(), point.getName(), point.getParentId())).toList();
+        List<QuizOption> quizzes = quizMapper.selectList(new QueryWrapper<Quiz>()
+                        .eq("course_id", courseId).eq("results_published", true)
+                        .orderByDesc("created_at", "id"))
+                .stream().map(quiz -> new QuizOption(quiz.getId(), quiz.getTitle())).toList();
+        return SaResult.data(new WrongQuestionFilters(points, quizzes));
+    }
+
     private String saveAnswerDtos(QuizAttempt attempt, Answers request) {
         if (request == null || request.answers() == null) return null;
         Quiz quiz = quizMapper.selectById(attempt.getQuizId());
@@ -1096,9 +1122,13 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     private Attempt toAttempt(QuizAttempt attempt) {
+        return toAttempt(attempt, null);
+    }
+
+    private Attempt toAttempt(QuizAttempt attempt, String studentName) {
         return new Attempt(attempt.getId(), attempt.getQuizId(), attempt.getAttemptNo(), attempt.getStartedAt(),
                 attempt.getDeadlineAt(), attempt.getStatus(), attempt.getSubmittedAt(),
-                attempt.getObjectiveScore(), attempt.getTotalScore());
+                attempt.getObjectiveScore(), attempt.getTotalScore(), studentName);
     }
 
     private QuizAttemptAnswer answerFor(String attemptId, String quizQuestionId) {

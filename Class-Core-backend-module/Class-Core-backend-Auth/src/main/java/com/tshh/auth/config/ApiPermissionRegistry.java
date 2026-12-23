@@ -66,6 +66,7 @@ public final class ApiPermissionRegistry {
             rule("POST", "/quizzes/{quizId}/publish-results", "assessment.manage"),
             rule("GET", "/quizzes/{quizId}/results/mine", "assessment.take"),
             rule("GET", "/courses/{courseId}/wrong-questions/mine", "assessment.take"),
+            rule("GET", "/courses/{courseId}/wrong-questions/mine/filters", "assessment.take"),
 
             rule("GET", "/courses/{courseId}/discussions", "discussion.read"),
             rule("POST", "/courses/{courseId}/discussions", "discussion.manage"),

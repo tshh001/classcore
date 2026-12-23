@@ -90,5 +90,7 @@ public interface AdministrationService {
 
     SaResult settings();
 
+    SaResult activityDefaults();
+
     SaResult updateSettings(Settings request);
 }

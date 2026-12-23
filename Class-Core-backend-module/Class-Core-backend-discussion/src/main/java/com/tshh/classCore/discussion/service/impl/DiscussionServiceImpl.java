@@ -13,6 +13,7 @@ import com.tshh.classCore.assessment.entity.Question;
 import com.tshh.classCore.assessment.mapper.QuestionMapper;
 import com.tshh.classCore.common.entity.PageEntity;
 import com.tshh.classCore.common.event.CourseNotificationEvent;
+import com.tshh.classCore.common.event.UserNotificationEvent;
 import com.tshh.classCore.course.entity.Course;
 import com.tshh.classCore.course.entity.CourseMember;
 import com.tshh.classCore.course.mapper.CourseMapper;
@@ -268,11 +269,12 @@ public class DiscussionServiceImpl implements DiscussionService {
                 new QueryWrapper<DiscussionPost>().eq("discussion_id", discussionId)
                         .orderByDesc("pinned", "created_at", "id"));
         List<com.tshh.classCore.discussion.entity.dto.DiscussionDtos.Post> data = result.getRecords()
-                .stream().map(post -> toPost(post, canManage(course))).toList();
+                .stream().map(post -> toPost(post, canManage(course), course)).toList();
         return SaResult.data(toPage(pageNum, pageSize, result.getTotal(), data));
     }
 
     @Override
+    @Transactional
     public SaResult post(String discussionId, DiscussionPost request) {
         Discussion discussion = discussionMapper.selectById(discussionId);
         if (discussion == null) {
@@ -298,8 +300,9 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (anonymous && !Boolean.TRUE.equals(discussion.getAnonymousEnabled())) {
             return DiscussionResponseCodes.error("该研讨未开放匿名发言");
         }
+        DiscussionPost parent = null;
         if (request.getParentId() != null && !request.getParentId().isBlank()) {
-            DiscussionPost parent = postMapper.selectById(request.getParentId().trim());
+            parent = postMapper.selectById(request.getParentId().trim());
             if (parent == null || !discussionId.equals(parent.getDiscussionId())) {
                 return DiscussionResponseCodes.error("回复目标不存在或不属于该研讨");
             }
@@ -308,7 +311,8 @@ public class DiscussionServiceImpl implements DiscussionService {
         post.setId(UUID.randomUUID().toString());
         post.setDiscussionId(discussionId);
         post.setParentId(blankToNull(request.getParentId()));
-        post.setUserId(StpUtil.getLoginIdAsString());
+        String authorId = StpUtil.getLoginIdAsString();
+        post.setUserId(authorId);
         post.setContent(request.getContent().trim());
         post.setAnonymous(anonymous);
         post.setPinned(false);
@@ -316,7 +320,28 @@ public class DiscussionServiceImpl implements DiscussionService {
         if (postMapper.insert(post) != 1) {
             throw new IllegalStateException("Failed to create discussion post");
         }
-        return SaResult.data(toPost(post, canManage(course)));
+        notifyPostParticipants(discussion, course, post, parent, authorId, anonymous);
+        return SaResult.data(toPost(post, canManage(course), course));
+    }
+
+    private void notifyPostParticipants(Discussion discussion, Course course, DiscussionPost post,
+                                        DiscussionPost parent, String authorId, boolean anonymous) {
+        String targetUrl = "/pages/discussion-detail?discussionId=" + discussion.getId();
+        SysUser author = userMapper.selectById(authorId);
+        String authorLabel = anonymous ? "匿名同学"
+                : author == null || author.getName() == null || author.getName().isBlank()
+                ? "一名同学" : author.getName();
+        if (parent != null && !authorId.equals(parent.getUserId())) {
+            eventPublisher.publishEvent(new UserNotificationEvent(
+                    parent.getUserId(), "DISCUSSION_REPLY", "你的研讨发言有新回复",
+                    authorLabel + "回复了你在「" + discussion.getTitle() + "」中的发言。", targetUrl));
+        }
+        boolean teacherAuthor = course != null && authorId.equals(course.getTeacherId());
+        if (!teacherAuthor && parent == null && course != null) {
+            eventPublisher.publishEvent(new UserNotificationEvent(
+                    course.getTeacherId(), "DISCUSSION_QUESTION", "学生发布了新的研讨发言",
+                    authorLabel + "在研讨「" + discussion.getTitle() + "」中发布了新发言。", targetUrl));
+        }
     }
 
     @Override
@@ -385,7 +410,7 @@ public class DiscussionServiceImpl implements DiscussionService {
         List<DiscussionPost> highlights = postMapper.selectList(new QueryWrapper<DiscussionPost>()
                 .eq("discussion_id", discussionId).orderByDesc("pinned", "created_at").last("LIMIT 5"));
         List<com.tshh.classCore.discussion.entity.dto.DiscussionDtos.Post> highlightDtos = highlights.stream()
-                .map(post -> toPost(post, true)).toList();
+                .map(post -> toPost(post, true, course)).toList();
         return SaResult.data(new Report(discussionId, postCount, participantCount, highlightDtos));
     }
 
@@ -447,17 +472,23 @@ public class DiscussionServiceImpl implements DiscussionService {
     }
 
     private com.tshh.classCore.discussion.entity.dto.DiscussionDtos.Post toPost(
-            DiscussionPost post, boolean privilegedView) {
+            DiscussionPost post, boolean privilegedView, Course course) {
         SysUser user = userMapper.selectById(post.getUserId());
         boolean anonymous = Boolean.TRUE.equals(post.getAnonymous());
-        String displayName = anonymous && !privilegedView ? "匿名用户"
+        boolean hidden = anonymous && !privilegedView;
+        String displayName = hidden ? "匿名用户"
                 : user == null ? "已注销用户" : user.getName();
+        String authorDepartment = hidden || user == null ? null : user.getDepartment();
+        String authorTitle = hidden || user == null ? null : user.getTitle();
+        boolean courseTeacher = course != null && course.getTeacherId().equals(post.getUserId());
+        String authorContact = hidden || !courseTeacher || user == null ? null : user.getContact();
         String userId = StpUtil.getLoginIdAsString();
         boolean liked = likeMapper.selectCount(new QueryWrapper<DiscussionPostLike>()
                 .eq("post_id", post.getId()).eq("user_id", userId)) > 0;
         long likeCount = likeMapper.selectCount(new QueryWrapper<DiscussionPostLike>().eq("post_id", post.getId()));
         return new com.tshh.classCore.discussion.entity.dto.DiscussionDtos.Post(
-                post.getId(), post.getDiscussionId(), post.getParentId(), displayName, post.getContent(),
+                post.getId(), post.getDiscussionId(), post.getParentId(), displayName,
+                authorDepartment, authorTitle, authorContact, post.getContent(),
                 post.getCreatedAt(), post.getPinned(), liked, likeCount);
     }
 

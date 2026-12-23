@@ -234,6 +234,11 @@ public class AdministrationController {
         return administrationService.settings();
     }
 
+    @GetMapping("/settings/activity-defaults")
+    public SaResult activityDefaults() {
+        return administrationService.activityDefaults();
+    }
+
     @PutMapping(value = "/admin/settings", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult updateSettings(@RequestBody Settings request) {
         return administrationService.updateSettings(request);

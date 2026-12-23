@@ -26,7 +26,7 @@ const backupTotal = backupPage.total
 const operation = ref(null)
 const backupPolicy = reactive({ enabled: false, cron: '0 0 2 * * *', retentionCount: 7 })
 const announcementTypes = ref([])
-const announcementForm = reactive({ title: '', content: '', type: '', pinned: false })
+const announcementForm = reactive({ title: '', content: '', type: '', pinned: false, startsAt: '', endsAt: '' })
 const rejectReason = ref('')
 const restoringId = ref('')
 const confirmation = ref('')
@@ -102,12 +102,20 @@ async function createAnnouncement() {
     return uni.showToast({ title: '请选择公告类型', icon: 'none' })
   }
   try {
-    await api.post('/admin/announcements', { ...announcementForm, title: announcementForm.title.trim(), content: announcementForm.content.trim() })
+    await api.post('/admin/announcements', {
+      ...announcementForm,
+      title: announcementForm.title.trim(),
+      content: announcementForm.content.trim(),
+      startsAt: announcementForm.startsAt || null,
+      endsAt: announcementForm.endsAt || null
+    })
     Object.assign(announcementForm, {
       title: '',
       content: '',
       type: announcementTypes.value[0]?.name || '',
-      pinned: false
+      pinned: false,
+      startsAt: '',
+      endsAt: ''
     })
     await load()
     uni.showToast({ title: '公告已发布', icon: 'success' })
@@ -225,6 +233,8 @@ async function restoreBackup(backup) {
           placeholder="选择公告类型"
           @change="announcementForm.type = $event"
         />
+        <input v-model="announcementForm.startsAt" class="form-input" placeholder="生效时间（可选，YYYY-MM-DDTHH:mm:ss）" />
+        <input v-model="announcementForm.endsAt" class="form-input" placeholder="失效时间（可选，YYYY-MM-DDTHH:mm:ss）" />
         <label class="pin-toggle"><switch :checked="announcementForm.pinned" color="#57705d" @change="announcementForm.pinned = $event.detail.value" />置顶公告</label>
         <button class="primary-button" @tap="createAnnouncement">发布公告</button>
       </view>

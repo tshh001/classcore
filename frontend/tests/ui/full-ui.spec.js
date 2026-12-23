@@ -145,6 +145,7 @@ function mockData(method, path, role, query) {
   if (path === '/catalog/TITLE') return [{ id: 'ui-title', name: '讲师', status: 1 }]
   if (path === '/catalog/ASSESSMENT_METHOD') return assessmentMethods
   if (path === '/catalog/CATEGORY') return courseCategories
+  if (path === '/catalog/SEMESTER') return [{ id: 'ui-semester', name: '2026 秋季', status: 1 }]
   if (path === '/catalog/ANNOUNCEMENT_TYPE') return announcementTypes
   if (path === '/auth/me') {
     const user = currentUser(role || 'student')
@@ -220,6 +221,7 @@ function mockData(method, path, role, query) {
   if (path === '/admin/backups') return pageResult([])
   if (path === '/admin/storage-policy') return { maxFileBytes: 10485760, allowedExtensions: [], retentionDays: 30 }
   if (path === '/admin/settings') return { defaultActivityMinutes: 60, reminderMinutesBefore: 10 }
+  if (path === '/settings/activity-defaults') return { defaultActivityMinutes: 60, reminderMinutesBefore: 10 }
   if (path.startsWith('/admin/statistics/overview')) return {}
   return pageResult([])
 }

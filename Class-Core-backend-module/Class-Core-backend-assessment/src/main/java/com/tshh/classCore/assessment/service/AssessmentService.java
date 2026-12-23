@@ -77,4 +77,6 @@ public interface AssessmentService {
     SaResult myResults(String quizId);
 
     SaResult wrongQuestions(String courseId, Long pageNum, Long pageSize, String quizId, String knowledgePointId);
+
+    SaResult wrongQuestionFilters(String courseId);
 }

@@ -1097,6 +1097,16 @@ public class AdministrationServiceImpl implements AdministrationService {
     }
 
     @Override
+    public SaResult activityDefaults() {
+        Settings settings = readSetting(SETTINGS_GENERAL, Settings.class);
+        int defaultMinutes = settings == null || settings.defaultActivityMinutes() == null
+                ? 60 : settings.defaultActivityMinutes();
+        int reminderMinutes = settings == null || settings.reminderMinutesBefore() == null
+                ? 10 : settings.reminderMinutesBefore();
+        return SaResult.data(new Settings(defaultMinutes, reminderMinutes));
+    }
+
+    @Override
     public SaResult updateSettings(Settings request) {
         if (!isAdmin()) return forbidden();
         if (request == null || request.defaultActivityMinutes() == null

@@ -244,6 +244,11 @@ public class AssessmentController {
         return assessmentService.myResults(quizId);
     }
 
+    @GetMapping("/courses/{courseId}/wrong-questions/mine/filters")
+    public SaResult wrongQuestionFilters(@PathVariable("courseId") String courseId) {
+        return assessmentService.wrongQuestionFilters(courseId);
+    }
+
     @GetMapping("/courses/{courseId}/wrong-questions/mine")
     public SaResult wrongQuestions(@PathVariable("courseId") String courseId,
                                                      @Valid @ModelAttribute PageEntity<?> pageBean,

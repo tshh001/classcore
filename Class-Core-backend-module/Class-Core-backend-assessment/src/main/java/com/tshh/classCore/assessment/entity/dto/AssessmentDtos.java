@@ -61,7 +61,8 @@ public final class AssessmentDtos {
                           String status,
                           LocalDateTime submittedAt,
                           BigDecimal objectiveScore,
-                          BigDecimal totalScore) {}
+                          BigDecimal totalScore,
+                          String studentName) {}
     public record StartResult(Attempt attempt,
                               List<StudentQuestion> questions,
                               LocalDateTime serverTime,
@@ -108,5 +109,7 @@ public final class AssessmentDtos {
                                 List<String> answer,
                                 String analysis,
                                 List<String> knowledgePointIds) {}
+    public record QuizOption(String id, String title) {}
+    public record WrongQuestionFilters(List<KnowledgePoint> knowledgePoints, List<QuizOption> quizzes) {}
 
 }

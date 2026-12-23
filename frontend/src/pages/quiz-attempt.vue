@@ -29,6 +29,11 @@ const aiLoadingQuestion = ref('')
 let clock = null
 let saveTimer = null
 
+const answeredCount = computed(() => questions.value.filter(question => {
+  const value = answers.value[question.questionId]
+  return Array.isArray(value) && value.some(item => String(item || '').trim() !== '')
+}).length)
+
 const timeLabel = computed(() => {
   if (remainingSeconds.value === null) return ''
   const minutes = Math.floor(Math.max(0, remainingSeconds.value) / 60)
@@ -280,6 +285,7 @@ async function saveGrades() {
         <text v-if="!submitted && timed" class="timer">{{ timeLabel }}</text>
         <text v-else-if="!submitted" class="muted">不限时作答</text>
       </view>
+      <text v-if="!submitted" class="completion-count">已完成 {{ answeredCount }} / {{ questions.length }} 题</text>
       <view v-for="(question, index) in questions" :key="question.questionId" class="surface question-card">
         <text class="question-index">QUESTION 0{{ index + 1 }} · {{ question.score }} 分</text>
         <text class="question-text">{{ question.stem }}</text>
@@ -321,6 +327,7 @@ async function saveGrades() {
 .attempt-head { align-items: center; margin-bottom: 18rpx; }
 .attempt-head .display-title { margin: 8rpx 0 0; font-size: 34rpx; }
 .timer { padding: 10rpx 17rpx; border-radius: 30rpx; background: #f0e2d5; color: #a65c3b; font: 600 26rpx Georgia, serif; }
+.completion-count { display: block; margin-bottom: 12rpx; color: #6f7b70; font-size: 18rpx; }
 .question-card { margin: 14rpx 0; padding: 22rpx; }
 .question-index { display: block; color: var(--clay); font-size: 17rpx; letter-spacing: 1.5rpx; }
 .question-text { display: block; margin: 15rpx 0 19rpx; color: #364038; font: 500 25rpx/1.6 Georgia, serif; }

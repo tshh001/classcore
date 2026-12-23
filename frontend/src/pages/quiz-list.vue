@@ -20,6 +20,11 @@ const quizHasMore = quizPage.hasMore
 const quizLoading = quizPage.loading
 const quizTotal = quizPage.total
 const attemptPages = reactive({})
+const quizStatistics = reactive({})
+const wrongFilters = ref({ knowledgePoints: [], quizzes: [] })
+const wrongQuizId = ref('')
+const wrongKnowledgePointId = ref('')
+const activityDefaults = ref({ defaultActivityMinutes: 60, reminderMinutesBefore: 10 })
 const gradeCorrectionRequests = ref([])
 const wrongQuestions = wrongQuestionPage.items
 const wrongHasMore = wrongQuestionPage.hasMore
@@ -56,6 +61,20 @@ const canUseAi = computed(() => !isAdmin.value
 const canTeachAi = computed(() => !isAdmin.value
   && hasPermission('menu.ai')
   && hasPermission('ai.teach'))
+const wrongQuizOptions = computed(() => [{ id: '', title: '全部测验' }, ...(wrongFilters.value.quizzes || [])])
+const wrongKnowledgeOptions = computed(() => [{ id: '', name: '全部知识点' }, ...(wrongFilters.value.knowledgePoints || [])])
+const selectedWrongQuiz = computed(() => wrongQuizOptions.value.find(item => item.id === wrongQuizId.value))
+const selectedWrongKnowledge = computed(() => wrongKnowledgeOptions.value.find(item => item.id === wrongKnowledgePointId.value))
+
+function wrongQuizTitle(quizId) {
+  return wrongFilters.value.quizzes?.find(item => item.id === quizId)?.title || '测验'
+}
+
+function wrongKnowledgeNames(ids) {
+  const names = (ids || []).map(id => wrongFilters.value.knowledgePoints?.find(item => item.id === id)?.name)
+    .filter(Boolean)
+  return names.join('、')
+}
 
 onLoad(options => {
   courseId.value = options.courseId || ''
@@ -70,17 +89,36 @@ async function loadCourses(reset = true) {
   } catch (error) { notifyError(error) }
 }
 
+async function loadWrongFilters() {
+  try {
+    wrongFilters.value = await api.get(`/courses/${encodeURIComponent(courseId.value)}/wrong-questions/mine/filters`)
+  } catch (error) { notifyError(error) }
+}
+
+async function loadWrongQuestions(reset = true) {
+  await wrongQuestionPage.load((pageNum, pageSize) => api.get(pagedUrl(
+    `/courses/${encodeURIComponent(courseId.value)}/wrong-questions/mine`,
+    pageNum,
+    pageSize,
+    { quizId: wrongQuizId.value, knowledgePointId: wrongKnowledgePointId.value }
+  )), reset)
+}
+
 async function toggleWrongQuestions() {
   if (showWrongQuestions.value) {
     showWrongQuestions.value = false
     return
   }
   try {
-    await wrongQuestionPage.load((pageNum, pageSize) => api.get(pagedUrl(
-      `/courses/${encodeURIComponent(courseId.value)}/wrong-questions/mine`,
-      pageNum,
-      pageSize
-    )), true)
+    await loadWrongFilters()
+    await loadWrongQuestions(true)
+    showWrongQuestions.value = true
+  } catch (error) { notifyError(error) }
+}
+
+async function applyWrongFilters() {
+  try {
+    await loadWrongQuestions(true)
     showWrongQuestions.value = true
   } catch (error) { notifyError(error) }
 }
@@ -98,11 +136,15 @@ async function load(reset = true) {
     ])
     course.value = courseInfo
     if (isManager.value) {
-      const requests = await api.get(pagedUrl('/teacher/grade-corrections', 1, 100, {
-        courseId: courseId.value,
-        status: 'PENDING'
-      }))
+      const [requests, defaults] = await Promise.all([
+        api.get(pagedUrl('/teacher/grade-corrections', 1, 100, {
+          courseId: courseId.value,
+          status: 'PENDING'
+        })),
+        api.get('/settings/activity-defaults').catch(() => null)
+      ])
       gradeCorrectionRequests.value = requests?.data || []
+      if (defaults) activityDefaults.value = defaults
     } else {
       gradeCorrectionRequests.value = []
     }
@@ -116,6 +158,9 @@ async function beginCreate() {
     return
   }
   resetQuizForm()
+  if (activityDefaults.value.defaultActivityMinutes) {
+    duration.value = String(activityDefaults.value.defaultActivityMinutes)
+  }
   creating.value = !creating.value
   if (!creating.value || papers.value.length) return
   try {
@@ -150,11 +195,7 @@ async function beginEdit(quiz) {
 
 async function loadMoreWrongQuestions() {
   try {
-    await wrongQuestionPage.load((pageNum, pageSize) => api.get(pagedUrl(
-      `/courses/${encodeURIComponent(courseId.value)}/wrong-questions/mine`,
-      pageNum,
-      pageSize
-    )))
+    await loadWrongQuestions(false)
   } catch (error) { notifyError(error) }
 }
 
@@ -299,6 +340,16 @@ async function publishResults(quiz) {
   } catch (error) { notifyError(error) }
 }
 
+async function toggleQuizStatistics(quiz) {
+  if (quizStatistics[quiz.id]) {
+    delete quizStatistics[quiz.id]
+    return
+  }
+  try {
+    quizStatistics[quiz.id] = await api.get(`/quizzes/${encodeURIComponent(quiz.id)}/statistics`)
+  } catch (error) { notifyError(error) }
+}
+
 async function toggleAttempts(quiz) {
   if (attemptPages[quiz.id]) {
     delete attemptPages[quiz.id]
@@ -403,13 +454,28 @@ function label(status) {
           <button v-if="isManager && ['PUBLISHED', 'IN_PROGRESS', 'ENDED'].includes(quiz.status) && !quiz.resultsPublished" class="secondary-button" @tap="toggleLateSubmission(quiz)">{{ quiz.allowLateSubmission ? '关闭补交' : '允许补交' }}</button>
           <button v-if="isManager && quiz.status === 'IN_PROGRESS'" class="secondary-button" @tap="endQuiz(quiz)">结束测验</button>
           <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="endQuiz(quiz)">收口未完成作答</button>
-          <button v-if="isManager && quiz.status === 'ENDED'" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptPages[quiz.id] ? '收起作答' : '查看作答' }}</button>
+          <button v-if="isManager && quiz.status !== 'DRAFT'" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptPages[quiz.id] ? '收起作答' : '查看作答进度' }}</button>
+          <button v-if="isManager && quiz.status !== 'DRAFT'" class="secondary-button" @tap="toggleQuizStatistics(quiz)">{{ quizStatistics[quiz.id] ? '收起统计' : '测验统计' }}</button>
           <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="publishResults(quiz)">公布成绩</button>
           <button v-if="!isManager && quiz.status === 'ENDED' && quiz.resultsPublished" class="secondary-button" @tap="openResults(quiz)">查看成绩</button>
         </view>
+        <view v-if="quizStatistics[quiz.id]" class="quiz-statistics">
+          <view class="statistics-grid">
+            <view class="stat-item"><text>参与人数</text><strong>{{ quizStatistics[quiz.id].participantCount ?? 0 }}</strong></view>
+            <view class="stat-item"><text>已提交</text><strong>{{ quizStatistics[quiz.id].submittedCount ?? 0 }}</strong></view>
+            <view class="stat-item"><text>已批改</text><strong>{{ quizStatistics[quiz.id].gradedCount ?? 0 }}</strong></view>
+            <view class="stat-item"><text>平均分</text><strong>{{ quizStatistics[quiz.id].averageScore ?? 0 }}</strong></view>
+          </view>
+          <view v-if="quizStatistics[quiz.id].questions?.length" class="question-statistics">
+            <view v-for="(item, questionIndex) in quizStatistics[quiz.id].questions" :key="item.questionId" class="question-stat-row">
+              <text>第 {{ questionIndex + 1 }} 题 · 正确率 {{ item.correctRate ?? 0 }}%</text>
+              <text>{{ item.correctCount ?? 0 }} / {{ item.answeredCount ?? 0 }} 人答对</text>
+            </view>
+          </view>
+        </view>
         <view v-if="attemptPages[quiz.id]" class="attempt-list">
           <view v-for="attempt in attemptPages[quiz.id].items" :key="attempt.id" class="attempt-row">
-            <view><text class="attempt-name">{{ attempt.userId || '学生' }}</text><text class="attempt-meta">第 {{ attempt.attemptNo }} 次 · {{ attempt.status }}</text></view>
+            <view><text class="attempt-name">{{ attempt.studentName || '学生' }}</text><text class="attempt-meta">第 {{ attempt.attemptNo }} 次 · {{ attempt.status }}</text></view>
             <text v-if="['SUBMITTED', 'PENDING_GRADING', 'GRADED'].includes(attempt.status)" class="grade-action" @tap="openGrading(quiz, attempt)">查看 / 批改</text>
           </view>
           <text v-if="!attemptPages[quiz.id].items.length && !attemptPages[quiz.id].loading" class="muted">目前没有作答记录。</text>
@@ -447,8 +513,17 @@ function label(status) {
       </template>
     </view>
     <view v-if="showWrongQuestions" class="wrong-list">
+      <view class="surface wrong-filters">
+        <picker :range="wrongQuizOptions" range-key="title" :value="Math.max(0, wrongQuizOptions.findIndex(item => item.id === wrongQuizId))" @change="wrongQuizId = wrongQuizOptions[Number($event.detail.value)]?.id || ''; applyWrongFilters()">
+          <view class="filter-picker">所属测验：{{ selectedWrongQuiz?.title || '全部测验' }}⌄</view>
+        </picker>
+        <picker :range="wrongKnowledgeOptions" range-key="name" :value="Math.max(0, wrongKnowledgeOptions.findIndex(item => item.id === wrongKnowledgePointId))" @change="wrongKnowledgePointId = wrongKnowledgeOptions[Number($event.detail.value)]?.id || ''; applyWrongFilters()">
+          <view class="filter-picker">知识点：{{ selectedWrongKnowledge?.name || '全部知识点' }}⌄</view>
+        </picker>
+      </view>
       <view v-for="(question, index) in wrongQuestions" :key="question.questionId" class="surface wrong-card">
         <text class="question-index">WRONG QUESTION 0{{ index + 1 }}</text>
+        <text class="wrong-source">{{ wrongQuizTitle(question.quizId) }}<template v-if="wrongKnowledgeNames(question.knowledgePointIds)"> · {{ wrongKnowledgeNames(question.knowledgePointIds) }}</template></text>
         <text class="wrong-stem">{{ question.stem }}</text>
         <text v-if="question.answer?.length" class="wrong-answer">你的答案：{{ question.answer.join('、') }}</text>
         <text v-if="question.analysis" class="wrong-answer">解析：{{ question.analysis }}</text>
@@ -470,6 +545,7 @@ function label(status) {
         <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
       </view>
       <input v-model="duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
+      <text class="muted">平台默认 {{ activityDefaults.defaultActivityMinutes || 60 }} 分钟；活动开始前 {{ activityDefaults.reminderMinutesBefore ?? 10 }} 分钟提醒学生。</text>
       <input v-model="maxAttempts" class="form-input" type="number" placeholder="最多作答次数（留空不限）" />
       <input v-model="startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <input v-model="endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
@@ -531,6 +607,14 @@ function label(status) {
 .ai-actions button { flex: 1; }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin: 14rpx 0; padding: 15rpx; border-radius: 12rpx; background: #f5f6f1; }
 .switch-title { display: block; margin-bottom: 5rpx; color: #46534a; font-size: 20rpx; font-weight: 600; }
+.quiz-statistics { margin-top: 16rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(48,59,54,.1); }
+.statistics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10rpx; }
+.stat-item { padding: 12rpx; border-radius: 10rpx; background: #f4f5ef; }
+.stat-item text, .stat-item strong { display: block; }
+.stat-item text { color: var(--muted); font-size: 16rpx; }
+.stat-item strong { margin-top: 4rpx; color: var(--forest); font-size: 25rpx; }
+.question-statistics { margin-top: 12rpx; }
+.question-stat-row { display: flex; justify-content: space-between; gap: 12rpx; padding: 8rpx 0; border-top: 1rpx solid #ecebe4; color: #5d685e; font-size: 17rpx; }
 .attempt-list { margin-top: 16rpx; padding-top: 12rpx; border-top: 1rpx solid rgba(48,59,54,.1); }
 .attempt-row { display: flex; align-items: center; justify-content: space-between; padding: 10rpx 0; }
 .attempt-name, .attempt-meta { display: block; }
@@ -539,6 +623,10 @@ function label(status) {
 .grade-action { color: var(--clay); font-size: 17rpx; }
 .wrong-toggle { margin-top: 18rpx; }
 .wrong-list { margin-top: 14rpx; }
+.wrong-filters { display: flex; gap: 12rpx; margin-bottom: 12rpx; }
+.wrong-filters picker { flex: 1; min-width: 0; }
+.filter-picker { padding: 14rpx 16rpx; border: 1rpx solid #e2e3da; border-radius: 12rpx; background: #fffefa; color: #5c685d; font-size: 18rpx; }
+.wrong-source { display: block; margin-top: 6rpx; color: #7b857a; font-size: 16rpx; }
 .wrong-card { margin-bottom: 12rpx; padding: 18rpx; border-radius: 20rpx 20rpx 20rpx 6rpx; }
 .question-index { color: var(--clay); font-size: 16rpx; letter-spacing: 1rpx; }
 .wrong-stem { display: block; margin: 10rpx 0; color: var(--ink); font-size: 20rpx; line-height: 1.5; }

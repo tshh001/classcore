@@ -19,6 +19,8 @@ const keyword = ref('')
 const creating = ref(false)
 const form = reactive({ account: '', name: '', initialPassword: '', roles: [] })
 const busy = ref(false)
+const editingUserId = ref('')
+const editForm = reactive({ name: '', title: '', contact: '' })
 
 onShow(load)
 
@@ -130,6 +132,58 @@ async function createUser() {
   finally { busy.value = false }
 }
 
+function startEditUser(user) {
+  editingUserId.value = user.id
+  Object.assign(editForm, {
+    name: user.name || '',
+    title: user.title || '',
+    contact: user.contact || ''
+  })
+}
+
+function cancelEditUser() {
+  editingUserId.value = ''
+  Object.assign(editForm, { name: '', title: '', contact: '' })
+}
+
+async function saveUserEdit(user) {
+  if (!editForm.name.trim()) return uni.showToast({ title: '姓名不能为空', icon: 'none' })
+  busy.value = true
+  try {
+    await api.put(`/admin/users/${encodeURIComponent(user.id)}`, {
+      name: editForm.name.trim(),
+      title: editForm.title.trim(),
+      contact: editForm.contact.trim(),
+      department: user.department || null,
+      className: user.className || null
+    })
+    user.name = editForm.name.trim()
+    user.title = editForm.title.trim() || null
+    user.contact = editForm.contact.trim() || null
+    cancelEditUser()
+    uni.showToast({ title: '账号资料已更新', icon: 'success' })
+  } catch (error) { notifyError(error) }
+  finally { busy.value = false }
+}
+
+async function resetUserPassword(user) {
+  const response = await new Promise(resolve => uni.showModal({
+    title: '重置密码',
+    content: `为 ${user.name || user.account} 设置新密码`,
+    editable: true,
+    placeholderText: '至少 8 位新密码',
+    success: resolve,
+    fail: () => resolve({ confirm: false })
+  }))
+  if (!response.confirm) return
+  const newPassword = String(response.content || '')
+  if (newPassword.length < 8) return uni.showToast({ title: '新密码至少 8 位', icon: 'none' })
+  try {
+    await api.post(`/admin/users/${encodeURIComponent(user.id)}/password-reset`, { newPassword })
+    uni.showToast({ title: '密码已重置，用户需重新登录', icon: 'success' })
+  } catch (error) { notifyError(error) }
+}
+
 function toggleCreateForm() {
   creating.value = !creating.value
   if (creating.value && !form.roles.length) {
@@ -180,7 +234,16 @@ function toggleCreateRole(role) {
       <view class="role-options">
         <text v-for="role in roles" :key="role.id" :class="['role-chip', { selected: user.roles?.includes(role.code) }]" @tap="toggleRole(user, role)">{{ role.name }}</text>
       </view>
-      <view class="row-between user-bottom"><text class="muted">{{ [user.department, user.className].filter(Boolean).join(' · ') || '未填写组织信息' }}</text><text class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view>
+      <view class="row-between user-bottom"><text class="muted">{{ [user.department, user.title, user.className, user.contact].filter(Boolean).join(' · ') || '未填写组织信息' }}</text><view class="user-actions"><text class="text-action" @tap="startEditUser(user)">编辑资料</text><text class="text-action" @tap="resetUserPassword(user)">重置密码</text><text class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view></view>
+      <view v-if="editingUserId === user.id" class="edit-user-card">
+        <input v-model="editForm.name" class="form-input" placeholder="姓名" maxlength="100" />
+        <input v-model="editForm.title" class="form-input" placeholder="职称（可选）" maxlength="100" />
+        <input v-model="editForm.contact" class="form-input" placeholder="联系方式（可选）" maxlength="255" />
+        <view class="row-between edit-actions">
+          <button class="secondary-button" @tap="cancelEditUser">取消</button>
+          <button class="primary-button" :loading="busy" @tap="saveUserEdit(user)">保存资料</button>
+        </view>
+      </view>
     </view>
     <view v-if="!users.length" class="surface empty">没有匹配的用户。</view>
     <view class="pagination-control">
@@ -222,6 +285,11 @@ function toggleCreateRole(role) {
 .user-bottom { border-top: 1rpx solid #efeee8; padding-top: 12rpx; }
 .muted { color: #989a92; font-size: 17rpx; }
 .text-action { color: #a45e49; font-size: 18rpx; }
+.user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14rpx; }
+.edit-user-card { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #efeee8; }
+.edit-user-card .form-input { margin-bottom: 10rpx; }
+.edit-actions { gap: 12rpx; margin-top: 10rpx; }
+.edit-actions button { min-height: 62rpx; margin: 0; font-size: 18rpx; }
 .empty { padding: 35rpx; color: #92958d; text-align: center; }
 .tabs { display: flex; gap: 25rpx; margin: 14rpx 0; border-bottom: 1rpx solid #e8e5dc; }
 .tabs text { padding: 12rpx 1rpx; color: #999b93; font-size: 19rpx; }

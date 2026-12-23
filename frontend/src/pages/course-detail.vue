@@ -13,6 +13,10 @@ const noticeOpen = ref(false)
 const noticeTitle = ref('')
 const noticeContent = ref('')
 const sendingNotice = ref(false)
+const courseStats = ref(null)
+const learningRecords = ref(null)
+const pendingTasks = ref([])
+const loadingStatistics = ref(false)
 const baseActivities = [
   { title: '测验与练习', subtitle: '课程作业与学习结果', route: 'quizList', permission: 'menu.assessment', operation: 'assessment.read', color: 'sand' },
   { title: '题库', subtitle: '知识点与练习题', route: 'questionBank', permission: 'menu.question-bank', operation: 'question-bank.manage', color: 'clay' },
@@ -44,9 +48,48 @@ async function load() {
   try {
     const codeQuery = courseCode.value ? `?courseCode=${encodeURIComponent(courseCode.value)}` : ''
     course.value = await api.get(`/courses/${encodeURIComponent(courseId.value)}${codeQuery}`)
+    await loadPendingTasks()
   } catch (error) {
     notifyError(error)
   }
+}
+
+async function loadPendingTasks() {
+  if (!course.value) return
+  const requests = []
+  const tasks = []
+  if (hasPermission('assessment.read')) {
+    requests.push(api.get(`/courses/${encodeURIComponent(courseId.value)}/quizzes?pageNum=1&pageSize=20`)
+      .then(result => {
+        for (const quiz of result?.data || []) {
+          if (['PUBLISHED', 'IN_PROGRESS'].includes(quiz.status)) {
+            tasks.push({ type: '测验', title: quiz.title, when: quiz.endsAt ? `截止 ${quiz.endsAt}` : '进行中', route: 'quizList' })
+          }
+        }
+      }).catch(() => {}))
+  }
+  if (hasPermission('discussion.read')) {
+    requests.push(api.get(`/courses/${encodeURIComponent(courseId.value)}/discussions?pageNum=1&pageSize=20`)
+      .then(result => {
+        for (const item of result?.data || []) {
+          if (item.status === 'PUBLISHED') {
+            tasks.push({ type: '研讨', title: item.title, when: item.endsAt ? `截止 ${item.endsAt}` : '随时参与', route: 'discussionList' })
+          }
+        }
+      }).catch(() => {}))
+  }
+  if (hasPermission('vote.read')) {
+    requests.push(api.get(`/courses/${encodeURIComponent(courseId.value)}/votes?pageNum=1&pageSize=20`)
+      .then(result => {
+        for (const item of result?.data || []) {
+          if (item.status === 'OPEN') {
+            tasks.push({ type: '投票', title: item.title, when: item.endsAt ? `截止 ${item.endsAt}` : '进行中', route: 'voteList' })
+          }
+        }
+      }).catch(() => {}))
+  }
+  await Promise.allSettled(requests)
+  pendingTasks.value = tasks
 }
 
 function open(route) {
@@ -136,6 +179,32 @@ async function sendCourseNotice() {
   } catch (error) { notifyError(error) }
   finally { sendingNotice.value = false }
 }
+
+async function toggleCourseStats() {
+  if (loadingStatistics.value) return
+  if (courseStats.value) {
+    courseStats.value = null
+    return
+  }
+  loadingStatistics.value = true
+  try {
+    courseStats.value = await api.get(`/courses/${encodeURIComponent(courseId.value)}/statistics`)
+  } catch (error) { notifyError(error) }
+  finally { loadingStatistics.value = false }
+}
+
+async function toggleLearningRecords() {
+  if (loadingStatistics.value) return
+  if (learningRecords.value) {
+    learningRecords.value = null
+    return
+  }
+  loadingStatistics.value = true
+  try {
+    learningRecords.value = await api.get(`/courses/${encodeURIComponent(courseId.value)}/learning-records/mine`)
+  } catch (error) { notifyError(error) }
+  finally { loadingStatistics.value = false }
+}
 </script>
 
 <template>
@@ -194,12 +263,54 @@ async function sendCourseNotice() {
         </view>
       </view>
       </template>
+      <view v-if="pendingTasks.length" class="surface statistics-card">
+        <text class="section-title">待参与任务</text>
+        <view v-for="(task, taskIndex) in pendingTasks" :key="`${task.type}-${taskIndex}`" class="pending-task-row" @tap="open(task.route)">
+          <view><text class="pending-task-type">{{ task.type }}</text><text class="pending-task-title">{{ task.title }}</text></view>
+          <text class="muted">{{ task.when }}</text>
+        </view>
+      </view>
       <view class="course-meta surface">
         <view><text class="meta-label">六位专业号</text><text class="meta-value">{{ course.courseNo || '旧课程未设置' }}</text></view>
         <view><text class="meta-label">研究生专业代码</text><text class="meta-value">{{ course.majorCode || '旧课程未设置' }}</text></view>
         <view><text class="meta-label">教学班</text><text class="meta-value">{{ course.classNumber ? `${course.classNumber}班` : '历史课程未关联' }}</text></view>
         <view><text class="meta-label">授课教师</text><text class="meta-value">{{ course.teacherName || '未设置姓名' }}</text></view>
+        <view v-if="course.teacherDepartment"><text class="meta-label">教师院系</text><text class="meta-value">{{ course.teacherDepartment }}</text></view>
+        <view v-if="course.teacherTitle"><text class="meta-label">教师职称</text><text class="meta-value">{{ course.teacherTitle }}</text></view>
+        <view v-if="course.teacherContact"><text class="meta-label">教师联系方式</text><text class="meta-value">{{ course.teacherContact }}</text></view>
         <view><text class="meta-label">考核方式</text><text class="meta-value">{{ course.assessmentMethod || '未设置' }}</text></view>
+      </view>
+
+      <view v-if="canManage && hasPermission('statistics.read')" class="surface statistics-card">
+        <view class="row-between">
+          <text class="section-title">课程参与与知识点统计</text>
+          <button class="secondary-button compact-button" :loading="loadingStatistics" @tap="toggleCourseStats">{{ courseStats ? '收起统计' : '查看统计' }}</button>
+        </view>
+        <view v-if="courseStats" class="statistics-grid">
+          <view class="stat-item"><text>有效成员</text><strong>{{ courseStats.memberCount ?? 0 }}</strong></view>
+          <view class="stat-item"><text>研讨参与</text><strong>{{ courseStats.discussionParticipants ?? 0 }}</strong></view>
+          <view class="stat-item"><text>投票参与</text><strong>{{ courseStats.voteParticipants ?? 0 }}</strong></view>
+          <view class="stat-item"><text>测验参与</text><strong>{{ courseStats.quizParticipants ?? 0 }}</strong></view>
+        </view>
+        <view v-if="courseStats?.knowledgePoints?.length" class="knowledge-statistics">
+          <view v-for="point in courseStats.knowledgePoints" :key="point.id" class="knowledge-stat-row">
+            <text>{{ point.name }}</text><text>{{ point.correctRate ?? 0 }}% · {{ point.answeredCount ?? 0 }} 次作答</text>
+          </view>
+        </view>
+        <text v-else-if="courseStats" class="muted">暂无已公布成绩的知识点数据。</text>
+      </view>
+
+      <view v-if="!canManage && hasPermission('statistics.self')" class="surface statistics-card">
+        <view class="row-between">
+          <text class="section-title">我的学习记录</text>
+          <button class="secondary-button compact-button" :loading="loadingStatistics" @tap="toggleLearningRecords">{{ learningRecords ? '收起记录' : '查看记录' }}</button>
+        </view>
+        <view v-if="learningRecords" class="statistics-grid">
+          <view class="stat-item"><text>研讨发言</text><strong>{{ learningRecords.discussionPostCount ?? 0 }}</strong></view>
+          <view class="stat-item"><text>参与投票</text><strong>{{ learningRecords.voteCount ?? 0 }}</strong></view>
+          <view class="stat-item"><text>提交测验</text><strong>{{ learningRecords.quizSubmittedCount ?? 0 }}</strong></view>
+          <view class="stat-item"><text>资料下载</text><strong>{{ learningRecords.materialDownloadCount ?? 0 }}</strong></view>
+        </view>
       </view>
     </view>
     <view v-else class="loading">正在打开课程…</view>
@@ -238,7 +349,20 @@ async function sendCourseNotice() {
 .activity-title { margin-top: 18rpx; color: #344037; font-size: 23rpx; font-weight: 600; }
 .activity-subtitle { margin-top: 7rpx; color: #92958d; font-size: 17rpx; }
 .activity-arrow { position: absolute; right: 16rpx; bottom: 12rpx; color: var(--clay); font-size: 25rpx; }
-.course-meta { display: flex; justify-content: space-between; gap: 12rpx; margin-top: 16rpx; padding: 18rpx; }
+.course-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12rpx; margin-top: 16rpx; padding: 18rpx; }
+.statistics-card { margin-top: 16rpx; padding: 18rpx; }
+.statistics-card .section-title { margin-top: 0; font-size: 26rpx; }
+.compact-button { min-height: 58rpx; margin: 0; padding: 0 20rpx; font-size: 17rpx; }
+.statistics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12rpx; margin-top: 16rpx; }
+.stat-item { padding: 14rpx; border-radius: 12rpx; background: #f4f5ef; }
+.stat-item text, .stat-item strong { display: block; }
+.stat-item text { color: var(--muted); font-size: 17rpx; }
+.stat-item strong { margin-top: 6rpx; color: var(--forest); font-size: 28rpx; }
+.knowledge-statistics { margin-top: 14rpx; }
+.knowledge-stat-row { display: flex; justify-content: space-between; gap: 12rpx; padding: 10rpx 0; border-top: 1rpx solid #ecebe4; color: #5c655c; font-size: 18rpx; }
+.pending-task-row { display: flex; justify-content: space-between; gap: 12rpx; padding: 14rpx 0; border-top: 1rpx solid #ecebe4; }
+.pending-task-type { display: inline-block; padding: 4rpx 10rpx; border-radius: 16rpx; background: #edf1e9; color: #5f765f; font-size: 15rpx; }
+.pending-task-title { display: block; margin-top: 6rpx; color: #3f493f; font-size: 19rpx; }
 .code-lookup-note { margin-top: 18rpx; padding: 18rpx; color: var(--muted); font-size: 18rpx; line-height: 1.6; }
 .meta-label, .meta-value { display: block; }
 .meta-label { color: #94968e; font-size: 17rpx; }

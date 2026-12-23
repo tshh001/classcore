@@ -14,7 +14,7 @@ const hasMore = discussionPage.hasMore
 const loading = discussionPage.loading
 const total = discussionPage.total
 const creating = ref(false)
-const form = reactive({ title: '', requirement: '', anonymousEnabled: false })
+const form = reactive({ title: '', requirement: '', anonymousEnabled: false, startsAt: '', endsAt: '' })
 const canManage = computed(() => canManageCourse(course.value, 'discussion.manage'))
 
 onLoad(options => { courseId.value = options.courseId || '' })
@@ -45,10 +45,12 @@ async function createDiscussion() {
     const result = await api.post(`/courses/${encodeURIComponent(courseId.value)}/discussions`, {
       title: form.title.trim(),
       requirement: form.requirement.trim(),
-      anonymousEnabled: form.anonymousEnabled
+      anonymousEnabled: form.anonymousEnabled,
+      startsAt: form.startsAt || null,
+      endsAt: form.endsAt || null
     })
     await api.post(`/discussions/${encodeURIComponent(result.id)}/publish`)
-    Object.assign(form, { title: '', requirement: '', anonymousEnabled: false })
+    Object.assign(form, { title: '', requirement: '', anonymousEnabled: false, startsAt: '', endsAt: '' })
     creating.value = false
     await load()
   } catch (error) { notifyError(error) }
@@ -58,6 +60,29 @@ async function closeDiscussion(item) {
   try {
     await api.post(`/discussions/${encodeURIComponent(item.id)}/close`)
     await load()
+  } catch (error) { notifyError(error) }
+}
+
+async function toggleDiscussionPin(item) {
+  try {
+    await api.put(`/discussions/${encodeURIComponent(item.id)}/pin`, { pinned: !item.pinned })
+    item.pinned = !item.pinned
+    await load()
+  } catch (error) { notifyError(error) }
+}
+
+async function deleteDiscussion(item) {
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title: '删除研讨',
+    content: `删除「${item.title}」及其全部发言？该操作不可恢复。`,
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    await api.delete(`/discussions/${encodeURIComponent(item.id)}`)
+    await load()
+    uni.showToast({ title: '研讨已删除', icon: 'success' })
   } catch (error) { notifyError(error) }
 }
 </script>
@@ -70,11 +95,15 @@ async function closeDiscussion(item) {
     <text class="subtitle">围绕课程主题，展开有质量的交流。</text>
     <view class="discussion-list">
       <view v-for="item in discussions" :key="item.id" class="surface discussion-card" @tap="open(item)">
-        <view class="row-between"><text class="status">{{ item.status === 'OPEN' ? '开放讨论' : item.status || '研讨' }}</text><text v-if="item.pinned" class="pin">置顶</text></view>
+        <view class="row-between"><text class="status">{{ item.status === 'PUBLISHED' ? '开放讨论' : item.status === 'CLOSED' ? '已关闭' : item.status === 'DRAFT' ? '草稿' : item.status || '研讨' }}</text><text v-if="item.pinned" class="pin">置顶</text></view>
         <text class="discussion-title">{{ item.title }}</text>
         <text class="requirement">{{ item.requirement || '期待你的观点与思考。' }}</text>
-        <view class="row-between meta"><text>{{ item.startsAt || '随时参与' }}</text><text class="arrow">↗</text></view>
-        <button v-if="canManage && item.status !== 'CLOSED'" class="secondary-button close-button" @tap.stop="closeDiscussion(item)">结束讨论</button>
+        <view class="row-between meta"><text>{{ item.startsAt || '随时参与' }}{{ item.endsAt ? ` · 截止 ${item.endsAt}` : '' }}</text><text class="arrow">↗</text></view>
+        <view v-if="canManage" class="discussion-management">
+          <button v-if="item.status !== 'CLOSED'" class="secondary-button close-button" @tap.stop="closeDiscussion(item)">结束讨论</button>
+          <button class="secondary-button close-button" @tap.stop="toggleDiscussionPin(item)">{{ item.pinned ? '取消置顶' : '置顶' }}</button>
+          <button class="secondary-button close-button danger-button" @tap.stop="deleteDiscussion(item)">删除</button>
+        </view>
       </view>
     </view>
     <view v-if="!discussions.length" class="surface empty">还没有发布的研讨主题。</view>
@@ -87,6 +116,8 @@ async function closeDiscussion(item) {
       <text class="form-title">新的研讨主题</text>
       <input v-model="form.title" class="form-input" placeholder="主题名称" maxlength="200" />
       <textarea v-model="form.requirement" class="text-area" placeholder="写下讨论说明和发言要求" maxlength="5000" />
+      <input v-model="form.startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
+      <input v-model="form.endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <label class="toggle-row"><switch :checked="form.anonymousEnabled" color="#57705d" @change="form.anonymousEnabled = $event.detail.value" />允许匿名展示</label>
       <button class="primary-button" @tap="createDiscussion">发布研讨</button>
     </view>
@@ -106,6 +137,9 @@ async function closeDiscussion(item) {
 .meta { margin-top: 17rpx; color: #999b93; font-size: 17rpx; }
 .arrow { color: var(--clay); font-size: 25rpx; }
 .close-button { min-height: 60rpx; margin-top: 14rpx; font-size: 18rpx; }
+.discussion-management { display: flex; gap: 10rpx; }
+.discussion-management button { flex: 1; min-width: 0; }
+.danger-button { border-color: #b45f4c; background: #fff8f5; color: #9e4c3c; }
 .empty { margin-top: 20rpx; padding: 35rpx; color: #92958d; text-align: center; }
 .create-button { margin-top: 22rpx; }
 .create-card { margin-top: 14rpx; padding: 20rpx; }

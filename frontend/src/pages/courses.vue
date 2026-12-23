@@ -13,6 +13,7 @@ const majors = ref([])
 const classes = ref([])
 const assessmentMethods = ref([])
 const courseCategories = ref([])
+const semesterOptions = ref([])
 const classLoading = ref(false)
 let classRequestId = 0
 const pageEntering = usePageTransition()
@@ -67,10 +68,11 @@ function currentSemester(now = new Date()) {
 
 async function loadCourseCatalogs() {
   try {
-    const [majorItems, assessmentItems, categoryItems] = await Promise.all([
+    const [majorItems, assessmentItems, categoryItems, semesterItems] = await Promise.all([
       api.get('/catalog/MAJOR'),
       api.get('/catalog/ASSESSMENT_METHOD'),
-      api.get('/catalog/CATEGORY')
+      api.get('/catalog/CATEGORY'),
+      api.get('/catalog/SEMESTER')
     ])
     majors.value = Array.isArray(majorItems)
       ? majorItems.filter(item => item.status === 1 && item.departmentId)
@@ -80,6 +82,9 @@ async function loadCourseCatalogs() {
       : []
     courseCategories.value = Array.isArray(categoryItems)
       ? categoryItems.filter(item => item.status === 1)
+      : []
+    semesterOptions.value = Array.isArray(semesterItems)
+      ? semesterItems.filter(item => item.status === 1)
       : []
   } catch (error) { notifyError(error) }
 }
@@ -340,6 +345,9 @@ function statusLabel(status) {
         @change="courseForm.classId = $event"
       />
       <text class="major-note">专业和班级由管理员维护；创建后系统会自动生成该课程教学班的唯一加入码。</text>
+      <view v-if="semesterOptions.length" class="semester-options">
+        <text v-for="item in semesterOptions" :key="item.id" :class="['semester-chip', { selected: courseForm.semester === item.name }]" @tap="courseForm.semester = item.name">{{ item.name }}</text>
+      </view>
       <input v-model="courseForm.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />
       <SelectField
         :model-value="courseForm.categoryId"
@@ -402,6 +410,9 @@ function statusLabel(status) {
 .create-card { margin-top: 16rpx; padding: 22rpx; }
 .card-title { display: block; margin-bottom: 12rpx; color: var(--forest); font-size: 24rpx; font-weight: 600; }
 .major-note, .major-empty { display: block; margin: 4rpx 4rpx 12rpx; color: #858a81; font-size: 16rpx; line-height: 1.45; }
+.semester-options { display: flex; flex-wrap: wrap; gap: 8rpx; margin: 8rpx 0 10rpx; }
+.semester-chip { padding: 8rpx 14rpx; border: 1rpx solid #e2e1d8; border-radius: 24rpx; color: #858981; font-size: 16rpx; }
+.semester-chip.selected { border-color: #9bab98; background: #edf1e9; color: #526954; }
 .loading, .load-more { display: block; padding: 26rpx; color: #92958d; font-size: 19rpx; text-align: center; }
 .application-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; padding: 16rpx; border-radius: 18rpx 18rpx 18rpx 5rpx; }
 .application-title { display: block; max-width: 470rpx; overflow: hidden; color: #3d473f; font-size: 19rpx; text-overflow: ellipsis; white-space: nowrap; }

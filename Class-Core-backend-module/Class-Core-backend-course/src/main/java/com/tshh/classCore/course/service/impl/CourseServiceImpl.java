@@ -175,7 +175,7 @@ public class CourseServiceImpl implements CourseService {
         course.setUpdatedAt(now);
         insertWithGeneratedJoinCode(course);
         return SaResult.data(toCourseDto(
-                course, classItem.getClassNumber(), teacherName(course.getTeacherId()), true));
+                course, classItem.getClassNumber(), teacher(course.getTeacherId()), true));
     }
 
     @Override
@@ -198,7 +198,7 @@ public class CourseServiceImpl implements CourseService {
             return forbidden();
         }
         return SaResult.data(toCourseDto(
-                course, findClassNumber(course.getClassId()), teacherName(course.getTeacherId()), manageable));
+                course, findClassNumber(course.getClassId()), teacher(course.getTeacherId()), manageable));
     }
 
     @Override
@@ -248,7 +248,7 @@ public class CourseServiceImpl implements CourseService {
             return CourseResponseCodes.error("课程更新失败");
         }
         return SaResult.data(toCourseDto(
-                course, classItem.getClassNumber(), teacherName(course.getTeacherId()), true));
+                course, classItem.getClassNumber(), teacher(course.getTeacherId()), true));
     }
 
     @Override
@@ -270,7 +270,7 @@ public class CourseServiceImpl implements CourseService {
             return CourseResponseCodes.error("课程提交审核失败");
         }
         return SaResult.data(toCourseDto(
-                course, findClassNumber(course.getClassId()), teacherName(course.getTeacherId()), true));
+                course, findClassNumber(course.getClassId()), teacher(course.getTeacherId()), true));
     }
 
     @Override
@@ -342,6 +342,12 @@ public class CourseServiceImpl implements CourseService {
         if (applicationMapper.insert(application) != 1) {
             throw new IllegalStateException("Failed to submit course join application");
         }
+        String applicantName = applicant == null || isBlank(applicant.getName())
+                ? "一名学生" : applicant.getName();
+        eventPublisher.publishEvent(new UserNotificationEvent(
+                course.getTeacherId(), "COURSE_APPLICATION_PENDING", "新的课程加入申请",
+                applicantName + "申请加入课程「" + course.getName() + "」，请及时审核。",
+                "/pages/course-applications?courseId=" + course.getId()));
         return SaResult.data(toApplicationDto(
                 application, applicant, course, findClassNumber(course.getClassId())));
     }
@@ -554,7 +560,7 @@ public class CourseServiceImpl implements CourseService {
             return CourseResponseCodes.error("课程恢复失败");
         }
         return SaResult.data(toCourseDto(
-                course, findClassNumber(course.getClassId()), teacherName(course.getTeacherId()), true));
+                course, findClassNumber(course.getClassId()), teacher(course.getTeacherId()), true));
     }
 
     @Override
@@ -895,21 +901,20 @@ public class CourseServiceImpl implements CourseService {
                 .filter(teacherId -> !isBlank(teacherId))
                 .distinct()
                 .toList();
-        Map<String, String> teacherNames = teacherIds.isEmpty()
+        Map<String, SysUser> teachers = teacherIds.isEmpty()
                 ? Map.of()
                 : userMapper.selectBatchIds(teacherIds).stream()
-                .collect(Collectors.toMap(SysUser::getId,
-                        user -> isBlank(user.getName()) ? "未设置姓名" : user.getName()));
+                .collect(Collectors.toMap(SysUser::getId, Function.identity()));
         return courses.stream().map(course -> {
             MajorClassDictionary classItem = isBlank(course.getClassId())
                     ? null : classItems.get(course.getClassId());
             return toCourseDto(course, classItem == null ? null : classItem.getClassNumber(),
-                    teacherNames.get(course.getTeacherId()), false);
+                    teachers.get(course.getTeacherId()), false);
         }).toList();
     }
 
     private com.tshh.classCore.course.entity.dto.CourseDtos.Course toCourseDto(
-            Course course, String classNumber, String teacherName, boolean includeJoinCode) {
+            Course course, String classNumber, SysUser teacher, boolean includeJoinCode) {
         return new com.tshh.classCore.course.entity.dto.CourseDtos.Course(
                 course.getId(),
                 course.getName(),
@@ -922,7 +927,10 @@ public class CourseServiceImpl implements CourseService {
                 course.getCategoryId(),
                 course.getAssessmentMethod(),
                 course.getTeacherId(),
-                teacherName,
+                teacher == null || isBlank(teacher.getName()) ? "未设置姓名" : teacher.getName(),
+                teacher == null ? null : teacher.getDepartment(),
+                teacher == null ? null : teacher.getTitle(),
+                teacher == null ? null : teacher.getContact(),
                 course.getStatus(),
                 includeJoinCode ? course.getJoinCode() : null,
                 course.getCreatedAt(),
@@ -930,12 +938,11 @@ public class CourseServiceImpl implements CourseService {
         );
     }
 
-    private String teacherName(String teacherId) {
+    private SysUser teacher(String teacherId) {
         if (isBlank(teacherId)) {
             return null;
         }
-        SysUser teacher = userMapper.selectById(teacherId);
-        return teacher == null ? null : teacher.getName();
+        return userMapper.selectById(teacherId);
     }
 
     private JoinApplication toApplicationDto(

@@ -12,6 +12,7 @@ const majors = ref([])
 const classes = ref([])
 const assessmentMethods = ref([])
 const courseCategories = ref([])
+const semesterOptions = ref([])
 const loading = ref(false)
 const saving = ref(false)
 const classLoading = ref(false)
@@ -47,11 +48,12 @@ async function load() {
   if (!courseId.value || !requireSession() || loading.value) return
   loading.value = true
   try {
-    const [detail, majorItems, assessmentItems, categoryItems] = await Promise.all([
+    const [detail, majorItems, assessmentItems, categoryItems, semesterItems] = await Promise.all([
       api.get(`/courses/${encodeURIComponent(courseId.value)}`),
       api.get('/catalog/MAJOR'),
       api.get('/catalog/ASSESSMENT_METHOD'),
-      api.get('/catalog/CATEGORY')
+      api.get('/catalog/CATEGORY'),
+      api.get('/catalog/SEMESTER')
     ])
     course.value = detail
     majors.value = Array.isArray(majorItems)
@@ -62,6 +64,9 @@ async function load() {
       : []
     courseCategories.value = Array.isArray(categoryItems)
       ? categoryItems.filter(item => item.status === 1)
+      : []
+    semesterOptions.value = Array.isArray(semesterItems)
+      ? semesterItems.filter(item => item.status === 1)
       : []
     Object.assign(form, {
       name: detail.name || '',
@@ -175,6 +180,9 @@ async function saveCourse() {
           :placeholder="!selectedMajor ? '请先选择专业' : classLoading ? '正在加载教学班…' : '选择教学班'"
           @change="form.classId = $event"
         />
+        <view v-if="semesterOptions.length" class="semester-options">
+          <text v-for="item in semesterOptions" :key="item.id" :class="['semester-chip', { selected: form.semester === item.name }]" @tap="form.semester = item.name">{{ item.name }}</text>
+        </view>
         <input v-model="form.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="50" />
         <SelectField
           :model-value="form.categoryId"
@@ -200,6 +208,9 @@ async function saveCourse() {
 
 <style lang="scss" scoped>
 .edit-card { max-width: 760px; margin: 0 auto; padding: 26px; }
+.semester-options { display: flex; flex-wrap: wrap; gap: 8rpx; margin: 8rpx 0 12rpx; }
+.semester-chip { padding: 8rpx 14rpx; border: 1rpx solid #e2e1d8; border-radius: 24rpx; color: #858981; font-size: 16rpx; }
+.semester-chip.selected { border-color: #9bab98; background: #edf1e9; color: #526954; }
 .card-title { display: block; margin-bottom: 18px; color: var(--forest); font: 500 24px Georgia, serif; }
 .edit-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
 @media (max-width: 640px) {

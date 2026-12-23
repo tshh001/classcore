@@ -1,13 +1,15 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { api } from '../services/api'
 import { reportContent } from '../services/content-report'
-import { notifyError, requireSession } from '../services/format'
+import { canManageCourse, notifyError, requireSession } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
+import { navigate } from '../services/router'
 
 const discussionId = ref('')
 const discussion = ref(null)
+const course = ref(null)
 const postPage = usePagedList()
 const posts = postPage.items
 const postHasMore = postPage.hasMore
@@ -16,6 +18,8 @@ const postTotal = postPage.total
 const content = ref('')
 const anonymous = ref(false)
 const sending = ref(false)
+const replyTo = ref(null)
+const canManage = computed(() => canManageCourse(course.value, 'discussion.manage'))
 
 onLoad(options => { discussionId.value = options.discussionId || '' })
 onShow(load)
@@ -32,6 +36,7 @@ async function load(reset = true) {
       )), reset)
     ])
     discussion.value = detail
+    if (detail.courseId) course.value = await api.get(`/courses/${encodeURIComponent(detail.courseId)}`)
   } catch (error) { notifyError(error) }
 }
 
@@ -51,12 +56,19 @@ async function publishPost() {
   try {
     await api.post(`/discussions/${encodeURIComponent(discussionId.value)}/posts`, {
       content: content.value.trim(),
-      anonymous: anonymous.value
+      anonymous: anonymous.value,
+      parentId: replyTo.value?.id || null
     })
     content.value = ''
+    replyTo.value = null
     await load()
   } catch (error) { notifyError(error) }
   finally { sending.value = false }
+}
+
+function startReply(post) {
+  replyTo.value = post
+  anonymous.value = false
 }
 
 async function toggleLike(post) {
@@ -64,6 +76,27 @@ async function toggleLike(post) {
     await api.put(`/discussion-posts/${encodeURIComponent(post.id)}/like`, { liked: !post.liked })
     post.liked = !post.liked
     post.likeCount = Math.max(0, (post.likeCount || 0) + (post.liked ? 1 : -1))
+  } catch (error) { notifyError(error) }
+}
+
+async function togglePostPin(post) {
+  try {
+    await api.put(`/discussion-posts/${encodeURIComponent(post.id)}/pin`, { pinned: !post.pinned })
+    post.pinned = !post.pinned
+  } catch (error) { notifyError(error) }
+}
+
+async function deleteDiscussion() {
+  const confirmed = await new Promise(resolve => uni.showModal({
+    title: '删除研讨',
+    content: '删除后主题和全部发言不可恢复，是否继续？',
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false)
+  }))
+  if (!confirmed) return
+  try {
+    await api.delete(`/discussions/${encodeURIComponent(discussionId.value)}`)
+    navigate('discussionList', { courseId: discussion.value.courseId })
   } catch (error) { notifyError(error) }
 }
 </script>
@@ -74,13 +107,20 @@ async function toggleLike(post) {
     <view v-if="discussion">
       <view class="eyebrow">OPEN DISCUSSION</view>
       <text class="display-title">{{ discussion.title }}</text>
+      <view v-if="discussion.endsAt" class="surface deadline-note">研讨截止：{{ discussion.endsAt }}</view>
       <view class="surface prompt"><text class="prompt-label">研讨说明</text><text class="prompt-copy">{{ discussion.requirement || '分享你的观察、问题与思考。' }}</text></view>
+      <view v-if="canManage" class="management-row">
+        <button class="secondary-button" @tap="deleteDiscussion">删除研讨</button>
+      </view>
       <view class="row-between post-heading"><text class="section-title">同学们的想法</text><text class="muted">{{ postTotal }} 条发言</text></view>
       <view v-for="post in posts" :key="post.id" class="surface post-card">
         <view class="row-between"><text class="display-name">{{ post.displayName || '课程成员' }}</text><text class="post-date">{{ post.createdAt }}</text></view>
+        <text v-if="post.authorTitle || post.authorDepartment || post.authorContact" class="author-meta">{{ [post.authorDepartment, post.authorTitle, post.authorContact].filter(Boolean).join(' · ') }}</text>
         <text class="post-copy">{{ post.content }}</text>
         <view class="post-actions">
           <text class="like-action" @tap="toggleLike(post)">{{ post.liked ? '♥' : '♡' }} {{ post.likeCount || 0 }} 赞同</text>
+          <text class="reply-action" @tap="startReply(post)">回复</text>
+          <text v-if="canManage" class="report-action" @tap="togglePostPin(post)">{{ post.pinned ? '取消置顶' : '置顶' }}</text>
           <text class="report-action" @tap="reportContent('DISCUSSION_POST', post.id)">举报</text>
         </view>
       </view>
@@ -89,8 +129,9 @@ async function toggleLike(post) {
         <button v-if="postHasMore" class="secondary-button" :loading="postLoading" @tap="loadMorePosts">加载更多发言</button>
         <text v-else>已显示 {{ posts.length }} / {{ postTotal }} 条</text>
       </view>
-      <view v-if="discussion.status !== 'CLOSED'" class="surface composer">
-        <textarea v-model="content" class="text-area" placeholder="写下你的想法…" maxlength="5000" />
+      <view v-if="discussion.status === 'PUBLISHED'" class="surface composer">
+        <view v-if="replyTo" class="reply-note"><text>回复 {{ replyTo.displayName || '该发言' }}</text><text class="cancel-reply" @tap="replyTo = null">取消</text></view>
+        <textarea v-model="content" class="text-area" :placeholder="replyTo ? '写下你的回复…' : '写下你的想法…'" maxlength="5000" />
         <view class="row-between composer-actions">
           <label><switch :checked="anonymous" color="#57705d" @change="anonymous = $event.detail.value" />匿名发言</label>
           <button class="primary-button" :loading="sending" @tap="publishPost">发布</button>
@@ -115,7 +156,14 @@ async function toggleLike(post) {
 .display-name { color: #465148; font-size: 20rpx; font-weight: 600; }
 .post-copy { display: block; margin: 13rpx 0; color: #5b625b; font-size: 21rpx; line-height: 1.6; white-space: pre-wrap; }
 .like-action { color: #a4614c; font-size: 18rpx; }
-.post-actions { display: flex; align-items: center; gap: 18rpx; }
+.reply-action { color: #5f765f; font-size: 17rpx; }
+.post-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 18rpx; }
+.author-meta { display: block; margin-top: 6rpx; color: #8b9187; font-size: 16rpx; }
+.deadline-note { margin-top: 14rpx; padding: 14rpx 18rpx; color: #7d614f; font-size: 17rpx; }
+.management-row { margin-top: 14rpx; }
+.management-row button { min-height: 60rpx; font-size: 18rpx; }
+.reply-note { display: flex; justify-content: space-between; margin-bottom: 10rpx; padding: 10rpx 14rpx; border-radius: 10rpx; background: #f1f4ed; color: #5b6b59; font-size: 18rpx; }
+.cancel-reply { color: #a4614c; }
 .report-action { color: #8b8f87; font-size: 17rpx; }
 .empty { padding: 32rpx; color: #91958d; text-align: center; }
 .composer { margin-top: 20rpx; padding: 16rpx; }
