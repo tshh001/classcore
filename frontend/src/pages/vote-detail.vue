@@ -79,12 +79,12 @@ async function loadResults() {
 .display-title { line-height: 1.3; }
 .option-list { display: flex; flex-direction: column; gap: 12rpx; margin: 26rpx 0 20rpx; }
 .option { display: flex; align-items: center; padding: 20rpx; }
-.option.selected { border-color: #9bab98; background: #f0f3eb; }
-.selector { display: flex; width: 38rpx; height: 38rpx; align-items: center; justify-content: center; margin-right: 14rpx; border: 1rpx solid #cfd5cb; border-radius: 50%; color: white; }
-.selected .selector { border-color: #57705d; background: #57705d; }
-.option-name { flex: 1; color: #4a544b; font-size: 21rpx; }
-.percentage { color: var(--clay); font: 20rpx Georgia, serif; }
+.option.selected { border-color: #98a2ab; background: #ebeff3; }
+.selector { display: flex; width: 38rpx; height: 38rpx; align-items: center; justify-content: center; margin-right: 14rpx; border: 1rpx solid #cbd0d5; border-radius: 50%; color: white; }
+.selected .selector { border-color: #576470; background: #576470; }
+.option-name { flex: 1; color: #4a4f54; font-size: 21rpx; }
+.percentage { color: var(--secondary); font: 20rpx Georgia, serif; }
 .results-button { width: 100%; margin-top: 12rpx; }
-.total-card { margin-top: 14rpx; padding: 17rpx; color: #788075; text-align: center; font-size: 18rpx; }
-.loading { padding: 42rpx; color: #92958d; text-align: center; }
+.total-card { margin-top: 14rpx; padding: 17rpx; color: #767b7f; text-align: center; font-size: 18rpx; }
+.loading { padding: 42rpx; color: #8d9195; text-align: center; }
 </style>

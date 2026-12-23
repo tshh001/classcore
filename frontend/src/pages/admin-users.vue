@@ -274,33 +274,33 @@ function toggleCreateRole(role) {
 .search-button { width: 125rpx; min-height: 70rpx; flex: 0 0 125rpx; padding: 0; font-size: 18rpx; }
 .create-toggle { margin: 8rpx 0 16rpx; }
 .create-card, .user-card { margin-bottom: 12rpx; padding: 18rpx; }
-.form-title { display: block; margin-bottom: 11rpx; color: var(--forest); font-size: 23rpx; font-weight: 600; }
+.form-title { display: block; margin-bottom: 11rpx; color: var(--brand); font-size: 23rpx; font-weight: 600; }
 .role-options { display: flex; flex-wrap: wrap; gap: 9rpx; margin: 14rpx 0; }
-.role-chip { padding: 9rpx 14rpx; border: 1rpx solid #e2e1d8; border-radius: 30rpx; color: #858981; font-size: 17rpx; }
-.role-chip.selected { border-color: #9bab98; background: #edf1e9; color: #526954; }
-.user-name { display: block; color: #354139; font-size: 22rpx; font-weight: 600; }
-.account { display: block; margin-top: 5rpx; color: #999b93; font-size: 17rpx; }
-.status { color: #648067; font-size: 17rpx; }
-.status.disabled { color: #b2634c; }
-.user-bottom { border-top: 1rpx solid #efeee8; padding-top: 12rpx; }
-.muted { color: #989a92; font-size: 17rpx; }
-.text-action { color: #a45e49; font-size: 18rpx; }
+.role-chip { padding: 9rpx 14rpx; border: 1rpx solid #d8dde2; border-radius: 30rpx; color: #818589; font-size: 17rpx; }
+.role-chip.selected { border-color: #98a2ab; background: #e9edf1; color: #525e69; }
+.user-name { display: block; color: #353b41; font-size: 22rpx; font-weight: 600; }
+.account { display: block; margin-top: 5rpx; color: #93979b; font-size: 17rpx; }
+.status { color: #647380; font-size: 17rpx; }
+.status.disabled { color: #63809b; }
+.user-bottom { border-top: 1rpx solid #e8ecef; padding-top: 12rpx; }
+.muted { color: #92969a; font-size: 17rpx; }
+.text-action { color: #5c7891; font-size: 18rpx; }
 .user-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14rpx; }
-.edit-user-card { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #efeee8; }
+.edit-user-card { margin-top: 14rpx; padding-top: 14rpx; border-top: 1rpx solid #e8ecef; }
 .edit-user-card .form-input { margin-bottom: 10rpx; }
 .edit-actions { gap: 12rpx; margin-top: 10rpx; }
 .edit-actions button { min-height: 62rpx; margin: 0; font-size: 18rpx; }
-.empty { padding: 35rpx; color: #92958d; text-align: center; }
-.tabs { display: flex; gap: 25rpx; margin: 14rpx 0; border-bottom: 1rpx solid #e8e5dc; }
-.tabs text { padding: 12rpx 1rpx; color: #999b93; font-size: 19rpx; }
-.tabs .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
-.role-picker { margin: 14rpx 0; padding: 18rpx; color: #5e695f; font-size: 20rpx; }
+.empty { padding: 35rpx; color: #8d9195; text-align: center; }
+.tabs { display: flex; gap: 25rpx; margin: 14rpx 0; border-bottom: 1rpx solid #dce2e8; }
+.tabs text { padding: 12rpx 1rpx; color: #93979b; font-size: 19rpx; }
+.tabs .active { border-bottom: 4rpx solid var(--secondary); color: var(--brand); font-weight: 600; }
+.role-picker { margin: 14rpx 0; padding: 18rpx; color: #606467; font-size: 20rpx; }
 .permission-list { display: flex; flex-direction: column; gap: 9rpx; }
 .permission-row { display: flex; align-items: center; justify-content: space-between; padding: 14rpx; }
-.permission-row.selected { border-color: #9bab98; background: #f0f3eb; }
+.permission-row.selected { border-color: #98a2ab; background: #ebeff3; }
 .permission-name, .permission-code { display: block; }
-.permission-name { color: #424d43; font-size: 19rpx; }
-.permission-code { margin-top: 5rpx; color: #9a9c94; font-size: 15rpx; }
-.permission-check { color: var(--clay); font-size: 23rpx; }
+.permission-name { color: #42484d; font-size: 19rpx; }
+.permission-code { margin-top: 5rpx; color: #94989c; font-size: 15rpx; }
+.permission-check { color: var(--secondary); font-size: 23rpx; }
 .save-permissions { margin-top: 17rpx; }
 </style>

@@ -209,9 +209,9 @@ async function saveCourse() {
 <style lang="scss" scoped>
 .edit-card { max-width: 760px; margin: 0 auto; padding: 26px; }
 .semester-options { display: flex; flex-wrap: wrap; gap: 8rpx; margin: 8rpx 0 12rpx; }
-.semester-chip { padding: 8rpx 14rpx; border: 1rpx solid #e2e1d8; border-radius: 24rpx; color: #858981; font-size: 16rpx; }
-.semester-chip.selected { border-color: #9bab98; background: #edf1e9; color: #526954; }
-.card-title { display: block; margin-bottom: 18px; color: var(--forest); font: 500 24px Georgia, serif; }
+.semester-chip { padding: 8rpx 14rpx; border: 1rpx solid #d8dde2; border-radius: 24rpx; color: #818589; font-size: 16rpx; }
+.semester-chip.selected { border-color: #98a2ab; background: #e9edf1; color: #525e69; }
+.card-title { display: block; margin-bottom: 18px; color: var(--brand); font: 500 24px Georgia, serif; }
 .edit-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
 @media (max-width: 640px) {
   .edit-card { padding: 20rpx; }

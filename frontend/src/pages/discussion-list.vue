@@ -118,7 +118,7 @@ async function deleteDiscussion(item) {
       <textarea v-model="form.requirement" class="text-area" placeholder="写下讨论说明和发言要求" maxlength="5000" />
       <input v-model="form.startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <input v-model="form.endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
-      <label class="toggle-row"><switch :checked="form.anonymousEnabled" color="#57705d" @change="form.anonymousEnabled = $event.detail.value" />允许匿名展示</label>
+      <label class="toggle-row"><switch :checked="form.anonymousEnabled" color="#576470" @change="form.anonymousEnabled = $event.detail.value" />允许匿名展示</label>
       <button class="primary-button" @tap="createDiscussion">发布研讨</button>
     </view>
   </view>
@@ -130,21 +130,21 @@ async function deleteDiscussion(item) {
 .subtitle { display: block; margin-top: -12rpx; color: var(--muted); font-size: 21rpx; }
 .discussion-list { display: flex; flex-direction: column; gap: 14rpx; margin-top: 23rpx; }
 .discussion-card { padding: 21rpx; }
-.status { color: #647d67; font-size: 18rpx; }
-.pin { color: var(--clay); font-size: 18rpx; }
-.discussion-title { display: block; margin: 15rpx 0 10rpx; color: #344037; font: 500 29rpx/1.35 Georgia, serif; }
-.requirement { display: -webkit-box; overflow: hidden; color: #81867d; font-size: 19rpx; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.meta { margin-top: 17rpx; color: #999b93; font-size: 17rpx; }
-.arrow { color: var(--clay); font-size: 25rpx; }
+.status { color: #64717d; font-size: 18rpx; }
+.pin { color: var(--secondary); font-size: 18rpx; }
+.discussion-title { display: block; margin: 15rpx 0 10rpx; color: #343a40; font: 500 29rpx/1.35 Georgia, serif; }
+.requirement { display: -webkit-box; overflow: hidden; color: #7d8286; font-size: 19rpx; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.meta { margin-top: 17rpx; color: #93979b; font-size: 17rpx; }
+.arrow { color: var(--secondary); font-size: 25rpx; }
 .close-button { min-height: 60rpx; margin-top: 14rpx; font-size: 18rpx; }
 .discussion-management { display: flex; gap: 10rpx; }
 .discussion-management button { flex: 1; min-width: 0; }
-.danger-button { border-color: #b45f4c; background: #fff8f5; color: #9e4c3c; }
-.empty { margin-top: 20rpx; padding: 35rpx; color: #92958d; text-align: center; }
+.danger-button { border-color: #64819c; background: #f9fafb; color: #556e85; }
+.empty { margin-top: 20rpx; padding: 35rpx; color: #8d9195; text-align: center; }
 .create-button { margin-top: 22rpx; }
 .create-card { margin-top: 14rpx; padding: 20rpx; }
-.form-title { display: block; margin-bottom: 12rpx; color: var(--forest); font-size: 23rpx; font-weight: 600; }
-.text-area { width: auto; min-height: 140rpx; margin: 12rpx 0; padding: 15rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: #fcfbf7; font-size: 20rpx; }
-.toggle-row { display: flex; align-items: center; margin: 12rpx 0; color: #62685f; font-size: 19rpx; }
+.form-title { display: block; margin-bottom: 12rpx; color: var(--brand); font-size: 23rpx; font-weight: 600; }
+.text-area { width: auto; min-height: 140rpx; margin: 12rpx 0; padding: 15rpx; border: 1rpx solid #dde2e6; border-radius: 12rpx; background: #f8fafb; font-size: 20rpx; }
+.toggle-row { display: flex; align-items: center; margin: 12rpx 0; color: #606467; font-size: 19rpx; }
 .toggle-row switch { margin-left: -10rpx; transform: scale(.8); }
 </style>

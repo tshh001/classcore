@@ -314,6 +314,24 @@ test.describe('Full registered-page UI smoke', () => {
     await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/home')
     expect(await page.evaluate(() => window.location.hash)).toBe('')
   })
+
+  test('brand artwork loads and navigation uses the shared icon set', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const brandAssetResponse = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/static/zhixu-app-icon.png'
+    )
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/home', 'student')
+
+    const brandImage = page.locator('.web-sidebar .web-brand-image')
+    await expect(brandImage).toBeVisible()
+    expect((await brandAssetResponse).ok()).toBe(true)
+    await expect(page.locator('.web-nav-item .nav-icon')).toHaveCount(4)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('uni-tabbar')).toBeVisible()
+    await expect(page.locator('.hero-brand-image')).toBeVisible()
+  })
 })
 
 test.describe('Core user journeys', () => {

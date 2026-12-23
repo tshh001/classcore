@@ -536,9 +536,9 @@ function questionType(type) {
 
 <style lang="scss" scoped>
 .bank-page { padding-top: 42rpx; }
-.tabs { display: flex; gap: 30rpx; margin: 20rpx 0; border-bottom: 1rpx solid #e8e5dc; }
-.tabs text { padding: 12rpx 2rpx; color: #999b93; font-size: 21rpx; }
-.tabs .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
+.tabs { display: flex; gap: 30rpx; margin: 20rpx 0; border-bottom: 1rpx solid #dce2e8; }
+.tabs text { padding: 12rpx 2rpx; color: #93979b; font-size: 21rpx; }
+.tabs .active { border-bottom: 4rpx solid var(--secondary); color: var(--brand); font-weight: 600; }
 .ai-toggle { margin-bottom: 14rpx; }
 .ai-card { margin-bottom: 18rpx; padding: 20rpx; }
 .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10rpx; }
@@ -546,39 +546,39 @@ function questionType(type) {
 .knowledge-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8rpx; align-items: center; }
 .knowledge-form .form-input, .knowledge-form :deep(.select-field) { margin: 0; }
 .knowledge-list { margin-top: 14rpx; }
-.knowledge-row, .paper-score-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; padding: 10rpx 0; border-top: 1rpx solid #eeede7; color: #465149; font-size: 18rpx; }
-.knowledge-actions, .paper-actions, .question-actions { display: flex; gap: 16rpx; color: var(--forest); font-size: 17rpx; }
+.knowledge-row, .paper-score-row { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; padding: 10rpx 0; border-top: 1rpx solid #e7ebee; color: #464c51; font-size: 18rpx; }
+.knowledge-actions, .paper-actions, .question-actions { display: flex; gap: 16rpx; color: var(--brand); font-size: 17rpx; }
 .filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220rpx, 1fr)); gap: 12rpx; margin: 10rpx 0; }
 .filter-row :deep(.select-field) { margin: 0; }
 .question-actions, .paper-actions { margin-top: 12rpx; }
 .knowledge-picker { margin: 12rpx 0; }
 .knowledge-tags { display: flex; flex-wrap: wrap; gap: 8rpx; margin-top: 8rpx; }
-.knowledge-tag { padding: 7rpx 12rpx; border: 1rpx solid #dce1d8; border-radius: 16rpx; color: #68726a; font-size: 17rpx; }
-.knowledge-tag.selected { border-color: #496751; background: #edf2ec; color: #34543c; }
+.knowledge-tag { padding: 7rpx 12rpx; border: 1rpx solid #d8dde1; border-radius: 16rpx; color: #696d71; font-size: 17rpx; }
+.knowledge-tag.selected { border-color: #495967; background: #eceff2; color: #354553; }
 .score-input { width: 100rpx; margin: 0; text-align: right; }
 .paper-score-row { justify-content: flex-start; }
 .paper-score-row text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-output { display: block; max-height: 420rpx; overflow: auto; margin: 15rpx 0; padding: 14rpx; border-radius: 10rpx; background: #f4f5ef; color: #465149; font-size: 18rpx; line-height: 1.6; white-space: pre-wrap; }
+.ai-output { display: block; max-height: 420rpx; overflow: auto; margin: 15rpx 0; padding: 14rpx; border-radius: 10rpx; background: #eff2f5; color: #464c51; font-size: 18rpx; line-height: 1.6; white-space: pre-wrap; }
 .question-row, .paper-card { margin-bottom: 12rpx; padding: 18rpx; }
 .question-row { border: 1rpx solid transparent; transition: border-color .16s ease, background-color .16s ease; }
-.question-row.selected { border-color: rgba(67,94,75,.38); background: #f3f5ef; }
+.question-row.selected { border-color: rgba(67, 81, 94, .38); background: #eff2f5; }
 .share-button { margin-top: 12rpx; }
-.report-action { display: inline-block; margin-top: 10rpx; color: #8b8f87; font-size: 17rpx; }
-.type-tag { color: var(--clay); font-size: 17rpx; }
-.stem { display: block; margin: 12rpx 0; color: #354139; font-size: 22rpx; line-height: 1.5; }
-.review-reason { display: block; margin-top: 8rpx; color: #9c5847; font-size: 19rpx; line-height: 1.5; }
-.muted { color: #95988f; font-size: 17rpx; }
-.selection-checkbox { display: flex; width: 34rpx; height: 34rpx; align-items: center; justify-content: center; border: 2rpx solid #c8d0c6; border-radius: 8rpx; background: #fff; }
-.selection-checkbox.checked { border-color: #496751; background: #496751; box-shadow: 0 0 0 5rpx rgba(73,103,81,.1); }
-.selection-checkbox text { color: #fff; font-size: 21rpx; font-weight: 700; line-height: 1; }
-.empty { padding: 36rpx; color: #8f938a; text-align: center; }
+.report-action { display: inline-block; margin-top: 10rpx; color: #878b8f; font-size: 17rpx; }
+.type-tag { color: var(--secondary); font-size: 17rpx; }
+.stem { display: block; margin: 12rpx 0; color: #353b41; font-size: 22rpx; line-height: 1.5; }
+.review-reason { display: block; margin-top: 8rpx; color: #59728a; font-size: 19rpx; line-height: 1.5; }
+.muted { color: #909497; font-size: 17rpx; }
+.selection-checkbox { display: flex; width: 34rpx; height: 34rpx; align-items: center; justify-content: center; border: 2rpx solid #c6cbd0; border-radius: 8rpx; background: #ffffff; }
+.selection-checkbox.checked { border-color: #495967; background: #495967; box-shadow: 0 0 0 5rpx rgba(73, 89, 103, .1); }
+.selection-checkbox text { color: #ffffff; font-size: 21rpx; font-weight: 700; line-height: 1; }
+.empty { padding: 36rpx; color: #8b8f92; text-align: center; }
 .action-button { margin: 18rpx 0; }
 .create-card, .paper-builder { margin: 14rpx 0; padding: 20rpx; }
-.form-title { display: block; margin-bottom: 13rpx; color: var(--forest); font-size: 23rpx; font-weight: 600; }
-.picker-value { display: flex; align-items: center; color: #777b74; }
-.text-area { width: auto; min-height: 150rpx; margin: 12rpx 0; padding: 15rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: #fcfbf7; font-size: 20rpx; }
+.form-title { display: block; margin-bottom: 13rpx; color: var(--brand); font-size: 23rpx; font-weight: 600; }
+.picker-value { display: flex; align-items: center; color: #73787c; }
+.text-area { width: auto; min-height: 150rpx; margin: 12rpx 0; padding: 15rpx; border: 1rpx solid #dde2e6; border-radius: 12rpx; background: #f8fafb; font-size: 20rpx; }
 .text-area.compact { min-height: 95rpx; }
 .create-card .primary-button, .paper-builder .secondary-button { margin-top: 10rpx; }
-.paper-name { display: block; margin-bottom: 8rpx; color: #3b453d; font: 500 25rpx Georgia, serif; }
-.loading { display: block; padding: 22rpx; color: #96988f; text-align: center; }
+.paper-name { display: block; margin-bottom: 8rpx; color: #3b4045; font: 500 25rpx Georgia, serif; }
+.loading { display: block; padding: 22rpx; color: #909497; text-align: center; }
 </style>

@@ -63,11 +63,11 @@ async function review(application, decision) {
 <style lang="scss" scoped>
 .applications-page { padding-top: 42rpx; }
 .application-card { margin: 15rpx 0; padding: 22rpx; }
-.applicant { color: #354138; font-size: 24rpx; font-weight: 600; }
-.pending { color: var(--clay); font-size: 18rpx; }
-.reason { display: block; margin: 14rpx 0 8rpx; color: #6f756d; font-size: 20rpx; }
-.muted { color: #999b93; font-size: 17rpx; }
+.applicant { color: #353b41; font-size: 24rpx; font-weight: 600; }
+.pending { color: var(--secondary); font-size: 18rpx; }
+.reason { display: block; margin: 14rpx 0 8rpx; color: #6d7175; font-size: 20rpx; }
+.muted { color: #93979b; font-size: 17rpx; }
 .actions { display: flex; gap: 12rpx; margin-top: 20rpx; }
 .actions button { min-height: 70rpx; flex: 1; font-size: 20rpx; }
-.empty { margin-top: 20rpx; padding: 36rpx; color: #91958d; text-align: center; }
+.empty { margin-top: 20rpx; padding: 36rpx; color: #8d9195; text-align: center; }
 </style>

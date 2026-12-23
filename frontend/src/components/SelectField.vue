@@ -77,7 +77,7 @@ function selectNativeOption(event) {
   width: 100%;
   min-width: 0;
   margin: 12rpx 0 20rpx;
-  --el-color-primary: var(--forest);
+  --el-color-primary: var(--brand);
 }
 
 :deep(.select-field-native) {
