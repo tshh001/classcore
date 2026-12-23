@@ -56,7 +56,7 @@ classcore:
     deepseek:
       base-url: ${CLASSCORE_DEEPSEEK_BASE_URL:http://127.0.0.1:11434/v1}
       api-key: ${CLASSCORE_DEEPSEEK_API_KEY:}
-      model: ${CLASSCORE_DEEPSEEK_MODEL:deepseek-r1:latest}
+      model: ${CLASSCORE_DEEPSEEK_MODEL:deepseek-r1:8b}
     mcp:
       enabled: ${CLASSCORE_AI_MCP_ENABLED:false}
       endpoint: ${CLASSCORE_AI_MCP_ENDPOINT:}
