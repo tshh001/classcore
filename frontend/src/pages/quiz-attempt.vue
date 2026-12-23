@@ -18,6 +18,7 @@ const correctionHistory = ref([])
 const gradeScores = ref({})
 const gradeComments = ref({})
 const saving = ref(false)
+const submitting = ref(false)
 const submitted = ref(false)
 const remainingSeconds = ref(null)
 const aiEnabled = ref(false)
@@ -28,6 +29,7 @@ const aiImages = ref({})
 const aiLoadingQuestion = ref('')
 let clock = null
 let saveTimer = null
+let savePromise = null
 
 const timeLabel = computed(() => {
   if (remainingSeconds.value === null) return ''
@@ -131,6 +133,7 @@ async function chooseAiImage(question) {
 }
 
 function selectAnswer(question, optionId, checked) {
+  if (submitted.value || submitting.value) return
   const current = [...(answers.value[question.questionId] || [])]
   const multiple = ['MULTIPLE_CHOICE', 'MULTIPLE'].includes(question.type)
   const next = multiple
@@ -141,18 +144,24 @@ function selectAnswer(question, optionId, checked) {
 }
 
 function scheduleSave() {
-  if (submitted.value || !attemptId.value) return
+  if (submitted.value || submitting.value || !attemptId.value) return
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(saveAnswers, 650)
 }
 
-async function saveAnswers() {
-  if (saving.value || submitted.value) return
+function saveAnswers() {
+  if (submitted.value || submitting.value) return Promise.resolve()
+  if (savePromise) return savePromise
   saving.value = true
-  try {
-    await api.put(`/quiz-attempts/${encodeURIComponent(attemptId.value)}/answers`, { answers: toAnswerList() })
-  } catch (error) { notifyError(error) }
-  finally { saving.value = false }
+  savePromise = api.put(`/quiz-attempts/${encodeURIComponent(attemptId.value)}/answers`, { answers: toAnswerList() })
+    .catch(error => {
+      if (!submitting.value) notifyError(error)
+    })
+    .finally(() => {
+      saving.value = false
+      savePromise = null
+    })
+  return savePromise
 }
 
 function toAnswerList() {
@@ -163,20 +172,27 @@ function toAnswerList() {
 }
 
 async function submit(timeout = false) {
-  if (submitted.value) return
+  if (submitted.value || submitting.value) return
   const confirmed = timeout || await new Promise(resolve => uni.showModal({
     title: '提交测验',
     content: '确认提交当前答案？提交后不能继续修改。',
     success: result => resolve(result.confirm),
     fail: () => resolve(false)
   }))
-  if (!confirmed) return
+  if (!confirmed || submitted.value || submitting.value) return
+  submitting.value = true
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
   try {
+    if (savePromise) await savePromise
     await api.post(`/quiz-attempts/${encodeURIComponent(attemptId.value)}/submit`, { answers: toAnswerList() })
     submitted.value = true
     if (clock) clearInterval(clock)
     uni.showToast({ title: timeout ? '时间到，测验已提交' : '测验已提交', icon: 'success' })
   } catch (error) { notifyError(error) }
+  finally { submitting.value = false }
 }
 
 async function loadResults() {
@@ -283,19 +299,19 @@ async function saveGrades() {
       <view v-for="(question, index) in questions" :key="question.questionId" class="surface question-card">
         <text class="question-index">QUESTION 0{{ index + 1 }} · {{ question.score }} 分</text>
         <text class="question-text">{{ question.stem }}</text>
-        <view v-if="question.type === 'TRUE_FALSE'" class="option-row" @tap="!submitted && selectAnswer(question, 'true', !(answers[question.questionId] || []).includes('true'))">
+        <view v-if="question.type === 'TRUE_FALSE'" class="option-row" @tap="!submitted && !submitting && selectAnswer(question, 'true', !(answers[question.questionId] || []).includes('true'))">
           <text :class="['option-check', { selected: (answers[question.questionId] || []).includes('true') }]">{{ (answers[question.questionId] || []).includes('true') ? '✓' : '' }}</text>
           <text class="option-copy">正确</text>
         </view>
-        <view v-if="question.type === 'TRUE_FALSE'" class="option-row" @tap="!submitted && selectAnswer(question, 'false', !(answers[question.questionId] || []).includes('false'))">
+        <view v-if="question.type === 'TRUE_FALSE'" class="option-row" @tap="!submitted && !submitting && selectAnswer(question, 'false', !(answers[question.questionId] || []).includes('false'))">
           <text :class="['option-check', { selected: (answers[question.questionId] || []).includes('false') }]">{{ (answers[question.questionId] || []).includes('false') ? '✓' : '' }}</text>
           <text class="option-copy">错误</text>
         </view>
-        <view v-for="option in question.options || []" :key="option.id" class="option-row" @tap="!submitted && selectAnswer(question, option.id, !(answers[question.questionId] || []).includes(option.id))">
+        <view v-for="option in question.options || []" :key="option.id" class="option-row" @tap="!submitted && !submitting && selectAnswer(question, option.id, !(answers[question.questionId] || []).includes(option.id))">
           <text :class="['option-check', { selected: (answers[question.questionId] || []).includes(option.id) }]">{{ (answers[question.questionId] || []).includes(option.id) ? '✓' : '' }}</text>
           <text class="option-copy">{{ option.content }}</text>
         </view>
-        <textarea v-if="['SUBJECTIVE', 'ESSAY'].includes(question.type)" :value="(answers[question.questionId] || [])[0] || ''" class="essay-input" placeholder="写下你的思路" :disabled="submitted" @input="answers[question.questionId] = [$event.detail.value]; scheduleSave()" />
+        <textarea v-if="['SUBJECTIVE', 'ESSAY'].includes(question.type)" :value="(answers[question.questionId] || [])[0] || ''" class="essay-input" placeholder="写下你的思路" :disabled="submitted || submitting" @input="answers[question.questionId] = [$event.detail.value]; scheduleSave()" />
         <view v-if="aiEnabled && !submitted" class="ai-helper">
           <text class="answer-label">AI 学习辅助（教师已允许）</text>
           <textarea v-model="aiPrompts[question.questionId]" class="ai-input" placeholder="例如：请提示解题思路，不要直接给答案" maxlength="2000" />
@@ -308,7 +324,7 @@ async function saveGrades() {
         </view>
       </view>
       <view v-if="!questions.length" class="surface empty">当前测验没有可显示的题目。</view>
-      <button v-if="!submitted" class="primary-button submit-button" :loading="saving" @tap="submit(false)">提交测验</button>
+      <button v-if="!submitted" class="primary-button submit-button" :loading="saving || submitting" :disabled="submitting" @tap="submit(false)">提交测验</button>
       <text v-else class="submitted-note">已提交，等待成绩公布。</text>
     </view>
     <view v-else class="loading">正在载入测验…</view>
