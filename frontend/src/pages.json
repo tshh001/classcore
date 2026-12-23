@@ -23,15 +23,15 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarBackgroundColor": "#f2f0e9",
-    "backgroundColor": "#f2f0e9",
+    "navigationBarBackgroundColor": "#e7edf3",
+    "backgroundColor": "#edf1f5",
     "backgroundTextStyle": "light"
   },
   "tabBar": {
     "custom": true,
-    "color": "#7e837a",
-    "selectedColor": "#806b57",
-    "backgroundColor": "#fbfaf6",
+    "color": "#718196",
+    "selectedColor": "#4169c9",
+    "backgroundColor": "#e2eaf2",
     "borderStyle": "white",
     "list": [
       { "pagePath": "pages/home", "text": "概览" },

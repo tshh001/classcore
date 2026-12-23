@@ -60,15 +60,15 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
   justify-content: space-around;
   padding: 18rpx 12rpx calc(18rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
-  border-top: 1rpx solid rgba(74, 85, 76, .12);
-  background: #fbfaf6;
+  border-top: 1rpx solid var(--line);
+  background: var(--blue);
 }
 .tab-item {
   min-width: 100rpx;
   padding: 12rpx 18rpx;
-  color: #7e837a;
+  color: var(--muted);
   font-size: 22rpx;
   text-align: center;
 }
-.tab-item.active { color: #806b57; font-weight: 650; }
+.tab-item.active { color: var(--forest); font-weight: 650; }
 </style>

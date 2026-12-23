@@ -2,14 +2,14 @@
   --ink: #26394d;
   --forest: #4169c9;
   --clay: #b57a18;
-  --paper: #f7fafc;
-  --card: #ffffff;
+  --paper: #edf1f5;
+  --card: #f8fafc;
   --muted: #718196;
-  --line: rgba(38, 57, 77, 0.1);
-  --mint: #ddf1e8;
-  --sun: #fff1cf;
-  --blue: #eaf2f8;
-  --select-line: rgba(38, 57, 77, 0.18);
+  --line: rgba(38, 57, 77, 0.12);
+  --mint: #d6eae2;
+  --sun: #f6ebcf;
+  --blue: #e2eaf2;
+  --select-line: rgba(38, 57, 77, 0.2);
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
@@ -150,7 +150,7 @@ page {
 }
 
 .select-field .el-select__placeholder {
-  color: #858a81;
+  color: #7c8b9c;
 }
 
 .classcore-select-popper.el-popper {
@@ -202,6 +202,18 @@ page {
   min-height: 62rpx;
   margin: 0;
   font-size: 18rpx;
+}
+
+@media screen and (min-width: 1024px) {
+  uni-page-head,
+  uni-page-head ~ .uni-placeholder,
+  uni-tabbar,
+  .uni-tabbar,
+  .uni-tabbar-bottom,
+  uni-tabbar ~ .uni-placeholder,
+  .custom-tab-bar {
+    display: none !important;
+  }
 }
 
 button:focus-visible,

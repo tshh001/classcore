@@ -141,7 +141,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     padding: 28px 18px 22px;
     box-sizing: border-box;
     border-right: 1px solid var(--line);
-    background: #ffffff;
+    background: var(--card);
   }
 
   .web-brand {
@@ -254,7 +254,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     justify-content: space-between;
     padding: 0 42px;
     border-bottom: 1px solid var(--line);
-    background: rgba(247, 250, 252, .96);
+    background: rgba(237, 241, 245, .96);
     color: #8190a2;
     font-size: 13px;
     backdrop-filter: blur(12px);
@@ -290,10 +290,6 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     padding: 22px 0 42px;
   }
 
-  :deep(.custom-tab-bar) {
-    display: none !important;
-  }
-
   .web-shell.is-guest {
     display: grid;
     grid-template-columns: minmax(390px, .92fr) minmax(500px, 1.08fr);
@@ -311,7 +307,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
       linear-gradient(rgba(65, 105, 201, .045) 1px, transparent 1px),
       linear-gradient(90deg, rgba(65, 105, 201, .045) 1px, transparent 1px),
       radial-gradient(ellipse at 88% 18%, rgba(115, 184, 155, .18), transparent 33%),
-      linear-gradient(145deg, #edf5fb 0%, #f4f9fc 70%, #eaf5f2 100%);
+      linear-gradient(145deg, #e4edf5 0%, #edf2f7 70%, #e2eee9 100%);
     background-size: 32px 32px, 32px 32px, auto, auto;
   }
 
