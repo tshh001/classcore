@@ -14,11 +14,11 @@ const user = ref(uni.getStorageSync('currentUser') || {})
 const currentPage = ref('')
 
 const navigationItems = [
-  { route: 'home', section: 'home', label: '学习概览', number: '01' },
-  { route: 'courses', section: 'courses', label: '课程空间', number: '02', permission: 'menu.courses' },
-  { route: 'notifications', section: 'notifications', label: '消息中心', number: '03', permission: 'menu.notifications' },
-  { route: 'profile', section: 'profile', label: '我的空间', number: '04' },
-  { route: 'admin', section: 'admin', label: '管理工作台', number: '05', adminOnly: true }
+  { route: 'home', section: 'home', label: '学习概览' },
+  { route: 'courses', section: 'courses', label: '课程空间', permission: 'menu.courses' },
+  { route: 'notifications', section: 'notifications', label: '消息中心', permission: 'menu.notifications' },
+  { route: 'profile', section: 'profile', label: '我的空间' },
+  { route: 'admin', section: 'admin', label: '管理工作台', adminOnly: true }
 ]
 
 function refresh() {
@@ -61,10 +61,10 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
         <view class="web-brand-mark"><view /><view /><view /></view>
         <text>知序</text>
       </view>
-      <text class="web-guest-kicker">CLASSCORE · LEARNING SPACE</text>
-      <text class="web-guest-title">把教学与学习，<br />放进同一处清晰空间。</text>
-      <text class="web-guest-copy">课程、练习与成长，都在一个清晰的空间。</text>
-      <view class="web-guest-note"><text>01</text><text>为每一次学习，留下清晰的轨迹。</text></view>
+      <text class="web-guest-kicker">课程 · 练习 · 成长</text>
+      <text class="web-guest-title">让学习的每一步，<br />都有清晰回响。</text>
+      <text class="web-guest-copy">从课堂到练习，把进步留在看得见的地方。</text>
+      <view class="web-guest-note"><view class="guest-note-line" /><text>一个空间，连接教学与学习。</text></view>
     </view>
     <view v-else class="web-sidebar">
       <view class="web-brand">
@@ -77,9 +77,12 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
           v-for="item in navigationItems.filter(isVisible)"
           :key="item.route"
           :class="['web-nav-item', { active: activeSection() === item.section }]"
+          tabindex="0"
+          role="button"
           @tap="open(item.route)"
+          @keydown.enter="open(item.route)"
+          @keydown.space.prevent="open(item.route)"
         >
-          <text class="web-nav-number">{{ item.number }}</text>
           <text>{{ item.label }}</text>
         </view>
       </view>
@@ -90,7 +93,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     </view>
     <view class="web-main">
       <view v-if="!guest" class="web-topbar">
-        <text>CLASSCORE <text class="web-topbar-divider">/</text> 教学管理平台</text>
+        <text>课程学习空间</text>
         <text class="web-user-label">{{ user.name || user.account || '用户' }}</text>
       </view>
       <view class="web-page-content"><slot /></view>
@@ -106,8 +109,8 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
 /* #ifdef H5 */
 .web-shell {
   min-height: 100vh;
-  background: #f2f0e9;
-  color: #303b36;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .web-main {
@@ -133,44 +136,44 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     bottom: 0;
     left: 0;
     display: flex;
-    width: 258px;
+    width: 248px;
     flex-direction: column;
-    padding: 34px 22px 24px;
+    padding: 28px 18px 22px;
     box-sizing: border-box;
-    border-right: 1px solid rgba(48, 59, 54, .08);
-    background: #fbfaf6;
+    border-right: 1px solid var(--line);
+    background: #ffffff;
   }
 
   .web-brand {
     display: flex;
     align-items: center;
     gap: 12px;
-    color: #303b36;
-    font-size: 24px;
+    color: var(--ink);
+    font-size: 22px;
     font-weight: 700;
-    letter-spacing: 2px;
+    letter-spacing: .5px;
   }
 
   .web-brand-mark {
     display: grid;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     grid-template-columns: repeat(2, 1fr);
     gap: 3px;
     padding: 6px;
     box-sizing: border-box;
-    border-radius: 11px;
-    background: #e2e7dd;
-    transform: rotate(-6deg);
+    border-radius: 10px;
+    background: var(--blue);
   }
 
   .web-brand-mark view {
-    border-radius: 2px;
-    background: #4a5d51;
+    border-radius: 3px;
+    background: var(--forest);
   }
 
   .web-brand-mark view:last-child {
     grid-column: 1 / span 2;
+    background: #73b89b;
   }
 
   .web-brand-copy {
@@ -181,46 +184,46 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
 
   .web-brand-copy small {
     margin-top: 5px;
-    color: #8d9189;
+    color: #91a0b0;
     font-size: 9px;
     letter-spacing: 2px;
   }
 
   .web-sidebar-caption {
-    margin: 52px 0 16px 8px;
-    color: #999b93;
+    margin: 42px 0 14px 8px;
+    color: #8b9aac;
     font-size: 12px;
-    letter-spacing: 2px;
   }
 
   .web-nav {
     display: grid;
-    gap: 7px;
+    gap: 5px;
   }
 
   .web-nav-item {
     display: flex;
-    min-height: 48px;
+    min-height: 46px;
     align-items: center;
-    gap: 14px;
-    padding: 0 12px;
-    border-radius: 9px;
-    color: #687168;
+    gap: 10px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border-left: 3px solid transparent;
+    color: #64758a;
     cursor: pointer;
     font-size: 14px;
-    transition: background .18s ease, color .18s ease;
+    transition: background .16s ease, color .16s ease, border-color .16s ease;
   }
 
   .web-nav-item:hover,
   .web-nav-item.active {
-    background: #e9ece5;
-    color: #3e5548;
+    border-left-color: var(--forest);
+    background: var(--blue);
+    color: var(--forest);
   }
 
-  .web-nav-number {
-    color: #a78d72;
-    font-size: 10px;
-    letter-spacing: 1px;
+  .web-nav-item:focus-visible {
+    outline: 3px solid rgba(65, 105, 201, .3);
+    outline-offset: 2px;
   }
 
   .web-sidebar-footer {
@@ -229,8 +232,8 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     gap: 10px;
     margin-top: auto;
     padding: 14px 8px 0;
-    border-top: 1px solid rgba(48, 59, 54, .09);
-    color: #777d74;
+    border-top: 1px solid var(--line);
+    color: #718196;
     font-size: 12px;
   }
 
@@ -238,7 +241,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #7d9a77;
+    background: #57a887;
   }
 
   .web-topbar {
@@ -246,37 +249,36 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     z-index: 10;
     top: 0;
     display: flex;
-    height: 68px;
+    height: 64px;
     align-items: center;
     justify-content: space-between;
-    padding: 0 38px;
-    border-bottom: 1px solid rgba(48, 59, 54, .08);
-    background: rgba(242, 240, 233, .94);
-    color: #83877e;
-    font-size: 11px;
-    letter-spacing: 1.5px;
+    padding: 0 42px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(247, 250, 252, .96);
+    color: #8190a2;
+    font-size: 13px;
     backdrop-filter: blur(12px);
   }
 
   .web-topbar-divider {
     margin: 0 8px;
-    color: #b7a58f;
+    color: #b6c7d7;
   }
 
   .web-user-label {
-    color: #536258;
-    font-size: 13px;
-    letter-spacing: 0;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
   }
 
   .web-main {
-    width: calc(100% - 258px);
+    width: calc(100% - 248px);
     min-height: 100vh;
-    margin-left: 258px;
+    margin-left: 248px;
   }
 
   .web-page-content {
-    padding: 18px 28px 36px;
+    padding: 24px 36px 40px;
   }
 
   .web-shell .web-main .web-page-content :deep(.app-shell) {
@@ -285,7 +287,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     min-height: calc(100vh - 130px);
     margin-right: auto;
     margin-left: auto;
-    padding: 20px 0 40px;
+    padding: 22px 0 42px;
   }
 
   :deep(.custom-tab-bar) {
@@ -295,7 +297,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
   .web-shell.is-guest {
     display: grid;
     grid-template-columns: minmax(390px, .92fr) minmax(500px, 1.08fr);
-    background: #f7f5ef;
+    background: var(--paper);
   }
 
   .web-shell.is-guest .web-guest-panel {
@@ -306,29 +308,32 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     padding: 70px clamp(36px, 7vw, 110px);
     box-sizing: border-box;
     background:
-      radial-gradient(ellipse at 86% 16%, rgba(201, 111, 76, .2), transparent 34%),
-      linear-gradient(145deg, #e6e9df 0%, #f0eee6 68%, #e8e4d9 100%);
+      linear-gradient(rgba(65, 105, 201, .045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(65, 105, 201, .045) 1px, transparent 1px),
+      radial-gradient(ellipse at 88% 18%, rgba(115, 184, 155, .18), transparent 33%),
+      linear-gradient(145deg, #edf5fb 0%, #f4f9fc 70%, #eaf5f2 100%);
+    background-size: 32px 32px, 32px 32px, auto, auto;
   }
 
   .web-shell.is-guest .web-guest-kicker {
     margin-top: 74px;
-    color: #9c705a;
-    font-size: 11px;
+    color: #4169c9;
+    font-size: 14px;
     font-weight: 700;
-    letter-spacing: 3px;
   }
 
   .web-shell.is-guest .web-guest-title {
     margin-top: 22px;
-    color: #303b36;
-    font-family: Georgia, "Times New Roman", serif;
+    color: var(--ink);
+    font-family: var(--font-ui);
     font-size: clamp(38px, 4vw, 58px);
+    font-weight: 700;
     line-height: 1.35;
   }
 
   .web-shell.is-guest .web-guest-copy {
     margin-top: 20px;
-    color: #72786f;
+    color: #64758a;
     font-size: 15px;
   }
 
@@ -337,14 +342,14 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     align-items: center;
     gap: 15px;
     margin-top: 100px;
-    color: #72786f;
+    color: #64758a;
     font-size: 13px;
   }
 
-  .web-shell.is-guest .web-guest-note text:first-child {
-    color: #9c705a;
-    font-size: 11px;
-    letter-spacing: 2px;
+  .guest-note-line {
+    width: 32px;
+    height: 2px;
+    background: #73b89b;
   }
 
   .web-shell.is-guest .web-main {

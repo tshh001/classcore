@@ -13,9 +13,9 @@ onUnmounted(() => uni.$off('session-expired', handleSessionExpired))
 <style>
 page {
   min-height: 100%;
-  background: #f2f0e9;
-  color: #303b36;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
 }
 
 button::after {
