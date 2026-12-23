@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -478,9 +479,9 @@ public class DiscussionServiceImpl implements DiscussionService {
         boolean hidden = anonymous && !privilegedView;
         String displayName = hidden ? "匿名用户"
                 : user == null ? "已注销用户" : user.getName();
-        String authorDepartment = hidden || user == null ? null : user.getDepartment();
-        String authorTitle = hidden || user == null ? null : user.getTitle();
-        boolean courseTeacher = course != null && course.getTeacherId().equals(post.getUserId());
+        boolean courseTeacher = course != null && Objects.equals(course.getTeacherId(), post.getUserId());
+        String authorDepartment = hidden || !courseTeacher || user == null ? null : user.getDepartment();
+        String authorTitle = hidden || !courseTeacher || user == null ? null : user.getTitle();
         String authorContact = hidden || !courseTeacher || user == null ? null : user.getContact();
         String userId = StpUtil.getLoginIdAsString();
         boolean liked = likeMapper.selectCount(new QueryWrapper<DiscussionPostLike>()
