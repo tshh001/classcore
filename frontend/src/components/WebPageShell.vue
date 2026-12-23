@@ -14,11 +14,11 @@ const user = ref(uni.getStorageSync('currentUser') || {})
 const currentPage = ref('')
 
 const navigationItems = [
-  { route: 'home', section: 'home', label: '学习概览' },
-  { route: 'courses', section: 'courses', label: '课程空间', permission: 'menu.courses' },
-  { route: 'notifications', section: 'notifications', label: '消息中心', permission: 'menu.notifications' },
-  { route: 'profile', section: 'profile', label: '我的空间' },
-  { route: 'admin', section: 'admin', label: '管理工作台', adminOnly: true }
+  { route: 'home', section: 'home', label: '学习概览', icon: 'overview' },
+  { route: 'courses', section: 'courses', label: '课程空间', icon: 'courses', permission: 'menu.courses' },
+  { route: 'notifications', section: 'notifications', label: '消息中心', icon: 'notifications', permission: 'menu.notifications' },
+  { route: 'profile', section: 'profile', label: '我的空间', icon: 'profile' },
+  { route: 'admin', section: 'admin', label: '管理工作台', icon: 'admin', adminOnly: true }
 ]
 
 function refresh() {
@@ -58,7 +58,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
   <view :class="['web-shell', { 'is-guest': guest }]">
     <view v-if="guest" class="web-guest-panel">
       <view class="web-brand">
-        <view class="web-brand-mark"><view /><view /><view /></view>
+      <image class="web-brand-image" src="/static/zhixu-app-icon.png" mode="aspectFill" aria-hidden="true" />
         <text>知序</text>
       </view>
       <text class="web-guest-kicker">课程 · 练习 · 成长</text>
@@ -68,7 +68,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     </view>
     <view v-else class="web-sidebar">
       <view class="web-brand">
-        <view class="web-brand-mark"><view /><view /><view /></view>
+        <image class="web-brand-image" src="/static/zhixu-app-icon.png" mode="aspectFill" aria-hidden="true" />
         <view class="web-brand-copy"><text>知序</text><small>CLASSCORE</small></view>
       </view>
       <text class="web-sidebar-caption">学习与教学工作台</text>
@@ -83,6 +83,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
           @keydown.enter="open(item.route)"
           @keydown.space.prevent="open(item.route)"
         >
+          <view :class="['nav-icon', `nav-icon-${item.icon}`]" aria-hidden="true"><view /></view>
           <text>{{ item.label }}</text>
         </view>
       </view>
@@ -154,26 +155,14 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     letter-spacing: .5px;
   }
 
-  .web-brand-mark {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 3px;
-    padding: 6px;
-    box-sizing: border-box;
-    border-radius: 10px;
+  .web-brand-image {
+    display: block;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
     background: var(--blue);
-  }
-
-  .web-brand-mark view {
-    border-radius: 3px;
-    background: var(--forest);
-  }
-
-  .web-brand-mark view:last-child {
-    grid-column: 1 / span 2;
-    background: #73b89b;
   }
 
   .web-brand-copy {
@@ -184,14 +173,14 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
 
   .web-brand-copy small {
     margin-top: 5px;
-    color: #91a0b0;
+    color: #91a1b0;
     font-size: 9px;
     letter-spacing: 2px;
   }
 
   .web-sidebar-caption {
     margin: 42px 0 14px 8px;
-    color: #8b9aac;
+    color: #8b9cac;
     font-size: 12px;
   }
 
@@ -204,11 +193,11 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     display: flex;
     min-height: 46px;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     padding: 0 13px;
     border-radius: 10px;
     border-left: 3px solid transparent;
-    color: #64758a;
+    color: #64788a;
     cursor: pointer;
     font-size: 14px;
     transition: background .16s ease, color .16s ease, border-color .16s ease;
@@ -216,13 +205,13 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
 
   .web-nav-item:hover,
   .web-nav-item.active {
-    border-left-color: var(--forest);
+    border-left-color: var(--brand);
     background: var(--blue);
-    color: var(--forest);
+    color: var(--brand);
   }
 
   .web-nav-item:focus-visible {
-    outline: 3px solid rgba(65, 105, 201, .3);
+    outline: 3px solid rgba(106, 134, 160, .3);
     outline-offset: 2px;
   }
 
@@ -233,7 +222,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     margin-top: auto;
     padding: 14px 8px 0;
     border-top: 1px solid var(--line);
-    color: #718196;
+    color: #718496;
     font-size: 12px;
   }
 
@@ -241,7 +230,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #57a887;
+    background: #63819c;
   }
 
   .web-topbar {
@@ -254,15 +243,15 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     justify-content: space-between;
     padding: 0 42px;
     border-bottom: 1px solid var(--line);
-    background: rgba(237, 241, 245, .96);
-    color: #8190a2;
+    background: rgba(238, 241, 244, .96);
+    color: #8192a2;
     font-size: 13px;
     backdrop-filter: blur(12px);
   }
 
   .web-topbar-divider {
     margin: 0 8px;
-    color: #b6c7d7;
+    color: #bac7d3;
   }
 
   .web-user-label {
@@ -304,16 +293,16 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     padding: 70px clamp(36px, 7vw, 110px);
     box-sizing: border-box;
     background:
-      linear-gradient(rgba(65, 105, 201, .045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(65, 105, 201, .045) 1px, transparent 1px),
-      radial-gradient(ellipse at 88% 18%, rgba(115, 184, 155, .18), transparent 33%),
-      linear-gradient(145deg, #e4edf5 0%, #edf2f7 70%, #e2eee9 100%);
+      linear-gradient(rgba(106, 134, 160, .045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(106, 134, 160, .045) 1px, transparent 1px),
+      radial-gradient(ellipse at 88% 18%, rgba(126, 150, 173, .18), transparent 33%),
+      linear-gradient(145deg, #e8edf1 0%, #eff2f5 70%, #e3e8ed 100%);
     background-size: 32px 32px, 32px 32px, auto, auto;
   }
 
   .web-shell.is-guest .web-guest-kicker {
     margin-top: 74px;
-    color: #4169c9;
+    color: #6a86a0;
     font-size: 14px;
     font-weight: 700;
   }
@@ -329,7 +318,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
 
   .web-shell.is-guest .web-guest-copy {
     margin-top: 20px;
-    color: #64758a;
+    color: #64788a;
     font-size: 15px;
   }
 
@@ -338,14 +327,14 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
     align-items: center;
     gap: 15px;
     margin-top: 100px;
-    color: #64758a;
+    color: #64788a;
     font-size: 13px;
   }
 
   .guest-note-line {
     width: 32px;
     height: 2px;
-    background: #73b89b;
+    background: #7e96ad;
   }
 
   .web-shell.is-guest .web-main {

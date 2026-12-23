@@ -133,7 +133,7 @@ async function deleteDiscussion() {
         <view v-if="replyTo" class="reply-note"><text>回复 {{ replyTo.displayName || '该发言' }}</text><text class="cancel-reply" @tap="replyTo = null">取消</text></view>
         <textarea v-model="content" class="text-area" :placeholder="replyTo ? '写下你的回复…' : '写下你的想法…'" maxlength="5000" />
         <view class="row-between composer-actions">
-          <label><switch :checked="anonymous" color="#57705d" @change="anonymous = $event.detail.value" />匿名发言</label>
+          <label><switch :checked="anonymous" color="#576470" @change="anonymous = $event.detail.value" />匿名发言</label>
           <button class="primary-button" :loading="sending" @tap="publishPost">发布</button>
         </view>
       </view>
@@ -147,30 +147,30 @@ async function deleteDiscussion() {
 .discussion-detail { padding-top: 40rpx; padding-bottom: 40rpx; }
 .display-title { line-height: 1.25; }
 .prompt { margin-top: 20rpx; padding: 19rpx; }
-.prompt-label { display: block; color: var(--clay); font-size: 18rpx; }
-.prompt-copy { display: block; margin-top: 9rpx; color: #616960; font-size: 20rpx; line-height: 1.55; }
+.prompt-label { display: block; color: var(--secondary); font-size: 18rpx; }
+.prompt-copy { display: block; margin-top: 9rpx; color: #616568; font-size: 20rpx; line-height: 1.55; }
 .post-heading { align-items: baseline; margin: 28rpx 0 13rpx; }
-.section-title { color: var(--forest); font: 500 28rpx Georgia, serif; }
-.muted, .post-date { color: #999b93; font-size: 16rpx; }
+.section-title { color: var(--brand); font: 500 28rpx Georgia, serif; }
+.muted, .post-date { color: #93979b; font-size: 16rpx; }
 .post-card { margin-bottom: 12rpx; padding: 18rpx; }
-.display-name { color: #465148; font-size: 20rpx; font-weight: 600; }
-.post-copy { display: block; margin: 13rpx 0; color: #5b625b; font-size: 21rpx; line-height: 1.6; white-space: pre-wrap; }
-.like-action { color: #a4614c; font-size: 18rpx; }
-.reply-action { color: #5f765f; font-size: 17rpx; }
+.display-name { color: #464c51; font-size: 20rpx; font-weight: 600; }
+.post-copy { display: block; margin: 13rpx 0; color: #5b5f62; font-size: 21rpx; line-height: 1.6; white-space: pre-wrap; }
+.like-action { color: #5e7992; font-size: 18rpx; }
+.reply-action { color: #5f6b76; font-size: 17rpx; }
 .post-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 18rpx; }
-.author-meta { display: block; margin-top: 6rpx; color: #8b9187; font-size: 16rpx; }
-.deadline-note { margin-top: 14rpx; padding: 14rpx 18rpx; color: #7d614f; font-size: 17rpx; }
+.author-meta { display: block; margin-top: 6rpx; color: #888c90; font-size: 16rpx; }
+.deadline-note { margin-top: 14rpx; padding: 14rpx 18rpx; color: #50677c; font-size: 17rpx; }
 .management-row { margin-top: 14rpx; }
 .management-row button { min-height: 60rpx; font-size: 18rpx; }
-.reply-note { display: flex; justify-content: space-between; margin-bottom: 10rpx; padding: 10rpx 14rpx; border-radius: 10rpx; background: #f1f4ed; color: #5b6b59; font-size: 18rpx; }
-.cancel-reply { color: #a4614c; }
-.report-action { color: #8b8f87; font-size: 17rpx; }
-.empty { padding: 32rpx; color: #91958d; text-align: center; }
+.reply-note { display: flex; justify-content: space-between; margin-bottom: 10rpx; padding: 10rpx 14rpx; border-radius: 10rpx; background: #edf1f4; color: #59626b; font-size: 18rpx; }
+.cancel-reply { color: #5e7992; }
+.report-action { color: #878b8f; font-size: 17rpx; }
+.empty { padding: 32rpx; color: #8d9195; text-align: center; }
 .composer { margin-top: 20rpx; padding: 16rpx; }
 .text-area { width: auto; min-height: 150rpx; padding: 12rpx; font-size: 20rpx; }
 .composer-actions { align-items: center; }
-.composer-actions label { display: flex; align-items: center; color: #687067; font-size: 18rpx; }
+.composer-actions label { display: flex; align-items: center; color: #686c6f; font-size: 18rpx; }
 .composer-actions switch { margin-left: -10rpx; transform: scale(.78); }
 .composer-actions button { min-width: 180rpx; }
-.loading { padding: 40rpx; color: #92958d; text-align: center; }
+.loading { padding: 40rpx; color: #8d9195; text-align: center; }
 </style>

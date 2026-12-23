@@ -137,7 +137,7 @@ function enter(result, wechatBound) {
   <WebPageShell guest>
   <view class="login-shell">
     <view class="brand">
-      <view class="brand-mark"><view /><view /><view /></view>
+      <image class="brand-mark-image" src="/static/zhixu-app-icon.png" mode="aspectFill" />
       <text class="brand-name">知序</text>
       <text class="brand-caption">课程与学习空间</text>
     </view>
@@ -211,40 +211,36 @@ function enter(result, wechatBound) {
   background: var(--paper);
 }
 .brand { display: flex; align-items: center; position: relative; height: 66rpx; }
-.brand-mark { display: flex; align-items: flex-end; gap: 5rpx; width: 40rpx; height: 36rpx; margin-right: 12rpx; }
-.brand-mark view { width: 8rpx; border-radius: 8rpx; background: #73b89b; }
-.brand-mark view:nth-child(1) { height: 17rpx; }
-.brand-mark view:nth-child(2) { height: 28rpx; background: var(--forest); }
-.brand-mark view:nth-child(3) { height: 23rpx; background: #8daee3; }
-.brand-name { color: var(--forest); font-size: 34rpx; font-weight: 700; letter-spacing: 1rpx; }
-.brand-caption { position: absolute; right: 0; color: #91a0b0; font-size: 15rpx; }
+.brand-mark-image { display: block; width: 48rpx; height: 48rpx; flex: 0 0 48rpx; margin-right: 12rpx; border: 1rpx solid var(--line); border-radius: 13rpx; background: var(--blue); }
+.brand-name { color: var(--brand); font-size: 34rpx; font-weight: 700; letter-spacing: 1rpx; }
+.brand-caption { position: absolute; right: 0; color: #91a1b0; font-size: 15rpx; }
 .hero-copy { display: flex; flex-direction: column; margin: 76rpx 0 38rpx; }
 .hero-title { margin-top: 21rpx; color: var(--ink); font-family: var(--font-ui); font-size: 43rpx; font-weight: 700; line-height: 1.45; }
 .hero-title text { color: inherit; }
-.hero-subtitle { margin-top: 17rpx; color: #64758a; font-size: 22rpx; }
+.hero-subtitle { margin-top: 17rpx; color: #64788a; font-size: 22rpx; }
 .login-card { padding: 10rpx 28rpx 32rpx; }
 .mode-tabs { display: flex; justify-content: space-between; padding: 20rpx 0 24rpx; border-bottom: 1rpx solid var(--line); }
-.mode-tabs text { position: relative; padding: 8rpx 2rpx; color: #8797a9; font-size: 21rpx; }
-.mode-tabs .active { color: var(--forest); font-weight: 700; }
-.mode-tabs .active::after { position: absolute; right: 0; bottom: -25rpx; left: 0; height: 4rpx; border-radius: 4rpx; background: var(--forest); content: ""; }
+.mode-tabs text { position: relative; padding: 8rpx 2rpx; color: #8799a9; font-size: 21rpx; }
+.mode-tabs .active { color: var(--brand); font-weight: 700; }
+.mode-tabs .active::after { position: absolute; right: 0; bottom: -25rpx; left: 0; height: 4rpx; border-radius: 4rpx; background: var(--brand); content: ""; }
 .card-title { display: block; margin-top: 30rpx; color: var(--ink); font-size: 32rpx; font-weight: 700; }
-.card-subtitle, .wechat-hint { display: block; margin: 10rpx 0 26rpx; color: #718196; font-size: 20rpx; }
-.registration-role-hint { display: block; margin: -12rpx 0 20rpx; color: #587d70; font-size: 18rpx; line-height: 1.5; }
-.field-label { display: block; color: #52657a; font-size: 20rpx; font-weight: 600; }
+.card-subtitle, .wechat-hint { display: block; margin: 10rpx 0 26rpx; color: #718496; font-size: 20rpx; }
+.registration-role-hint { display: block; margin: -12rpx 0 20rpx; color: #586b7d; font-size: 18rpx; line-height: 1.5; }
+.field-label { display: block; color: #52677a; font-size: 20rpx; font-weight: 600; }
 .registration-role-picker { margin-top: 22rpx; }
 .registration-role-options { display: flex; gap: 12rpx; margin-top: 10rpx; }
-.registration-role-option { display: flex; flex: 1; flex-direction: column; gap: 6rpx; padding: 14rpx; border: 1rpx solid var(--line); border-radius: 12rpx; background: #fff; }
-.registration-role-option.selected { border-color: var(--forest); background: rgba(65, 105, 201, .07); }
-.registration-role-name { color: var(--forest); font-size: 21rpx; font-weight: 700; }
-.registration-role-description { color: #718196; font-size: 16rpx; line-height: 1.4; }
+.registration-role-option { display: flex; flex: 1; flex-direction: column; gap: 6rpx; padding: 14rpx; border: 1rpx solid var(--line); border-radius: 12rpx; background: #ffffff; }
+.registration-role-option.selected { border-color: var(--brand); background: rgba(106, 134, 160, .07); }
+.registration-role-name { color: var(--brand); font-size: 21rpx; font-weight: 700; }
+.registration-role-description { color: #718496; font-size: 16rpx; line-height: 1.4; }
 .captcha-row { display: flex; gap: 14rpx; align-items: center; margin: 22rpx 0; }
 .captcha-field { flex: 1; min-width: 0; margin: 0; }
 .captcha-image { width: 220rpx; height: 84rpx; border: 1rpx solid var(--line); border-radius: 12rpx; background: white; }
-.wechat-button { background: #49a878; }
-.wechat-glyph { margin-right: 16rpx; color: #fff; font-size: 30rpx; font-weight: 700; }
-.hint { display: block; margin-top: 18rpx; color: #718196; font-size: 19rpx; text-align: center; }
-.shortcut-hint { display: block; margin-top: 8rpx; color: #91a0b0; font-size: 16rpx; text-align: center; }
-.login-footer { display: flex; justify-content: space-between; margin-top: 34rpx; color: #91a0b0; font-size: 16rpx; }
+.wechat-button { background: #5e7a93; }
+.wechat-glyph { margin-right: 16rpx; color: #ffffff; font-size: 30rpx; font-weight: 700; }
+.hint { display: block; margin-top: 18rpx; color: #718496; font-size: 19rpx; text-align: center; }
+.shortcut-hint { display: block; margin-top: 8rpx; color: #91a1b0; font-size: 16rpx; text-align: center; }
+.login-footer { display: flex; justify-content: space-between; margin-top: 34rpx; color: #91a1b0; font-size: 16rpx; }
 @media screen and (min-width: 768px) {
   .login-shell { max-width: 520px; margin: 0 auto; padding-top: 6vh; }
   .hero-copy { margin-top: 80px; }

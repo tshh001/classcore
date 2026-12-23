@@ -235,7 +235,7 @@ async function restoreBackup(backup) {
         />
         <input v-model="announcementForm.startsAt" class="form-input" placeholder="生效时间（可选，YYYY-MM-DDTHH:mm:ss）" />
         <input v-model="announcementForm.endsAt" class="form-input" placeholder="失效时间（可选，YYYY-MM-DDTHH:mm:ss）" />
-        <label class="pin-toggle"><switch :checked="announcementForm.pinned" color="#57705d" @change="announcementForm.pinned = $event.detail.value" />置顶公告</label>
+        <label class="pin-toggle"><switch :checked="announcementForm.pinned" color="#576470" @change="announcementForm.pinned = $event.detail.value" />置顶公告</label>
         <button class="primary-button" @tap="createAnnouncement">发布公告</button>
       </view>
       <view v-for="item in announcements" :key="item.id" class="surface announcement-item">
@@ -251,7 +251,7 @@ async function restoreBackup(backup) {
     <template v-else>
       <view class="surface backup-policy">
         <text class="section-title">自动备份策略</text>
-        <label class="pin-toggle"><switch :checked="backupPolicy.enabled" color="#57705d" @change="backupPolicy.enabled = $event.detail.value" />启用定时备份</label>
+        <label class="pin-toggle"><switch :checked="backupPolicy.enabled" color="#576470" @change="backupPolicy.enabled = $event.detail.value" />启用定时备份</label>
         <input v-model="backupPolicy.cron" class="form-input" placeholder="Spring Cron，例如 0 0 2 * * *" />
         <input v-model.number="backupPolicy.retentionCount" class="form-input" type="number" placeholder="保留份数" />
         <button class="secondary-button" @tap="saveBackupPolicy">保存策略</button>
@@ -283,29 +283,29 @@ async function restoreBackup(backup) {
 
 <style lang="scss" scoped>
 .admin-page { padding-top: 42rpx; padding-bottom: 42rpx; }
-.admin-nav { display: flex; gap: 20rpx; overflow-x: auto; margin: 20rpx 0; border-bottom: 1rpx solid #e8e5dc; white-space: nowrap; }
-.admin-nav text { padding: 12rpx 1rpx; color: #999b93; font-size: 19rpx; }
-.admin-nav .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
+.admin-nav { display: flex; gap: 20rpx; overflow-x: auto; margin: 20rpx 0; border-bottom: 1rpx solid #dce2e8; white-space: nowrap; }
+.admin-nav text { padding: 12rpx 1rpx; color: #93979b; font-size: 19rpx; }
+.admin-nav .active { border-bottom: 4rpx solid var(--secondary); color: var(--brand); font-weight: 600; }
 .admin-link { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; padding: 20rpx; }
-.link-title { display: block; color: #39443b; font-size: 22rpx; font-weight: 600; }
-.muted { display: block; margin-top: 6rpx; color: #96988f; font-size: 17rpx; }
-.arrow { color: var(--clay); font-size: 28rpx; }
+.link-title { display: block; color: #393f44; font-size: 22rpx; font-weight: 600; }
+.muted { display: block; margin-top: 6rpx; color: #909497; font-size: 17rpx; }
+.arrow { color: var(--secondary); font-size: 28rpx; }
 .review-card, .create-card, .backup-policy { margin-bottom: 14rpx; padding: 19rpx; }
-.review-title { display: block; color: #3b453d; font-size: 21rpx; font-weight: 600; }
+.review-title { display: block; color: #3b4045; font-size: 21rpx; font-weight: 600; }
 .review-actions { display: flex; gap: 10rpx; }
 .review-actions button { min-height: 66rpx; flex: 1; font-size: 19rpx; }
-.empty { padding: 35rpx; color: #92958d; text-align: center; }
-.section-title { display: block; margin-bottom: 12rpx; color: var(--forest); font: 500 24rpx Georgia, serif; }
-.text-area { width: auto; min-height: 130rpx; margin: 12rpx 0; padding: 14rpx; border: 1rpx solid #e6e5dd; border-radius: 12rpx; background: #fcfbf7; font-size: 20rpx; }
-.pin-toggle { display: flex; align-items: center; margin: 10rpx 0; color: #697067; font-size: 18rpx; }
+.empty { padding: 35rpx; color: #8d9195; text-align: center; }
+.section-title { display: block; margin-bottom: 12rpx; color: var(--brand); font: 500 24rpx Georgia, serif; }
+.text-area { width: auto; min-height: 130rpx; margin: 12rpx 0; padding: 14rpx; border: 1rpx solid #dde2e6; border-radius: 12rpx; background: #f8fafb; font-size: 20rpx; }
+.pin-toggle { display: flex; align-items: center; margin: 10rpx 0; color: #686c6f; font-size: 18rpx; }
 .pin-toggle switch { margin-left: -10rpx; transform: scale(.8); }
 .create-card button, .backup-policy button { margin-top: 9rpx; }
 .announcement-item, .backup-item, .operation-card { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11rpx; padding: 17rpx; }
-.delete-link { color: #b86048; font-size: 18rpx; }
+.delete-link { color: #64819c; font-size: 18rpx; }
 .backup-copy { flex: 1; }
-.operation-card .text-action, .text-action { color: var(--clay); font-size: 18rpx; }
+.operation-card .text-action, .text-action { color: var(--secondary); font-size: 18rpx; }
 .restore-form { width: 100%; margin-top: 15rpx; }
-.confirmation-code { display: block; margin: 8rpx 0; color: #a45e49; font-family: monospace; font-size: 17rpx; }
+.confirmation-code { display: block; margin: 8rpx 0; color: #5c7891; font-family: monospace; font-size: 17rpx; }
 .backup-item { flex-wrap: wrap; }
 .backup-item .restore-form { flex-basis: 100%; }
 </style>

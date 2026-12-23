@@ -109,20 +109,20 @@ function follow(item) {
 
 <style lang="scss" scoped>
 .notifications-page { padding-top: 42rpx; }
-.tabs { display: flex; gap: 28rpx; margin: 20rpx 0; border-bottom: 1rpx solid #e8e5dc; }
-.tabs text { padding: 12rpx 2rpx; color: #999b93; font-size: 20rpx; }
-.tabs .active { border-bottom: 4rpx solid var(--clay); color: var(--forest); font-weight: 600; }
+.tabs { display: flex; gap: 28rpx; margin: 20rpx 0; border-bottom: 1rpx solid #dce2e8; }
+.tabs text { padding: 12rpx 2rpx; color: #93979b; font-size: 20rpx; }
+.tabs .active { border-bottom: 4rpx solid var(--secondary); color: var(--brand); font-weight: 600; }
 .notice-card { display: flex; align-items: flex-start; margin-bottom: 12rpx; padding: 18rpx; }
-.notice-card.unread { background: #fffefa; }
+.notice-card.unread { background: #fcfdfd; }
 .notice-dot { width: 12rpx; height: 12rpx; flex: 0 0 12rpx; margin: 9rpx 14rpx 0 2rpx; border-radius: 50%; background: transparent; }
-.unread .notice-dot { background: var(--clay); }
+.unread .notice-dot { background: var(--secondary); }
 .notice-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-.notice-title, .announcement-title { color: #39433b; font-size: 22rpx; font-weight: 600; }
-.notice-content, .announcement-content { margin-top: 8rpx; color: #7d827a; font-size: 19rpx; line-height: 1.55; }
-.notice-date { margin-top: 10rpx; color: #a0a097; font-size: 16rpx; }
+.notice-title, .announcement-title { color: #393e43; font-size: 22rpx; font-weight: 600; }
+.notice-content, .announcement-content { margin-top: 8rpx; color: #7a7e82; font-size: 19rpx; line-height: 1.55; }
+.notice-date { margin-top: 10rpx; color: #989c9f; font-size: 16rpx; }
 .announcement-card { display: flex; flex-direction: column; margin-bottom: 12rpx; padding: 19rpx; }
-.announcement-type { color: var(--clay); font-size: 17rpx; }
-.pin { color: var(--clay); font-size: 17rpx; }
+.announcement-type { color: var(--secondary); font-size: 17rpx; }
+.pin { color: var(--secondary); font-size: 17rpx; }
 .announcement-title { margin-top: 12rpx; }
-.empty { padding: 35rpx; color: #92958d; text-align: center; }
+.empty { padding: 35rpx; color: #8d9195; text-align: center; }
 </style>

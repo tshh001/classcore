@@ -119,7 +119,7 @@ function sizeLabel(size) {
         <picker :range="['ALL', 'TEACHER']" @change="visibility = ['ALL', 'TEACHER'][Number($event.detail.value)]">
           <text class="setting-chip">可见范围：{{ visibility === 'ALL' ? '全体成员' : '仅教师' }}⌄</text>
         </picker>
-        <label class="setting-chip"><switch :checked="downloadable" color="#57705d" @change="downloadable = $event.detail.value" />允许下载</label>
+        <label class="setting-chip"><switch :checked="downloadable" color="#576470" @change="downloadable = $event.detail.value" />允许下载</label>
       </view>
       <button class="primary-button" :loading="busy" @tap="chooseFile">选择文件并上传</button>
     </view>
@@ -149,17 +149,17 @@ function sizeLabel(size) {
 .materials-page { padding-top: 42rpx; }
 .subtitle { display: block; margin-top: -12rpx; color: var(--muted); font-size: 21rpx; }
 .upload-card { margin-top: 22rpx; padding: 18rpx; }
-.upload-title { display: block; margin-bottom: 12rpx; color: var(--forest); font-size: 22rpx; font-weight: 600; }
+.upload-title { display: block; margin-bottom: 12rpx; color: var(--brand); font-size: 22rpx; font-weight: 600; }
 .options-row { display: flex; flex-wrap: wrap; gap: 10rpx; margin-bottom: 14rpx; }
-.setting-chip { display: flex; min-height: 54rpx; align-items: center; padding: 5rpx 12rpx; border-radius: 12rpx; background: #f3f2ec; color: #777b74; font-size: 17rpx; }
+.setting-chip { display: flex; min-height: 54rpx; align-items: center; padding: 5rpx 12rpx; border-radius: 12rpx; background: #ecf0f3; color: #73787c; font-size: 17rpx; }
 .setting-chip switch { margin-left: -10rpx; transform: scale(.7); }
 .material-list { display: flex; flex-direction: column; gap: 12rpx; margin-top: 18rpx; }
 .material-card { display: flex; align-items: center; padding: 17rpx; }
-.file-mark { display: flex; width: 58rpx; height: 66rpx; align-items: center; justify-content: center; margin-right: 14rpx; border-radius: 12rpx; background: #e9eee5; color: #637a65; font-size: 28rpx; }
+.file-mark { display: flex; width: 58rpx; height: 66rpx; align-items: center; justify-content: center; margin-right: 14rpx; border-radius: 12rpx; background: #e5eaee; color: #636f7a; font-size: 28rpx; }
 .file-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-.file-name { overflow: hidden; color: #39433b; font-size: 20rpx; text-overflow: ellipsis; white-space: nowrap; }
-.file-meta { margin-top: 7rpx; color: #999b93; font-size: 16rpx; }
-.open-action, .remove-action { margin-left: 12rpx; color: var(--clay); font-size: 18rpx; }
-.remove-action { color: #b86048; }
-.empty { margin-top: 20rpx; padding: 36rpx; color: #91958d; text-align: center; }
+.file-name { overflow: hidden; color: #393e43; font-size: 20rpx; text-overflow: ellipsis; white-space: nowrap; }
+.file-meta { margin-top: 7rpx; color: #93979b; font-size: 16rpx; }
+.open-action, .remove-action { margin-left: 12rpx; color: var(--secondary); font-size: 18rpx; }
+.remove-action { color: #64819c; }
+.empty { margin-top: 20rpx; padding: 36rpx; color: #8d9195; text-align: center; }
 </style>
