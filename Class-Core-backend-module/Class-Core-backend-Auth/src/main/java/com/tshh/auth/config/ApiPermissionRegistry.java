@@ -111,6 +111,7 @@ public final class ApiPermissionRegistry {
 
             rule("POST", "/ai/answer", "ai.use"),
             rule("POST", "/ai/courses/{courseId}/questions/generate", "ai.teach"),
+            rule("GET", "/ai/question-generation-tasks/{taskId}", "ai.teach"),
             rule("POST", "/ai/quizzes/{quizId}/answer", "ai.use"),
             rule("POST", "/ai/courses/{courseId}/weaknesses", "ai.use"),
 

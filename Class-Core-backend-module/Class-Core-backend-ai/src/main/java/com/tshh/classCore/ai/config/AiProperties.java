@@ -32,6 +32,7 @@ public class AiProperties {
         private String apiKey = "";
         private String model = "";
         private int maxTokens = 8192;
+        private int timeoutSeconds = 420;
         public String getBaseUrl() { return baseUrl; }
         public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
         public String getApiKey() { return apiKey; }
@@ -40,6 +41,8 @@ public class AiProperties {
         public void setModel(String model) { this.model = model; }
         public int getMaxTokens() { return maxTokens; }
         public void setMaxTokens(int maxTokens) { this.maxTokens = maxTokens; }
+        public int getTimeoutSeconds() { return timeoutSeconds; }
+        public void setTimeoutSeconds(int timeoutSeconds) { this.timeoutSeconds = timeoutSeconds; }
     }
 
     public static class Mcp {

@@ -53,11 +53,13 @@ classcore:
       base-url: ${CLASSCORE_QWEN_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
       api-key: ${CLASSCORE_QWEN_API_KEY:${DASHSCOPE_API_KEY:${CLASSCORE_AI_API_KEY:}}}
       model: ${CLASSCORE_QWEN_MODEL:qwen4-max}
+      timeout-seconds: ${CLASSCORE_QWEN_TIMEOUT_SECONDS:420}
     deepseek:
       base-url: ${CLASSCORE_DEEPSEEK_BASE_URL:http://127.0.0.1:11434/v1}
       api-key: ${CLASSCORE_DEEPSEEK_API_KEY:}
       model: ${CLASSCORE_DEEPSEEK_MODEL:deepseek-r1:8b}
       max-tokens: ${CLASSCORE_DEEPSEEK_MAX_TOKENS:8192}
+      timeout-seconds: ${CLASSCORE_DEEPSEEK_TIMEOUT_SECONDS:420}
     mcp:
       enabled: ${CLASSCORE_AI_MCP_ENABLED:false}
       endpoint: ${CLASSCORE_AI_MCP_ENDPOINT:}

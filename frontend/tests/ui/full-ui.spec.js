@@ -333,7 +333,7 @@ test.describe('Full registered-page UI smoke', () => {
     await expect(page.locator('.hero-brand-image')).toBeVisible()
   })
 
-  test('AI question preview filters reasoning, supports copying, and fills each question', async ({ page }) => {
+  test('AI task polling previews questions, supports copying, and fills a selected question', async ({ page }) => {
     const question = {
       type: 'SINGLE',
       stem: '分数 1/2 与 2/4 的关系是什么？',
@@ -345,18 +345,28 @@ test.describe('Full registered-page UI smoke', () => {
     await page.route('**/core/ai/courses/ui-course/questions/generate', route => route.fulfill({
       status: 200,
       contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({ code: 200, msg: 'ok', data: { id: 'ai-task-1' } })
+    }))
+    await page.route('**/core/ai/question-generation-tasks/ai-task-1', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
       body: JSON.stringify({
         code: 200,
         msg: 'ok',
         data: {
-          answer: `<think>内部推理内容不应显示</think>\n${JSON.stringify([question, {
+          id: 'ai-task-1',
+          status: 'COMPLETED',
+          requestedCount: 2,
+          generatedCount: 2,
+          answer: JSON.stringify([question, {
             ...question,
             stem: '第二题：约分后的分数如何判断？',
             options: ['A. 只看分子', 'B. 同除公因数', 'C. 只看分母', 'D. 不能约分'],
             answer: ['B']
-          }])}`,
+          }]),
           provider: 'test',
-          materialSources: []
+          materialSources: [],
+          errorMessage: null
         }
       })
     }))
@@ -364,6 +374,7 @@ test.describe('Full registered-page UI smoke', () => {
 
     await page.locator('.ai-toggle').click()
     await page.locator('.ai-card input[type="text"]').fill('分数')
+    await page.locator('.ai-card input[type="number"]').fill('2')
     await page.locator('.ai-card > .primary-button').click()
     await expect(page.locator('.ai-question')).toHaveCount(2)
     await expect(page.locator('.ai-card')).not.toContainText('内部推理内容')
@@ -385,6 +396,63 @@ test.describe('Full registered-page UI smoke', () => {
     await expect(form.locator('textarea').nth(1)).toHaveValue('只看分子\n同除公因数\n只看分母\n不能约分')
     await expect(form.locator('uni-input input').last()).toHaveValue('B')
     await expect(form.locator('textarea').last()).toHaveValue('将分子和分母同时乘以 2，得到 2/4，因此两个分数相等。')
+  })
+
+  test('running AI generation survives leaving and reopening the question bank', async ({ page }) => {
+    let statusReads = 0
+    await installApiMocks(page, 'teacher')
+    await page.route('**/core/ai/courses/ui-course/questions/generate', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({ code: 200, msg: 'ok', data: { id: 'ai-task-persistent' } })
+    }))
+    await page.route('**/core/ai/question-generation-tasks/ai-task-persistent', route => {
+      statusReads += 1
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        body: JSON.stringify({
+          code: 200,
+          msg: 'ok',
+          data: {
+            id: 'ai-task-persistent',
+            status: 'RUNNING',
+            requestedCount: 4,
+            generatedCount: 1,
+            answer: '[]',
+            provider: 'test',
+            materialSources: [],
+            errorMessage: null
+          }
+        })
+      })
+    })
+
+    await openPage(page, 'pages/question-bank', 'teacher', 'courseId=ui-course')
+    await page.locator('.ai-toggle').click()
+    await page.locator('.ai-card input[type="text"]').fill('分数')
+    await page.locator('.ai-card > .primary-button').click()
+    await expect(page.locator('.ai-task-message')).toContainText('AI 正在出题中，请稍等')
+    await expect(page.locator('.ai-task-message')).toContainText('即使离开页面，服务器也会继续完成任务')
+
+    await page.evaluate(() => new Promise((resolve, reject) => uni.reLaunch({
+      url: '/pages/courses',
+      success: resolve,
+      fail: reject
+    })))
+    await page.evaluate(() => new Promise((resolve, reject) => uni.reLaunch({
+      url: '/pages/question-bank?courseId=ui-course',
+      success: resolve,
+      fail: reject
+    })))
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/question-bank')
+    await expect(page.locator('.ai-task-message')).toContainText('已生成 1 / 4 道')
+    expect(statusReads).toBeGreaterThanOrEqual(2)
+    await page.evaluate(() => new Promise((resolve, reject) => uni.reLaunch({
+      url: '/pages/courses',
+      success: resolve,
+      fail: reject
+    })))
   })
 })
 

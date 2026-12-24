@@ -70,20 +70,8 @@ public class LearningAiService {
         }
     }
 
-    public SaResult generateQuestions(String courseId, GenerateQuestionsRequest request) {
-        try {
-            accessService.requireTeacher(courseId);
-            if (request == null || request.topic() == null || request.topic().isBlank()) {
-                throw new IllegalArgumentException("请填写出题主题");
-            }
-            if (request.topic().length() > 500) {
-                throw new IllegalArgumentException("出题主题内容过长");
-            }
-            int count = request.count() == null ? 3 : Math.max(1, Math.min(10, request.count()));
-            CourseMaterialContextService.MaterialContext context = Boolean.FALSE.equals(request.includeMaterials())
-                    ? new CourseMaterialContextService.MaterialContext("", List.of())
-                    : materialContextService.load(courseId, request.topic(), true);
-            String prompt = """
+    public Answer generateQuestionBatch(String topic, String type, String difficulty, int count, String context) {
+        String prompt = """
                     请为教师生成 %d 道%s题，难度为%s，主题为：%s。
                     只返回可解析的 JSON 数组，不要输出 Markdown 代码围栏或其他说明文字。
                     不要输出思考过程、分析过程、推理草稿或 <think> 标签。
@@ -98,19 +86,13 @@ public class LearningAiService {
                     %s
                     """.formatted(
                     count,
-                    request.type() == null || request.type().isBlank() ? "混合题型" : request.type(),
-                    request.difficulty() == null || request.difficulty().isBlank() ? "中等" : request.difficulty(),
-                    request.topic().trim(),
-                    context.text());
-            int outputTokens = Math.min(8192, Math.max(2048, count * 1500));
-            AiResult result = gateway.complete(new AiPrompt(SYSTEM_PROMPT, prompt, null, null, outputTokens));
-            String questions = normalizeGeneratedQuestions(result.content(), count);
-            return SaResult.data(new Answer(questions, result.provider(), context.sources()));
-        } catch (IllegalArgumentException | SecurityException exception) {
-            return AiResponseCodes.error(exception.getMessage());
-        } catch (RuntimeException exception) {
-            return AiResponseCodes.error(exception.getMessage());
-        }
+                    type,
+                    difficulty,
+                    topic.trim(),
+                    context == null ? "" : context);
+        int outputTokens = Math.min(8192, Math.max(2048, count * 2500));
+        AiResult result = gateway.complete(new AiPrompt(SYSTEM_PROMPT, prompt, null, null, outputTokens));
+        return new Answer(normalizeGeneratedQuestions(result.content(), count), result.provider(), List.of());
     }
 
     public SaResult answerQuiz(String quizId, QuizAnswerRequest request) {

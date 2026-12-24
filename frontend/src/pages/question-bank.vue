@@ -1,7 +1,7 @@
 <script setup>
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { computed, nextTick, reactive, ref } from 'vue'
-import { AI_REQUEST_TIMEOUT, api } from '../services/api'
+import { api } from '../services/api'
 import { reportContent } from '../services/content-report'
 import { hasPermission, notifyError, requireSession, userRoles } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
@@ -41,8 +41,11 @@ const questionKnowledgePointFilter = ref('')
 const aiOpen = ref(false)
 const aiLoading = ref(false)
 const aiResult = ref(null)
+const aiTask = ref(null)
+const aiTaskConnectionLost = ref(false)
 const aiForm = reactive({ topic: '', type: 'SINGLE', count: 3, difficulty: '中等' })
 const form = reactive({ type: 'SINGLE', stem: '', optionsText: '', answerText: 'A', analysis: '' })
+let aiTaskPollTimer = null
 const generatedQuestions = computed(() => {
   if (!aiResult.value?.answer) return []
   try {
@@ -51,6 +54,16 @@ const generatedQuestions = computed(() => {
   } catch {
     return []
   }
+})
+const aiTaskMessage = computed(() => {
+  if (!aiTask.value) return ''
+  if (aiTask.value.status === 'PENDING') return '任务已提交，正在等待 AI 开始出题。'
+  if (aiTask.value.status === 'RUNNING') {
+    const connectionStatus = aiTaskConnectionLost.value ? '暂时无法获取最新进度，' : ''
+    return `${connectionStatus}AI 正在出题中，请稍等。已生成 ${aiTask.value.generatedCount} / ${aiTask.value.requestedCount} 道；即使离开页面，服务器也会继续完成任务。`
+  }
+  if (aiTask.value.status === 'FAILED') return `本次生成未能完成：${aiTask.value.errorMessage || '请稍后重试。'}`
+  return `已完成 ${aiTask.value.generatedCount} 道题目。`
 })
 const canManage = computed(() => {
   const roles = userRoles()
@@ -74,7 +87,11 @@ onLoad(options => {
   courseId.value = options.courseId || ''
   loadKnowledgePoints()
 })
-onShow(load)
+onShow(() => {
+  load()
+  resumeAiQuestionTask()
+})
+onUnload(stopAiQuestionTaskPolling)
 
 async function load(reset = true) {
   if (!requireSession() || !canManage.value) return
@@ -249,17 +266,86 @@ async function submitForReview(question) {
 async function generateWithAi() {
   if (!courseId.value) return uni.showToast({ title: '请从具体课程进入题库后使用 AI', icon: 'none' })
   if (!aiForm.topic.trim() || aiLoading.value) return
+  stopAiQuestionTaskPolling()
+  aiResult.value = null
+  aiTask.value = null
+  aiTaskConnectionLost.value = false
   aiLoading.value = true
   try {
-    aiResult.value = await api.post(`/ai/courses/${encodeURIComponent(courseId.value)}/questions/generate`, {
+    const task = await api.post(`/ai/courses/${encodeURIComponent(courseId.value)}/questions/generate`, {
       topic: aiForm.topic.trim(),
       type: aiForm.type,
       count: Number(aiForm.count) || 3,
       difficulty: aiForm.difficulty,
       includeMaterials: true
-    }, AI_REQUEST_TIMEOUT)
+    })
+    beginAiQuestionTask(task.id)
   } catch (error) { notifyError(error) }
-  finally { aiLoading.value = false }
+  finally {
+    if (!aiTask.value) aiLoading.value = false
+  }
+}
+
+function beginAiQuestionTask(taskId) {
+  if (!taskId) {
+    aiLoading.value = false
+    return uni.showToast({ title: '服务未返回出题任务编号，请重试', icon: 'none' })
+  }
+  aiOpen.value = true
+  aiTask.value = { id: taskId, status: 'PENDING', requestedCount: Number(aiForm.count) || 3, generatedCount: 0 }
+  uni.setStorageSync('aiQuestionGenerationTask', { id: taskId, courseId: courseId.value })
+  pollAiQuestionTask(taskId)
+}
+
+function resumeAiQuestionTask() {
+  const saved = uni.getStorageSync('aiQuestionGenerationTask')
+  if (!saved?.id || saved.courseId !== courseId.value) return
+  beginAiQuestionTask(saved.id)
+}
+
+function stopAiQuestionTaskPolling() {
+  if (aiTaskPollTimer) clearTimeout(aiTaskPollTimer)
+  aiTaskPollTimer = null
+}
+
+function scheduleAiQuestionTaskPoll(taskId) {
+  stopAiQuestionTaskPolling()
+  aiTaskPollTimer = setTimeout(() => pollAiQuestionTask(taskId), 2500)
+}
+
+async function pollAiQuestionTask(taskId) {
+  if (aiTask.value?.id !== taskId) return
+  try {
+    const task = await api.get(`/ai/question-generation-tasks/${encodeURIComponent(taskId)}`)
+    if (aiTask.value?.id !== taskId) return
+    aiTask.value = task
+    aiTaskConnectionLost.value = false
+    if (task.answer) {
+      aiResult.value = {
+        answer: task.answer,
+        provider: task.provider,
+        materialSources: task.materialSources || []
+      }
+    }
+    if (task.status === 'COMPLETED') {
+      aiLoading.value = false
+      uni.removeStorageSync('aiQuestionGenerationTask')
+      uni.showToast({ title: `已生成 ${task.generatedCount} 道题目`, icon: 'success' })
+      return
+    }
+    if (task.status === 'FAILED') {
+      aiLoading.value = false
+      uni.removeStorageSync('aiQuestionGenerationTask')
+      return
+    }
+    aiLoading.value = true
+    scheduleAiQuestionTaskPoll(taskId)
+  } catch {
+    if (aiTask.value?.id !== taskId) return
+    aiTaskConnectionLost.value = true
+    aiLoading.value = true
+    scheduleAiQuestionTaskPoll(taskId)
+  }
 }
 
 function parseAiQuestions(answer) {
@@ -479,8 +565,11 @@ function questionType(type) {
           <view class="form-input picker-value">难度：{{ aiForm.difficulty }}</view>
         </picker>
       </view>
-      <button class="primary-button" :loading="aiLoading" @tap="generateWithAi">结合课程资料生成</button>
-      <view v-if="aiResult && !generatedQuestions.length" class="ai-output">
+      <button class="primary-button" :loading="aiLoading" :disabled="aiLoading" @tap="generateWithAi">结合课程资料生成</button>
+      <text v-if="aiTaskMessage" class="ai-task-message" :class="{ 'ai-task-failed': aiTask?.status === 'FAILED' }">
+        {{ aiTaskMessage }}
+      </text>
+      <view v-if="aiResult && !aiLoading && !generatedQuestions.length" class="ai-output">
         <text>AI 返回内容不完整或格式无法识别。请减少题目数量后重新生成。</text>
       </view>
       <view v-for="(question, index) in generatedQuestions" :key="`${index}-${question.stem}`" class="ai-question">
@@ -618,6 +707,8 @@ function questionType(type) {
 .ai-toggle { margin-bottom: 14rpx; }
 .ai-card { margin-bottom: 18rpx; padding: 20rpx; }
 .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10rpx; }
+.ai-task-message { display: block; margin-top: 12rpx; color: var(--muted); font-size: 18rpx; line-height: 1.55; }
+.ai-task-failed { color: #a34040; }
 .ai-question { margin-top: 14rpx; padding: 18rpx; border: 1rpx solid var(--line); border-radius: 14rpx; background: var(--card); }
 .ai-question-title, .ai-question-option, .ai-question-meta, .ai-question-analysis { display: block; white-space: pre-wrap; user-select: text; }
 .ai-question-title { color: var(--ink); font-size: 20rpx; font-weight: 650; line-height: 1.55; }
