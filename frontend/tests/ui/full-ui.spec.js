@@ -333,7 +333,14 @@ test.describe('Full registered-page UI smoke', () => {
     await expect(page.locator('.hero-brand-image')).toBeVisible()
   })
 
-  test('AI-generated choice question fills options and answer into the form', async ({ page }) => {
+  test('AI question preview filters reasoning, supports copying, and fills each question', async ({ page }) => {
+    const question = {
+      type: 'SINGLE',
+      stem: '分数 1/2 与 2/4 的关系是什么？',
+      options: ['A. 相等', 'B. 大小不同', 'C. 互为倒数', 'D. 无法比较'],
+      answer: ['A'],
+      analysis: '将分子和分母同时乘以 2，得到 2/4，因此两个分数相等。'
+    }
     await installApiMocks(page, 'teacher')
     await page.route('**/core/ai/courses/ui-course/questions/generate', route => route.fulfill({
       status: 200,
@@ -342,13 +349,12 @@ test.describe('Full registered-page UI smoke', () => {
         code: 200,
         msg: 'ok',
         data: {
-          answer: JSON.stringify([{
-            type: 'SINGLE',
-            stem: '分数 1/2 与 2/4 的关系是什么？',
-            options: ['A. 相等', 'B. 大小不同', 'C. 互为倒数', 'D. 无法比较'],
-            answer: ['A'],
-            analysis: '将分子和分母同时乘以 2，得到 2/4，因此两个分数相等。'
-          }]),
+          answer: `<think>内部推理内容不应显示</think>\n${JSON.stringify([question, {
+            ...question,
+            stem: '第二题：约分后的分数如何判断？',
+            options: ['A. 只看分子', 'B. 同除公因数', 'C. 只看分母', 'D. 不能约分'],
+            answer: ['B']
+          }])}`,
           provider: 'test',
           materialSources: []
         }
@@ -358,13 +364,26 @@ test.describe('Full registered-page UI smoke', () => {
 
     await page.locator('.ai-toggle').click()
     await page.locator('.ai-card input[type="text"]').fill('分数')
-    await page.locator('.ai-card .primary-button').click()
-    await page.locator('.ai-card .secondary-button').click()
+    await page.locator('.ai-card > .primary-button').click()
+    await expect(page.locator('.ai-question')).toHaveCount(2)
+    await expect(page.locator('.ai-card')).not.toContainText('内部推理内容')
+    await expect(page.locator('.ai-question').first()).toContainText('D. 无法比较')
+    await page.evaluate(() => {
+      window.__copiedText = ''
+      uni.setClipboardData = ({ data, success }) => {
+        window.__copiedText = data
+        success?.()
+      }
+    })
+    await page.locator('.ai-question').first().locator('.secondary-button').click()
+    await expect.poll(() => page.evaluate(() => window.__copiedText)).toContain('D. 无法比较')
+
+    await page.locator('.ai-question').nth(1).locator('.primary-button').click()
 
     const form = page.locator('.create-card')
-    await expect(form.locator('textarea').nth(0)).toHaveValue('分数 1/2 与 2/4 的关系是什么？')
-    await expect(form.locator('textarea').nth(1)).toHaveValue('相等\n大小不同\n互为倒数\n无法比较')
-    await expect(form.locator('uni-input input').last()).toHaveValue('A')
+    await expect(form.locator('textarea').nth(0)).toHaveValue('第二题：约分后的分数如何判断？')
+    await expect(form.locator('textarea').nth(1)).toHaveValue('只看分子\n同除公因数\n只看分母\n不能约分')
+    await expect(form.locator('uni-input input').last()).toHaveValue('B')
     await expect(form.locator('textarea').last()).toHaveValue('将分子和分母同时乘以 2，得到 2/4，因此两个分数相等。')
   })
 })

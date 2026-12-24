@@ -69,7 +69,10 @@ public class OpenAiCompatibleProvider implements AiProvider {
         body.put("model", properties.getModel().trim());
         body.put("messages", messages);
         body.put("temperature", 0.2);
-        body.put("max_tokens", properties.getMaxTokens());
+        int maxTokens = prompt.maxTokens() == null
+                ? properties.getMaxTokens()
+                : Math.min(properties.getMaxTokens(), prompt.maxTokens());
+        body.put("max_tokens", maxTokens);
         if ("qwen4-max".equals(name)) {
             body.put("enable_thinking", false);
         }
@@ -78,6 +81,11 @@ public class OpenAiCompatibleProvider implements AiProvider {
                 .body(body)
                 .retrieve()
                 .body(JsonNode.class);
+        String finishReason = response == null ? null
+                : response.at("/choices/0/finish_reason").asText(null);
+        if ("length".equals(finishReason)) {
+            throw new IllegalStateException("AI 输出达到 token 上限，内容不完整；请减少题目数量或提高模型输出 token 配置");
+        }
         String content = response == null ? null
                 : response.at("/choices/0/message/content").asText(null);
         if (!StringUtils.hasText(content)) {

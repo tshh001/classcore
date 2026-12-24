@@ -31,7 +31,7 @@ public class AiProperties {
         private String baseUrl = "";
         private String apiKey = "";
         private String model = "";
-        private int maxTokens = 1600;
+        private int maxTokens = 8192;
         public String getBaseUrl() { return baseUrl; }
         public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
         public String getApiKey() { return apiKey; }
