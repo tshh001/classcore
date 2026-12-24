@@ -111,14 +111,14 @@ function openAdmin() {
 .welcome-copy { display: flex; flex-direction: column; }
 .welcome { display: block; margin-top: 11rpx; color: var(--ink); font-size: 38rpx; font-weight: 650; letter-spacing: -1rpx; }
 .avatar { display: flex; width: 78rpx; height: 78rpx; align-items: center; justify-content: center; border: 4rpx solid #ffffff; border-radius: 50%; background: var(--blue-soft); color: var(--brand); font-size: 30rpx; font-weight: 650; box-shadow: 0 5rpx 14rpx rgba(64, 83, 100, .07); }
-.hero { position: relative; display: flex; min-height: 340rpx; align-items: center; justify-content: space-between; gap: 20rpx; overflow: hidden; padding: 36rpx; border: 1rpx solid rgba(106, 134, 160, .12); border-radius: 24rpx; background: linear-gradient(118deg, #e7ecf0 0%, #eff2f5 72%, #e3e8ed 100%); color: var(--ink); }
+.hero { position: relative; display: flex; min-height: 340rpx; align-items: center; justify-content: space-between; gap: 20rpx; overflow: hidden; padding: 36rpx; border: 1rpx solid rgba(106, 134, 160, .12); border-radius: 24rpx; background: linear-gradient(118deg, #e5edf4 0%, #e9eff5 72%, #e2eaf2 100%); color: var(--ink); }
 .hero-copy-block { position: relative; z-index: 1; min-width: 0; flex: 1; }
 .hero-kicker { color: #5c7891; font-size: 19rpx; font-weight: 600; }
 .hero-title { display: block; max-width: 500rpx; margin-top: 24rpx; color: var(--ink); font-size: 43rpx; font-weight: 700; letter-spacing: -1rpx; line-height: 1.42; }
 .hero-copy { display: block; max-width: 480rpx; margin-top: 12rpx; color: #61768a; font-size: 20rpx; line-height: 1.7; }
 .hero-action { display: flex; width: 260rpx; height: 68rpx; align-items: center; justify-content: space-between; margin: 25rpx 0 0; padding: 0 20rpx; border-radius: 11rpx; background: var(--brand); color: #ffffff; font-size: 19rpx; font-weight: 600; }
 .hero-arrow { font-size: 25rpx; }
-.hero-illustration { width: 228rpx; height: 228rpx; flex: 0 0 228rpx; overflow: hidden; border: 1rpx solid var(--line); border-radius: 22rpx; background: var(--blue-soft); box-shadow: 0 12rpx 30rpx rgba(64, 83, 100, .08); }
+.hero-illustration { width: 290rpx; height: 290rpx; flex: 0 0 290rpx; opacity: .38; }
 .hero-brand-image { display: block; width: 100%; height: 100%; }
 .status-row { align-items: stretch; gap: 12rpx; margin: 18rpx 0 40rpx; }
 .status-card { position: relative; display: flex; min-height: 112rpx; flex: 1; align-items: center; padding: 16rpx; border-radius: 20rpx; }
@@ -160,10 +160,10 @@ function openAdmin() {
 @media screen and (max-width: 560px) {
   .hero { min-height: 310rpx; padding: 28rpx; }
   .hero-title { max-width: 430rpx; font-size: 39rpx; }
-  .hero-illustration { width: 180rpx; height: 180rpx; flex-basis: 180rpx; transform: scale(.82); transform-origin: right center; }
+  .hero-illustration { width: 230rpx; height: 230rpx; flex-basis: 230rpx; opacity: .28; transform: scale(.9); transform-origin: right center; }
 }
 @media screen and (max-width: 390px) {
-  .hero-illustration { position: absolute; right: -20rpx; bottom: 10rpx; opacity: .48; }
+  .hero-illustration { position: absolute; right: -20rpx; bottom: 10rpx; opacity: .2; }
   .hero-copy-block { max-width: 100%; }
 }
 </style>
