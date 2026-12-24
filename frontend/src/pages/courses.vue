@@ -374,8 +374,10 @@ function statusLabel(status) {
 .courses-page { padding-top: 45rpx; }
 .subtitle { display: block; max-width: 540rpx; margin-top: -14rpx; color: var(--muted); font-size: 21rpx; line-height: 1.6; }
 .search { display: flex; height: 90rpx; align-items: center; margin: 29rpx 0 14rpx; padding: 0 22rpx; border-radius: 20rpx 20rpx 20rpx 6rpx; }
+.courses-page .search.surface { border-color: rgba(74, 104, 132, .18); background: #e2eaf2; box-shadow: none; }
+.courses-page .search.surface:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3rpx rgba(93, 120, 148, .12); }
 .search-icon { margin-right: 14rpx; color: var(--secondary); font-size: 38rpx; }
-.search input { min-width: 0; flex: 1; color: var(--ink); font-size: 22rpx; }
+.search input { min-width: 0; flex: 1; background: transparent; color: var(--ink); font-size: 22rpx; }
 .search-action { padding-left: 18rpx; color: var(--brand); font-size: 20rpx; font-weight: 650; }
 .join-row { display: flex; align-items: center; gap: 11rpx; padding: 18rpx; border: 1rpx solid rgba(74, 84, 93, .12); border-radius: 18rpx 18rpx 18rpx 6rpx; background: #dfe4e8; }
 .join-copy { display: flex; flex: 1; flex-direction: column; min-width: 135rpx; }
