@@ -1,6 +1,7 @@
 package com.tshh.classCore.material.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.classCore.material.entity.dto.MaterialDtos.*;
 import com.tshh.classCore.material.entity.Material;
@@ -30,6 +31,7 @@ import java.time.LocalDateTime;
 /**
  * 资料接口契约；实现时需校验课程范围、文件策略和下载权限。
  */
+@Tag(name = "课程资料", description = "课程资料上传、可见性、下载、预览、替换与删除")
 @RestController
 @RequiredArgsConstructor
 public class MaterialController {

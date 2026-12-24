@@ -1,6 +1,7 @@
 package com.tshh.auth.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.auth.entity.dto.RoleDtos.*;
 import com.tshh.auth.service.RoleService;
@@ -19,6 +20,7 @@ import java.util.List;
 /**
  * 角色和权限接口；仅管理员可以读取或修改 RBAC 配置。
  */
+@Tag(name = "角色权限", description = "角色、权限和用户角色绑定")
 @RestController
 @RequiredArgsConstructor
 public class RoleController {

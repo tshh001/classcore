@@ -1,6 +1,7 @@
 package com.tshh.classCore.course.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.classCore.course.entity.dto.CourseDtos.*;
 import com.tshh.classCore.course.entity.Course;
@@ -30,6 +31,7 @@ import java.util.List;
 /**
  * 课程接口契约；实现时必须校验课程负责人或已审核的成员身份。
  */
+@Tag(name = "课程与成员", description = "课程创建、审核、加入申请与成员管理")
 @RestController
 @RequiredArgsConstructor
 public class CourseController {

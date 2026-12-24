@@ -1,5 +1,6 @@
 package com.tshh.auth.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import cn.dev33.satoken.util.SaResult;
 import com.tshh.auth.entity.dto.WechatDtos.BindRequest;
 import com.tshh.auth.entity.dto.WechatDtos.LoginRequest;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import java.time.Duration;
 
+@Tag(name = "微信登录", description = "微信登录与微信身份绑定")
 @RestController
 @RequiredArgsConstructor
 public class WechatController {

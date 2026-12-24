@@ -34,6 +34,7 @@
         <hutool.version>5.8.38</hutool.version>
         <satoken.version>1.45.0</satoken.version>
         <fastjson2.version>2.0.60</fastjson2.version>
+        <swagger.annotations.version>2.2.38</swagger.annotations.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -98,7 +99,12 @@
                 <artifactId>fastjson2</artifactId>
                 <version>${fastjson2.version}</version>
             </dependency>
-
+            <!-- OpenAPI annotations for Apifox Helper source scanning -->
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations-jakarta</artifactId>
+                <version>${swagger.annotations.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

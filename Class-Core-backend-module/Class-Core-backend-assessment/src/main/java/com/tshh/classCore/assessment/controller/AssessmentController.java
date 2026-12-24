@@ -1,6 +1,7 @@
 package com.tshh.classCore.assessment.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.classCore.assessment.entity.dto.AssessmentDtos.*;
 import com.tshh.classCore.assessment.entity.KnowledgePoint;
@@ -30,6 +31,7 @@ import java.util.List;
 /**
  * 题库、试卷和测验接口契约；实现时必须校验课程权限、活动时限及成绩公布状态。
  */
+@Tag(name = "题库与测验", description = "知识点、题目、试卷、测验作答、批改与成绩统计")
 @RestController
 @RequiredArgsConstructor
 public class AssessmentController {

@@ -1,6 +1,7 @@
 package com.tshh.classCore.vote.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.classCore.vote.entity.dto.VoteDtos.*;
 import com.tshh.classCore.vote.service.VoteService;
@@ -25,6 +26,7 @@ import java.util.List;
 /**
  * 投票接口契约；实现时需校验课程成员、活动状态及重复提交。
  */
+@Tag(name = "课堂投票", description = "投票发布、选票提交、关闭与结果查询")
 @RestController
 @RequiredArgsConstructor
 public class VoteController {

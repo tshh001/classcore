@@ -1,6 +1,7 @@
 package com.tshh.classCore.administration.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.classCore.administration.entity.dto.AdministrationDtos.*;
 import com.tshh.auth.entity.SysUser;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.time.LocalDateTime;
 import java.util.List;
 
+@Tag(name = "管理后台", description = "用户、目录、审核、活动监管、公告、反馈、策略、备份与审计")
 @RestController
 @RequiredArgsConstructor
 public class AdministrationController {

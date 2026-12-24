@@ -1,6 +1,7 @@
 package com.tshh.classCore.notification.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.classCore.notification.entity.dto.NotificationDtos.*;
 import com.tshh.classCore.notification.entity.Feedback;
@@ -25,6 +26,7 @@ import java.time.LocalDateTime;
 /**
  * 消息、公告和反馈接口契约；消息和反馈只允许本人访问。
  */
+@Tag(name = "消息与反馈", description = "站内通知、公告、课程通知与意见反馈")
 @RestController
 @RequiredArgsConstructor
 public class NotificationController {

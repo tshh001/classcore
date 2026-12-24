@@ -1,6 +1,7 @@
 package com.tshh.classCore.discussion.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.classCore.discussion.entity.dto.DiscussionDtos.*;
 import com.tshh.classCore.discussion.entity.Discussion;
@@ -29,6 +30,7 @@ import java.util.List;
 /**
  * 研讨接口契约；实现时需按课程成员和匿名身份规则过滤响应。
  */
+@Tag(name = "课堂研讨", description = "研讨主题、发言、回复、点赞、置顶与举报")
 @RestController
 @RequiredArgsConstructor
 public class DiscussionController {

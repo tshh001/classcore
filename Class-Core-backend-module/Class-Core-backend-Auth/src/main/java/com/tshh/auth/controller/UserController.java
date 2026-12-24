@@ -1,6 +1,7 @@
 package com.tshh.auth.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import cn.dev33.satoken.util.SaResult;
 import com.tshh.auth.result.AuthResponseCodes;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 
+@Tag(name = "注册与验证码", description = "验证码获取与自助注册")
 @RestController
 @RequestMapping("/user")
 @RequiredArgsConstructor

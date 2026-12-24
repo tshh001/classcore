@@ -1,6 +1,7 @@
 package com.tshh.auth.controller;
 
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import com.tshh.auth.entity.dto.IdentityDtos.*;
 import com.tshh.auth.entity.SysUser;
@@ -25,6 +26,7 @@ import java.util.List;
 /**
  * 登录及个人资料接口。
  */
+@Tag(name = "登录与个人资料", description = "账号登录、退出、当前用户、个人资料与密码")
 @RestController
 @RequiredArgsConstructor
 public class IdentityController {
