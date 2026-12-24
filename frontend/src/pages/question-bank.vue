@@ -1,6 +1,6 @@
 <script setup>
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { AI_REQUEST_TIMEOUT, api } from '../services/api'
 import { reportContent } from '../services/content-report'
 import { hasPermission, notifyError, requireSession, userRoles } from '../services/format'
@@ -43,6 +43,15 @@ const aiLoading = ref(false)
 const aiResult = ref(null)
 const aiForm = reactive({ topic: '', type: 'SINGLE', count: 3, difficulty: '中等' })
 const form = reactive({ type: 'SINGLE', stem: '', optionsText: '', answerText: 'A', analysis: '' })
+const generatedQuestions = computed(() => {
+  if (!aiResult.value?.answer) return []
+  try {
+    const parsed = parseAiQuestions(aiResult.value.answer)
+    return Array.isArray(parsed) ? parsed : [parsed]
+  } catch {
+    return []
+  }
+})
 const canManage = computed(() => {
   const roles = userRoles()
   return roles.includes('admin')
@@ -254,7 +263,10 @@ async function generateWithAi() {
 }
 
 function parseAiQuestions(answer) {
-  const text = String(answer || '').trim()
+  const text = String(answer || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .trim()
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '')
   try {
@@ -285,29 +297,46 @@ function aiQuestionOptions(question) {
   return []
 }
 
-function useFirstAiQuestion() {
-  try {
-    const questions = parseAiQuestions(aiResult.value?.answer)
-    const question = Array.isArray(questions) ? questions[0] : questions
-    if (!question?.stem) throw new Error('invalid')
-    const type = question.type || aiForm.type
-    const options = aiQuestionOptions(question)
-    if (['SINGLE', 'MULTIPLE'].includes(type) && options.length < 2) {
-      uni.showToast({ title: 'AI 未返回完整选项，请重新生成', icon: 'none' })
-      return
-    }
-    Object.assign(form, {
-      type,
-      stem: question.stem,
-      optionsText: options.join('\n'),
-      answerText: Array.isArray(question.answer) ? question.answer.join(',') : String(question.answer || ''),
-      analysis: question.analysis || ''
-    })
-    creating.value = true
-    uni.showToast({ title: '已填入新建题目表单', icon: 'success' })
-  } catch {
-    uni.showToast({ title: 'AI 返回内容无法自动填入，请手动参考', icon: 'none' })
+async function useAiQuestion(question) {
+  if (!question?.stem) {
+    uni.showToast({ title: 'AI 返回内容无法自动填入，请重新生成', icon: 'none' })
+    return
   }
+  const type = question.type || aiForm.type
+  const options = aiQuestionOptions(question)
+  if (['SINGLE', 'MULTIPLE'].includes(type) && options.length !== 4) {
+    uni.showToast({ title: 'AI 未返回完整选项，请重新生成', icon: 'none' })
+    return
+  }
+  Object.assign(form, {
+    type,
+    stem: question.stem,
+    optionsText: options.join('\n'),
+    answerText: Array.isArray(question.answer) ? question.answer.join(',') : String(question.answer || ''),
+    analysis: question.analysis || ''
+  })
+  editingQuestionId.value = ''
+  creating.value = true
+  activeTab.value = 'questions'
+  await nextTick()
+  uni.pageScrollTo({ selector: '.create-card', duration: 250 })
+  uni.showToast({ title: '已填入新建题目表单', icon: 'success' })
+}
+
+function copyAiQuestion(question) {
+  const options = aiQuestionOptions(question)
+  const answer = Array.isArray(question.answer) ? question.answer.join(', ') : String(question.answer || '')
+  const text = [
+    question.stem,
+    ...options.map((option, index) => `${String.fromCharCode(65 + index)}. ${option}`),
+    `答案：${answer}`,
+    question.analysis ? `解析：${question.analysis}` : ''
+  ].filter(Boolean).join('\n')
+  uni.setClipboardData({
+    data: text,
+    success: () => uni.showToast({ title: '题目和选项已复制', icon: 'success' }),
+    fail: () => uni.showToast({ title: '复制失败，请检查剪贴板权限', icon: 'none' })
+  })
 }
 
 function toggleQuestion(question) {
@@ -451,8 +480,21 @@ function questionType(type) {
         </picker>
       </view>
       <button class="primary-button" :loading="aiLoading" @tap="generateWithAi">结合课程资料生成</button>
-      <text v-if="aiResult?.answer" class="ai-output">{{ aiResult.answer }}</text>
-      <button v-if="aiResult?.answer" class="secondary-button" @tap="useFirstAiQuestion">将第 1 题填入表单</button>
+      <view v-if="aiResult && !generatedQuestions.length" class="ai-output">
+        <text>AI 返回内容不完整或格式无法识别。请减少题目数量后重新生成。</text>
+      </view>
+      <view v-for="(question, index) in generatedQuestions" :key="`${index}-${question.stem}`" class="ai-question">
+        <text class="ai-question-title">{{ index + 1 }}. {{ question.stem }}</text>
+        <text v-for="(option, optionIndex) in aiQuestionOptions(question)" :key="optionIndex" class="ai-question-option">
+          {{ String.fromCharCode(65 + optionIndex) }}. {{ option }}
+        </text>
+        <text class="ai-question-meta">答案：{{ Array.isArray(question.answer) ? question.answer.join('、') : question.answer }}</text>
+        <text v-if="question.analysis" class="ai-question-analysis">解析：{{ question.analysis }}</text>
+        <view class="ai-question-actions">
+          <button class="secondary-button" @tap="copyAiQuestion(question)">复制题目和选项</button>
+          <button class="primary-button" @tap="useAiQuestion(question)">填入题目表单</button>
+        </view>
+      </view>
     </view>
 
     <template v-if="activeTab === 'questions'">
@@ -576,6 +618,12 @@ function questionType(type) {
 .ai-toggle { margin-bottom: 14rpx; }
 .ai-card { margin-bottom: 18rpx; padding: 20rpx; }
 .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10rpx; }
+.ai-question { margin-top: 14rpx; padding: 18rpx; border: 1rpx solid var(--line); border-radius: 14rpx; background: var(--card); }
+.ai-question-title, .ai-question-option, .ai-question-meta, .ai-question-analysis { display: block; white-space: pre-wrap; user-select: text; }
+.ai-question-title { color: var(--ink); font-size: 20rpx; font-weight: 650; line-height: 1.55; }
+.ai-question-option, .ai-question-meta, .ai-question-analysis { margin-top: 8rpx; color: var(--muted); font-size: 18rpx; line-height: 1.5; }
+.ai-question-actions { display: flex; gap: 10rpx; margin-top: 14rpx; }
+.ai-question-actions button { min-width: 0; min-height: 64rpx; flex: 1; margin: 0; padding: 0 10rpx; font-size: 17rpx; }
 .knowledge-card { margin: 14rpx 0; padding: 18rpx; }
 .knowledge-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8rpx; align-items: center; }
 .knowledge-form .form-input, .knowledge-form :deep(.select-field) { margin: 0; }
@@ -592,7 +640,7 @@ function questionType(type) {
 .score-input { width: 100rpx; margin: 0; text-align: right; }
 .paper-score-row { justify-content: flex-start; }
 .paper-score-row text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-output { display: block; max-height: 420rpx; overflow: auto; margin: 15rpx 0; padding: 14rpx; border-radius: 10rpx; background: #eff2f5; color: #464c51; font-size: 18rpx; line-height: 1.6; white-space: pre-wrap; }
+.ai-output { display: block; margin: 15rpx 0; padding: 14rpx; border-radius: 10rpx; background: #eff2f5; color: #464c51; font-size: 18rpx; line-height: 1.6; }
 .question-row, .paper-card { margin-bottom: 12rpx; padding: 18rpx; }
 .question-row { border: 1rpx solid transparent; transition: border-color .16s ease, background-color .16s ease; }
 .question-row.selected { border-color: rgba(67, 81, 94, .38); background: #eff2f5; }
