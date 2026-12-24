@@ -29,6 +29,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/**")
                 .excludePathPatterns(
                         "/health",
+                        "/v3/api-docs",
+                        "/v3/api-docs/**",
                         "/auth/login",
                         "/auth/wechat/login",
                         "/user/captcha",
@@ -42,6 +44,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/**")
                 .excludePathPatterns(
                         "/health",
+                        "/v3/api-docs",
+                        "/v3/api-docs/**",
                         "/auth/login",
                         "/auth/wechat/login",
                         "/user/captcha",

@@ -33,6 +33,9 @@ spring:
     resources:
       # 关闭静态资源兜底映射，避免无效请求被静态资源处理器拦截
       add-mappings: false
+springdoc:
+  api-docs:
+    enabled: ${CLASSCORE_OPENAPI_ENABLED:true}
 classcore:
   storage:
     root: ${CLASSCORE_STORAGE_ROOT:./resource}
