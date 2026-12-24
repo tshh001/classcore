@@ -20,6 +20,14 @@ public final class AiDtos {
                                            Integer count,
                                            String difficulty,
                                            Boolean includeMaterials) {}
+    public record QuestionGenerationTaskStatus(String id,
+                                               String status,
+                                               int requestedCount,
+                                               int generatedCount,
+                                               String answer,
+                                               String provider,
+                                               List<String> materialSources,
+                                               String errorMessage) {}
     public record WeaknessRequest(Boolean generatePractice) {}
     public record Answer(String answer, String provider, List<String> materialSources) {}
     public record WeakPoint(String knowledgePointId, int wrongCount, List<String> exampleQuestions) {}

@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS ai_question_generation_task (
+    id VARCHAR(64) PRIMARY KEY,
+    course_id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(64) NOT NULL,
+    topic VARCHAR(500) NOT NULL,
+    question_type VARCHAR(50) NOT NULL,
+    difficulty VARCHAR(50) NOT NULL,
+    include_materials BOOLEAN NOT NULL DEFAULT TRUE,
+    material_context MEDIUMTEXT NOT NULL,
+    material_sources TEXT NOT NULL,
+    requested_count INT NOT NULL,
+    generated_count INT NOT NULL DEFAULT 0,
+    answer MEDIUMTEXT NOT NULL,
+    provider VARCHAR(255),
+    status VARCHAR(20) NOT NULL,
+    error_message VARCHAR(1000),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_ai_question_task_status_created (status, created_at),
+    KEY idx_ai_question_task_user_created (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='持久化 AI 出题任务及逐批生成结果。';

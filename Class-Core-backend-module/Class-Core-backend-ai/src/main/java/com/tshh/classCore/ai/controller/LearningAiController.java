@@ -5,9 +5,14 @@ import cn.dev33.satoken.util.SaResult;
 import com.tshh.auth.service.AuthRateLimitService;
 import com.tshh.classCore.ai.entity.dto.AiDtos.*;
 import com.tshh.classCore.ai.result.AiResponseCodes;
+import com.tshh.classCore.ai.service.AiQuestionGenerationTaskService;
+import com.tshh.classCore.ai.service.AiQuestionGenerationTaskWorker;
 import com.tshh.classCore.ai.service.LearningAiService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,8 +22,11 @@ import java.time.Duration;
 
 @RestController
 @RequiredArgsConstructor
+@Slf4j
 public class LearningAiController {
     private final LearningAiService aiService;
+    private final AiQuestionGenerationTaskService questionTaskService;
+    private final AiQuestionGenerationTaskWorker questionTaskWorker;
     private final AuthRateLimitService rateLimitService;
 
     @PostMapping(value = "/ai/answer", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -28,7 +36,29 @@ public class LearningAiController {
 
     @PostMapping(value = "/ai/courses/{courseId}/questions/generate", consumes = MediaType.APPLICATION_JSON_VALUE)
     public SaResult generate(@PathVariable String courseId, @RequestBody GenerateQuestionsRequest request) {
-        return allowed(30) ? aiService.generateQuestions(courseId, request) : limited();
+        if (!allowed(30)) return limited();
+        try {
+            QuestionGenerationTaskStatus task = questionTaskService.create(
+                    courseId, StpUtil.getLoginIdAsString(), request);
+            try {
+                questionTaskWorker.execute(task.id());
+            } catch (TaskRejectedException exception) {
+                log.warn("AI question generation task left pending for scheduled dispatch, taskId={}",
+                        task.id(), exception);
+            }
+            return SaResult.data(task);
+        } catch (IllegalArgumentException | SecurityException exception) {
+            return AiResponseCodes.error(exception.getMessage());
+        }
+    }
+
+    @GetMapping("/ai/question-generation-tasks/{taskId}")
+    public SaResult questionGenerationTask(@PathVariable String taskId) {
+        try {
+            return SaResult.data(questionTaskService.get(taskId, StpUtil.getLoginIdAsString()));
+        } catch (IllegalArgumentException exception) {
+            return AiResponseCodes.error(exception.getMessage());
+        }
     }
 
     @PostMapping(value = "/ai/quizzes/{quizId}/answer", consumes = MediaType.APPLICATION_JSON_VALUE)

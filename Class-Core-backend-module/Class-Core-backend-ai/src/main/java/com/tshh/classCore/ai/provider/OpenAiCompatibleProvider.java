@@ -25,7 +25,7 @@ public class OpenAiCompatibleProvider implements AiProvider {
         this.supportsImages = supportsImages;
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(5));
-        requestFactory.setReadTimeout(Duration.ofSeconds(180));
+        requestFactory.setReadTimeout(Duration.ofSeconds(Math.max(360, properties.getTimeoutSeconds())));
         RestClient.Builder builder = RestClient.builder().requestFactory(requestFactory);
         if (StringUtils.hasText(properties.getBaseUrl())) {
             builder.baseUrl(properties.getBaseUrl().trim().replaceAll("/+$", "") + "/");

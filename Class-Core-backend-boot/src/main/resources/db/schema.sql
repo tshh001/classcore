@@ -242,6 +242,27 @@ CREATE TABLE paper_question (
     FOREIGN KEY (paper_id) REFERENCES paper(id),
     FOREIGN KEY (question_id) REFERENCES question(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='试卷包含的题目、分值和题目顺序。';
+CREATE TABLE ai_question_generation_task (
+    id VARCHAR(64) PRIMARY KEY COMMENT '任务唯一标识。',
+    course_id VARCHAR(64) NOT NULL COMMENT '题目所属课程。',
+    user_id VARCHAR(64) NOT NULL COMMENT '发起任务的教师用户。',
+    topic VARCHAR(500) NOT NULL COMMENT '题目生成主题。',
+    question_type VARCHAR(50) NOT NULL COMMENT '题型要求。',
+    difficulty VARCHAR(50) NOT NULL COMMENT '难度要求。',
+    include_materials BOOLEAN NOT NULL DEFAULT TRUE COMMENT '是否结合课程资料。',
+    material_context MEDIUMTEXT NOT NULL COMMENT '提交时用于生成的课程资料上下文。',
+    material_sources TEXT NOT NULL COMMENT '资料来源 JSON。',
+    requested_count INT NOT NULL COMMENT '要求生成的题目总数。',
+    generated_count INT NOT NULL DEFAULT 0 COMMENT '已完成生成的题目数。',
+    answer MEDIUMTEXT NOT NULL COMMENT '目前已生成的题目 JSON 数组。',
+    provider VARCHAR(255) COMMENT '已使用的模型服务。',
+    status VARCHAR(20) NOT NULL COMMENT '任务待处理、运行中、完成或失败。',
+    error_message VARCHAR(1000) COMMENT '生成失败原因。',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_ai_question_task_status_created (status, created_at),
+    KEY idx_ai_question_task_user_created (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='持久化 AI 出题任务及逐批生成结果。';
 CREATE TABLE quiz (
     id VARCHAR(64) PRIMARY KEY COMMENT '当前记录的唯一标识。',
     course_id VARCHAR(64) NOT NULL COMMENT '测验所属课程 id。',
