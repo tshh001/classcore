@@ -532,15 +532,12 @@ test.describe('Core user journeys', () => {
     await expect(submit).toHaveCSS('background-color', 'rgb(93, 120, 148)')
   })
 
-  test('nested pages provide a back button for both direct and in-app navigation', async ({ page }) => {
+  test('nested pages can return to the previous page or directly to the main screen', async ({ page }) => {
     await installApiMocks(page, 'student')
-    await openPage(page, 'pages/course-detail', 'student', 'courseId=ui-course')
+    await openPage(page, 'pages/courses', 'student')
 
     const backButton = page.getByRole('button', { name: '返回上一级' })
-    await expect(backButton).toBeVisible()
-    await backButton.click()
-    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/home')
-
+    const homeButton = page.getByRole('button', { name: '回到主界面' })
     await page.evaluate(() => new Promise((resolve, reject) => uni.navigateTo({
       url: '/pages/course-detail?courseId=ui-course',
       success: resolve,
@@ -548,7 +545,27 @@ test.describe('Core user journeys', () => {
     })))
     await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail')
     await expect(backButton).toBeVisible()
+    await expect(homeButton).toBeVisible()
     await backButton.click()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/courses')
+
+    await page.evaluate(() => new Promise((resolve, reject) => uni.navigateTo({
+      url: '/pages/course-detail?courseId=ui-course',
+      success: resolve,
+      fail: reject
+    })))
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail')
+    await homeButton.click()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/home')
+
+    await page.evaluate(() => new Promise((resolve, reject) => uni.reLaunch({
+      url: '/pages/course-detail?courseId=ui-course',
+      success: resolve,
+      fail: reject
+    })))
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail')
+    await expect(homeButton).toBeVisible()
+    await homeButton.click()
     await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/home')
   })
 

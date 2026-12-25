@@ -58,6 +58,10 @@ function goBack() {
   navigateBack()
 }
 
+function goHome() {
+  navigate('home')
+}
+
 onMounted(() => {
   refresh()
   uni.$on('current-user-updated', refresh)
@@ -110,29 +114,86 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
         <text class="web-user-label">{{ user.name || user.account || '用户' }}</text>
       </view>
       <view class="web-page-content">
-        <button
-          v-if="canShowBack"
-          class="web-back-button"
-          role="button"
-          tabindex="0"
-          @tap="goBack"
-          @keydown.enter.prevent="goBack"
-          @keydown.space.prevent="goBack"
-        >
-          <text class="web-back-chevron" aria-hidden="true">‹</text>
-          <text>返回上一级</text>
-        </button>
+        <view v-if="canShowBack" class="page-actions">
+          <button
+            class="page-action"
+            role="button"
+            tabindex="0"
+            @tap="goBack"
+            @keydown.enter.prevent="goBack"
+            @keydown.space.prevent="goBack"
+          >
+            <text class="page-action-chevron" aria-hidden="true">‹</text>
+            <text>返回上一级</text>
+          </button>
+          <button class="page-action home-action" role="button" tabindex="0" @tap="goHome">
+            <text class="home-action-mark" aria-hidden="true">⌂</text>
+            <text>回到主界面</text>
+          </button>
+        </view>
         <slot />
       </view>
     </view>
   </view>
   <!-- #endif -->
   <!-- #ifndef H5 -->
+  <view v-if="canShowBack" class="page-actions">
+    <button class="page-action" @tap="goBack">
+      <text class="page-action-chevron" aria-hidden="true">‹</text>
+      <text>返回上一级</text>
+    </button>
+    <button class="page-action home-action" @tap="goHome">
+      <text class="home-action-mark" aria-hidden="true">⌂</text>
+      <text>回到主界面</text>
+    </button>
+  </view>
   <slot />
   <!-- #endif -->
 </template>
 
 <style lang="scss">
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.page-action {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line, rgba(46, 67, 88, .12));
+  border-radius: 8px;
+  background: var(--card, #f8fafc);
+  color: var(--brand, #5d7894);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.page-action::after {
+  border: 0;
+}
+
+.page-action-chevron,
+.home-action-mark {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.home-action {
+  border-color: transparent;
+  background: var(--blue, #e2eaf2);
+  font-weight: 600;
+}
+
 /* #ifdef H5 */
 .web-shell {
   min-height: 100vh;
@@ -153,29 +214,6 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
 
 .web-page-content {
   min-width: 0;
-}
-
-.web-back-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: var(--brand, #5d7894);
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-}
-
-.web-back-button::after {
-  border: 0;
-}
-
-.web-back-chevron {
-  font-size: 24px;
-  line-height: 1;
 }
 
 @media (min-width: 1024px) {
