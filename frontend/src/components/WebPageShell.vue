@@ -12,14 +12,14 @@ const props = defineProps({
 
 const user = ref(uni.getStorageSync('currentUser') || {})
 const currentPage = ref('')
-const pagesWithoutBack = new Set([
-  'pages/login',
+const tabPages = new Set([
   'pages/home',
   'pages/courses',
   'pages/notifications',
   'pages/profile'
 ])
-const canShowBack = computed(() => !props.guest && !pagesWithoutBack.has(currentPage.value))
+const canShowNavigation = computed(() => !props.guest && currentPage.value !== 'pages/login' && currentPage.value !== 'pages/home')
+const canShowBack = computed(() => canShowNavigation.value && !tabPages.has(currentPage.value))
 
 const navigationItems = [
   { route: 'home', section: 'home', label: '学习概览', icon: 'overview' },
@@ -114,8 +114,9 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
         <text class="web-user-label">{{ user.name || user.account || '用户' }}</text>
       </view>
       <view class="web-page-content">
-        <view v-if="canShowBack" class="page-actions">
+        <view v-if="canShowNavigation" class="page-actions">
           <button
+            v-if="canShowBack"
             class="page-action"
             role="button"
             tabindex="0"
@@ -137,8 +138,8 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
   </view>
   <!-- #endif -->
   <!-- #ifndef H5 -->
-  <view v-if="canShowBack" class="page-actions">
-    <button class="page-action" @tap="goBack">
+  <view v-if="canShowNavigation" class="page-actions">
+    <button v-if="canShowBack" class="page-action" @tap="goBack">
       <text class="page-action-chevron" aria-hidden="true">‹</text>
       <text>返回上一级</text>
     </button>
