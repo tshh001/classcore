@@ -8,7 +8,7 @@
     { "path": "pages/course-members", "style": { "navigationBarTitleText": "课程成员" } },
     { "path": "pages/course-applications", "style": { "navigationBarTitleText": "加入申请" } },
     { "path": "pages/quiz-list", "style": { "navigationBarTitleText": "测验" } },
-    { "path": "pages/quiz-attempt", "style": { "navigationBarTitleText": "开始测验", "navigationBarBackButton": false } },
+    { "path": "pages/quiz-attempt", "style": { "navigationBarTitleText": "开始测验" } },
     { "path": "pages/question-bank", "style": { "navigationBarTitleText": "题库" } },
     { "path": "pages/discussion-list", "style": { "navigationBarTitleText": "课程讨论" } },
     { "path": "pages/discussion-detail", "style": { "navigationBarTitleText": "研讨空间" } },
