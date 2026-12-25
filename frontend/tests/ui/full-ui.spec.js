@@ -299,6 +299,16 @@ test.describe('Full registered-page UI smoke', () => {
       expect(calls.length).toBeGreaterThan(0)
       if (pageCase.role) {
         expect(await page.evaluate(() => getCurrentPages().at(-1)?.route)).toBe(pageCase.path)
+        if (pageCase.path === 'pages/home') {
+          await expect(page.getByRole('button', { name: '回到主界面' })).toHaveCount(0)
+        } else {
+          await expect(page.getByRole('button', { name: '回到主界面' })).toBeVisible()
+        }
+        if (['pages/courses', 'pages/notifications', 'pages/profile'].includes(pageCase.path)) {
+          await expect(page.getByRole('button', { name: '返回上一级' })).toHaveCount(0)
+        } else if (pageCase.path !== 'pages/home') {
+          await expect(page.getByRole('button', { name: '返回上一级' })).toBeVisible()
+        }
       }
       expect(runtimeErrors).toEqual([])
     })
