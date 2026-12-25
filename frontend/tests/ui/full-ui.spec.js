@@ -519,6 +519,39 @@ test.describe('Core user journeys', () => {
     expect(runtimeErrors).toEqual([])
   })
 
+  test('login and registration submit buttons stay visible with a solid theme background', async ({ page }) => {
+    await installApiMocks(page, null)
+    await openPage(page, 'pages/login')
+
+    const submit = page.locator('.login-card .primary-button')
+    await expect(submit).toBeVisible()
+    await expect(submit).toHaveCSS('background-color', 'rgb(93, 120, 148)')
+
+    await page.getByText('创建账号', { exact: true }).click()
+    await expect(submit).toBeVisible()
+    await expect(submit).toHaveCSS('background-color', 'rgb(93, 120, 148)')
+  })
+
+  test('nested pages provide a back button for both direct and in-app navigation', async ({ page }) => {
+    await installApiMocks(page, 'student')
+    await openPage(page, 'pages/course-detail', 'student', 'courseId=ui-course')
+
+    const backButton = page.getByRole('button', { name: '返回上一级' })
+    await expect(backButton).toBeVisible()
+    await backButton.click()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/home')
+
+    await page.evaluate(() => new Promise((resolve, reject) => uni.navigateTo({
+      url: '/pages/course-detail?courseId=ui-course',
+      success: resolve,
+      fail: reject
+    })))
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/course-detail')
+    await expect(backButton).toBeVisible()
+    await backButton.click()
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/home')
+  })
+
   test('Enter submits the active login form', async ({ page }) => {
     let submitted
     page.on('request', request => {

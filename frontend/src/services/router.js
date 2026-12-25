@@ -50,6 +50,12 @@ export function navigate(name, params = {}) {
   return route.tab ? uni.switchTab({ url }) : uni.navigateTo({ url })
 }
 
+export function navigateBack(fallback = 'home') {
+  const pages = getCurrentPages()
+  if (pages.length > 1) return uni.navigateBack({ delta: 1 })
+  return navigate(fallback)
+}
+
 export function relaunch(name, params = {}) {
   return uni.reLaunch({ url: buildUrl(routeFor(name), params) })
 }

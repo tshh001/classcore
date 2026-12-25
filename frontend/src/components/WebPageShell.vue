@@ -1,9 +1,9 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { hasPermission } from '../services/format'
-import { navigate } from '../services/router'
+import { navigate, navigateBack } from '../services/router'
 
-defineProps({
+const props = defineProps({
   guest: {
     type: Boolean,
     default: false
@@ -12,6 +12,14 @@ defineProps({
 
 const user = ref(uni.getStorageSync('currentUser') || {})
 const currentPage = ref('')
+const pagesWithoutBack = new Set([
+  'pages/login',
+  'pages/home',
+  'pages/courses',
+  'pages/notifications',
+  'pages/profile'
+])
+const canShowBack = computed(() => !props.guest && !pagesWithoutBack.has(currentPage.value))
 
 const navigationItems = [
   { route: 'home', section: 'home', label: '学习概览', icon: 'overview' },
@@ -44,6 +52,10 @@ function activeSection() {
 
 function open(route) {
   navigate(route)
+}
+
+function goBack() {
+  navigateBack()
 }
 
 onMounted(() => {
@@ -97,7 +109,21 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
         <text>课程学习空间</text>
         <text class="web-user-label">{{ user.name || user.account || '用户' }}</text>
       </view>
-      <view class="web-page-content"><slot /></view>
+      <view class="web-page-content">
+        <button
+          v-if="canShowBack"
+          class="web-back-button"
+          role="button"
+          tabindex="0"
+          @tap="goBack"
+          @keydown.enter.prevent="goBack"
+          @keydown.space.prevent="goBack"
+        >
+          <text class="web-back-chevron" aria-hidden="true">‹</text>
+          <text>返回上一级</text>
+        </button>
+        <slot />
+      </view>
     </view>
   </view>
   <!-- #endif -->
@@ -127,6 +153,29 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
 
 .web-page-content {
   min-width: 0;
+}
+
+.web-back-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand, #5d7894);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+
+.web-back-button::after {
+  border: 0;
+}
+
+.web-back-chevron {
+  font-size: 24px;
+  line-height: 1;
 }
 
 @media (min-width: 1024px) {
