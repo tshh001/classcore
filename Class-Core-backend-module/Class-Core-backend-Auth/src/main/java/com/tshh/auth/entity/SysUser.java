@@ -39,4 +39,6 @@ public class SysUser {
     private LocalDateTime createdAt;
     /** 记录最后更新时间。 */
     private LocalDateTime updatedAt;
+    private LocalDateTime profileCompletedAt;
+    private LocalDateTime profileLastEditAt;
 }

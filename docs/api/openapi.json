@@ -7825,6 +7825,16 @@
           },
           "contact": {
             "type": "string"
+          },
+          "profileEditAllowed": {
+            "type": "boolean",
+            "description": "Whether the user may update their profile now."
+          },
+          "profileEditAvailableAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Earliest date and time the next profile edit is allowed."
           }
         },
         "additionalProperties": false

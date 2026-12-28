@@ -25,7 +25,9 @@ public final class IdentityDtos {
                        String classNumber,
                        String title,
                        String className,
-                       String contact) {
+                       String contact,
+                       boolean profileEditAllowed,
+                       java.time.LocalDateTime profileEditAvailableAt) {
     }
 
     public record Menu(String id, String name, String path, String parentId) {
