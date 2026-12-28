@@ -1,0 +1,13 @@
+.git
+.idea
+.vscode
+.env
+.env.*
+**/target
+frontend/node_modules
+frontend/dist
+frontend/.playwright-results
+frontend/playwright-report
+frontend/test-results
+resource
+docs

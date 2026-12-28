@@ -1,0 +1,69 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env.docker}
+      MYSQL_DATABASE: class_core
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env.docker}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$CLASSCORE_REDIS_PASSWORD\" ping 2>/dev/null | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      CLASSCORE_REDIS_PASSWORD: ${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env.docker}
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/class_core?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      CLASSCORE_DB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env.docker}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      CLASSCORE_REDIS_PASSWORD: ${CLASSCORE_REDIS_PASSWORD:?Set CLASSCORE_REDIS_PASSWORD in .env.docker}
+      CLASSCORE_STORAGE_ROOT: /app/resource
+      CLASSCORE_WECHAT_APP_ID: ${CLASSCORE_WECHAT_APP_ID:-}
+      CLASSCORE_WECHAT_APP_SECRET: ${CLASSCORE_WECHAT_APP_SECRET:-}
+      CLASSCORE_AI_ENABLED: ${CLASSCORE_AI_ENABLED:-true}
+      CLASSCORE_QWEN_API_KEY: ${CLASSCORE_QWEN_API_KEY:-}
+      CLASSCORE_DEEPSEEK_API_KEY: ${CLASSCORE_DEEPSEEK_API_KEY:-}
+    volumes:
+      - ./resource:/app/resource
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/core}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql-data:
+  redis-data:
