@@ -10,7 +10,7 @@ From the repository root on the Linux server:
 cp .env.docker.example .env.docker
 ```
 
-Edit `.env.docker` and replace both example passwords with strong, unique values. Keep this file private and do not commit it. Set optional WeChat or AI credentials there if those integrations are needed. The default `VITE_API_BASE_URL=/core` keeps browser API calls on the same public origin; use a full URL only when the API is intentionally hosted elsewhere.
+Edit `.env.docker` and replace the example database and Redis passwords and JWT signing secret with strong, unique values. Keep this file private and do not commit it. Set optional WeChat or AI credentials there if those integrations are needed. The default `VITE_API_BASE_URL=/core` keeps browser API calls on the same public origin; use a full URL only when the API is intentionally hosted elsewhere.
 
 Create the persistent resource directory and allow the backend container's non-root UID to write to it, then build and start:
 
@@ -33,6 +33,8 @@ docker compose --env-file .env.docker exec -T mysql \
 ```
 
 Never run that bootstrap script against an existing database. Back up and migrate existing installations using a reviewed, non-destructive migration instead.
+
+The bootstrap SQL is a full schema snapshot, so Compose configures Flyway's initial baseline to version `23` to avoid replaying migrations already represented in that snapshot. When updating the bootstrap schema to include newer migrations, update `CLASSCORE_FLYWAY_BASELINE_VERSION` in `.env.docker` to the matching latest version as well. Existing databases with Flyway history keep their recorded migration state.
 
 ## Operations
 
