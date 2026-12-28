@@ -1,8 +1,16 @@
 -- Manual administrator bootstrap for an initialized ClassCore database.
+-- Run schema.sql first; it seeds the permission definitions and built-in role grants.
 -- The password hash below is BCrypt. The plaintext password is intentionally
 -- not stored in this repository. Replace the hash before reusing this script.
 
 USE class_core;
+
+CREATE TEMPORARY TABLE classcore_admin_permission_check (
+    permission_count INT NOT NULL CHECK (permission_count > 0)
+);
+INSERT INTO classcore_admin_permission_check (permission_count)
+SELECT COUNT(*) FROM sys_permission;
+DROP TEMPORARY TABLE classcore_admin_permission_check;
 
 SET @admin_account = 'admin';
 SET @admin_name = '系统管理员';
