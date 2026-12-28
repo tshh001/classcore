@@ -12,13 +12,17 @@ import com.tshh.auth.mapper.ProfileCatalogMapper;
 import com.tshh.auth.service.UserAuthorizationService;
 import com.tshh.auth.service.UserService;
 import com.tshh.auth.service.IdentityService;
+import com.tshh.auth.service.ProfileEditPolicy;
 import com.tshh.classCore.common.event.SystemAuditEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 
@@ -104,6 +108,7 @@ public class IdentityServiceImpl implements IdentityService {
     }
 
     @Override
+    @Transactional
     public SaResult updateProfile(SysUser request) {
         if (request == null || request.getName() == null || request.getName().isBlank()) {
             return AuthResponseCodes.error("姓名不能为空");
@@ -115,7 +120,7 @@ public class IdentityServiceImpl implements IdentityService {
                 || exceedsLength(request.getContact(), 255)) {
             return AuthResponseCodes.error("个人资料字段超出长度限制");
         }
-        SysUser user = currentUserRecord();
+        SysUser user = currentUserRecordForUpdate();
         if (user == null) {
             return AuthResponseCodes.error("当前账号不存在或已失效");
         }
@@ -186,23 +191,56 @@ public class IdentityServiceImpl implements IdentityService {
             return AuthResponseCodes.error("只有学生账号可以设置专业和班级");
         }
 
-        user.setName(request.getName().trim());
+        String name = request.getName().trim();
+        String title = request.getTitle() == null ? user.getTitle() : blankToNull(request.getTitle());
+        String contact = request.getContact() == null ? user.getContact() : request.getContact().trim();
+        String updatedDepartment = request.getDepartmentId() != null || request.getDepartment() != null
+                ? department : user.getDepartment();
+        String updatedDepartmentId = request.getDepartmentId() != null || request.getDepartment() != null
+                ? departmentId : user.getDepartmentId();
+        String className = majorName == null ? null
+                : classNumber == null ? majorName : majorName + " " + classNumber + "班";
+        boolean classFieldsProvided = request.getMajorId() != null
+                || request.getClassId() != null
+                || request.getClassNumber() != null;
+        boolean profileChanged = !Objects.equals(user.getName(), name)
+                || !Objects.equals(user.getTitle(), title)
+                || !Objects.equals(user.getContact(), contact)
+                || !Objects.equals(user.getDepartment(), updatedDepartment)
+                || !Objects.equals(user.getDepartmentId(), updatedDepartmentId)
+                || (classFieldsProvided
+                && (!Objects.equals(user.getMajorId(), majorId)
+                || !Objects.equals(user.getClassId(), classId)
+                || !Objects.equals(user.getClassNumber(), classNumber)
+                || !Objects.equals(user.getClassName(), className)));
+        LocalDateTime now = LocalDateTime.now();
+        if (profileChanged && !ProfileEditPolicy.canEdit(user, now)) {
+            String availableAt = ProfileEditPolicy.availableAt(user)
+                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            return AuthResponseCodes.error("个人资料一年内只能修改一次，下次可修改时间：" + availableAt);
+        }
+
+        if (!profileChanged && user.getProfileCompletedAt() != null) {
+            return SaResult.data(toUser(user));
+        }
+
+        ProfileEditPolicy.recordSave(user, now, profileChanged);
+        user.setName(name);
         if (request.getDepartmentId() != null || request.getDepartment() != null) {
             user.setDepartment(department);
             user.setDepartmentId(departmentId);
         }
         if (request.getTitle() != null) {
-            user.setTitle(blankToNull(request.getTitle()));
+            user.setTitle(title);
         }
-        if (majorId != null || user.getMajorId() != null || classNumber != null) {
+        if (classFieldsProvided) {
             user.setMajorId(majorId);
             user.setClassId(classId);
             user.setClassNumber(classNumber);
-            user.setClassName(majorName == null ? null
-                    : classNumber == null ? majorName : majorName + " " + classNumber + "班");
+            user.setClassName(className);
         }
         if (request.getContact() != null) {
-            user.setContact(request.getContact().trim());
+            user.setContact(contact);
         }
         if (sysUserMapper.updateById(user) != 1) {
             return AuthResponseCodes.error("个人资料更新失败");
@@ -238,6 +276,12 @@ public class IdentityServiceImpl implements IdentityService {
         return sysUserMapper.selectById(StpUtil.getLoginIdAsString());
     }
 
+    private SysUser currentUserRecordForUpdate() {
+        return sysUserMapper.selectOne(new QueryWrapper<SysUser>()
+                .eq("id", StpUtil.getLoginIdAsString())
+                .last("FOR UPDATE"));
+    }
+
     private User toUser(SysUser user) {
         String major = user.getMajorId() == null ? null : profileCatalogMapper.findMajorName(user.getMajorId());
         String classNumber = user.getClassId() == null ? user.getClassNumber()
@@ -259,7 +303,9 @@ public class IdentityServiceImpl implements IdentityService {
                 classNumber,
                 user.getTitle(),
                 className,
-                user.getContact()
+                user.getContact(),
+                ProfileEditPolicy.canEdit(user, LocalDateTime.now()),
+                ProfileEditPolicy.availableAt(user)
         );
     }
 

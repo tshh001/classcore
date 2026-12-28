@@ -83,7 +83,9 @@ public class WechatIdentityService {
                 classNumber,
                 user.getTitle(),
                 className,
-                user.getContact()
+                user.getContact(),
+                ProfileEditPolicy.canEdit(user, LocalDateTime.now()),
+                ProfileEditPolicy.availableAt(user)
         );
         return SaResult.data(new LoginResult(
                 StpUtil.getTokenName(),

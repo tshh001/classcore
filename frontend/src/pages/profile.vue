@@ -186,6 +186,10 @@ async function logout() {
 
     <view class="surface form-card profile-form-card">
       <text class="section-title">个人资料</text>
+      <text class="muted profile-edit-notice">
+        <template v-if="user.profileEditAllowed">首次完善资料后可修改一次；每次修改后需等待一年才能再次修改。</template>
+        <template v-else>资料已修改过，请于 {{ user.profileEditAvailableAt }} 后再修改。</template>
+      </text>
       <input
         v-model="profile.name"
         class="form-input"
@@ -237,7 +241,7 @@ async function logout() {
         placeholder="联系方式"
         maxlength="255"
       />
-      <button class="primary-button" :loading="saving" @tap="saveProfile">保存资料</button>
+      <button class="primary-button" :loading="saving" :disabled="saving || !user.profileEditAllowed" @tap="saveProfile">保存资料</button>
     </view>
 
     <view class="surface form-card password-form-card">
