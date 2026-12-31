@@ -273,30 +273,30 @@ function statusLabel(status) {
 
     <view class="search surface">
       <text class="search-icon">⌕</text>
-      <input v-model="keyword" placeholder="搜索课程名称" confirm-type="search" @confirm="searchByName" />
-      <text class="search-action" @tap="searchByName">搜索</text>
+      <input v-model="keyword" data-testid="course-name-search" placeholder="搜索课程名称" confirm-type="search" @confirm="searchByName" />
+      <text data-testid="course-name-search-submit" class="search-action" @tap="searchByName">搜索</text>
     </view>
     <view v-if="isTeacher" class="search surface course-code-search">
-      <input v-model="courseCode" placeholder="输入教师分享的 8 位教学班码" maxlength="8" confirm-type="search" @confirm="searchByCourseCode" />
-      <text class="search-action" @tap="searchByCourseCode">按码查找</text>
+      <input v-model="courseCode" data-testid="course-code-search" placeholder="输入教师分享的 8 位教学班码" maxlength="8" confirm-type="search" @confirm="searchByCourseCode" />
+      <text data-testid="course-code-search-submit" class="search-action" @tap="searchByCourseCode">按码查找</text>
       <text v-if="searchedCourseCode" class="search-action" @tap="clearCourseCode">清除</text>
     </view>
     <view v-if="canJoinCourse" class="join-row">
       <view class="join-copy"><text class="join-title">加入课程教学班</text><text class="muted">输入授课教师分享的 8 位加入码</text></view>
-      <input v-model="joinCode" class="join-input" placeholder="8 位加入码" maxlength="8" />
-      <button class="join-button" @tap="applyWithCode">申请加入</button>
+      <input v-model="joinCode" data-testid="course-join-code" class="join-input" placeholder="8 位加入码" maxlength="8" />
+      <button data-testid="course-join-submit" class="join-button" @tap="applyWithCode">申请加入</button>
     </view>
     <text v-if="canJoinCourse" class="join-note">加入码只对应一个教师创建的课程教学班；提交后需由授课教师审核。</text>
 
     <view class="row-between course-heading"><text>{{ isTeacher ? searchedCourseCode ? '课程码搜索结果' : '我创建和授课的课程' : isAdmin ? '课程管理' : '我的课程' }}</text><text>{{ total }} 门</text></view>
     <view v-if="courses.length" class="course-list">
-      <view v-for="course in courses" :key="course.id" class="course-card surface" @tap="openCourse(course)">
+      <view v-for="course in courses" :key="course.id" data-testid="course-card" class="course-card surface" @tap="openCourse(course)">
         <view class="course-card-head"><text class="course-mark">{{ course.courseNo ? `专业号 ${course.courseNo} · ${course.classNumber ? `${course.classNumber}班` : '历史课程'}` : '课程教学班' }}</text><text class="status">{{ statusLabel(course.status) }}</text></view>
         <text class="semester">{{ course.semester || '课程空间' }}</text>
         <text class="course-name">{{ course.name }}</text>
         <text v-if="course.status === 'REJECTED' && course.reviewReason" class="review-reason">审核意见：{{ course.reviewReason }}</text>
         <view class="bottom-line"><text>{{ course.assessmentMethod || '持续学习' }}</text><text class="arrow">↗</text></view>
-        <button v-if="canJoinCourse" class="secondary-button leave-course" @tap.stop="leaveCourse(course)">退出课程</button>
+        <button v-if="canJoinCourse" data-testid="course-leave" class="secondary-button leave-course" @tap.stop="leaveCourse(course)">退出课程</button>
       </view>
     </view>
     <view v-else class="empty surface">
@@ -321,13 +321,14 @@ function statusLabel(status) {
       </view>
     </view>
 
-    <button v-if="canCreate" class="primary-button create-toggle" @tap="showCreate = !showCreate">
+    <button v-if="canCreate" data-testid="course-create-toggle" class="primary-button create-toggle" @tap="showCreate = !showCreate">
       {{ showCreate ? '收起课程表单' : '＋ 创建课程' }}
     </button>
     <view v-if="showCreate" class="create-card surface">
       <text class="card-title">创建课程草稿</text>
-      <input v-model="courseForm.name" class="form-input" placeholder="课程名称" maxlength="200" />
+      <input v-model="courseForm.name" data-testid="course-name" class="form-input" placeholder="课程名称" maxlength="200" />
       <SelectField
+        test-id="course-major"
         v-if="majorOptions.length"
         :model-value="selectedMajor?.id || ''"
         :options="majorOptions"
@@ -337,6 +338,7 @@ function statusLabel(status) {
       />
       <text v-else class="major-empty">专业目录尚无启用项，请联系管理员补充。</text>
       <SelectField
+        test-id="course-class"
         :model-value="courseForm.classId"
         :options="classOptions"
         label-key="displayLabel"
@@ -348,21 +350,23 @@ function statusLabel(status) {
       <view v-if="semesterOptions.length" class="semester-options">
         <text v-for="item in semesterOptions" :key="item.id" :class="['semester-chip', { selected: courseForm.semester === item.name }]" @tap="courseForm.semester = item.name">{{ item.name }}</text>
       </view>
-      <input v-model="courseForm.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />
+      <input v-model="courseForm.semester" data-testid="course-semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="100" />
       <SelectField
+        test-id="course-category"
         :model-value="courseForm.categoryId"
         :options="courseCategories"
         placeholder="选择课程分类"
         @change="courseForm.categoryId = $event"
       />
       <SelectField
+        test-id="course-assessment"
         :model-value="courseForm.assessmentMethod"
         :options="assessmentMethods"
         value-key="name"
         placeholder="选择考核方式（选填）"
         @change="courseForm.assessmentMethod = $event"
       />
-      <button class="primary-button" @tap="createCourse">保存草稿</button>
+      <button data-testid="course-save-draft" class="primary-button" @tap="createCourse">保存草稿</button>
     </view>
     <text v-if="loading" class="loading">正在整理课程…</text>
     <text v-else-if="courses.length < total" class="load-more" @tap="loadCourses(false)">继续加载</text>

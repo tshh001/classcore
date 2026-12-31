@@ -9,6 +9,7 @@ const routes = Object.freeze({
   quizList: { path: '/pages/quiz-list' },
   quizAttempt: { path: '/pages/quiz-attempt' },
   questionBank: { path: '/pages/question-bank' },
+  questionGenerator: { path: '/pages/question-generator' },
   discussionList: { path: '/pages/discussion-list' },
   discussionDetail: { path: '/pages/discussion-detail' },
   voteList: { path: '/pages/vote-list' },

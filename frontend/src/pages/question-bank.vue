@@ -1,11 +1,11 @@
 <script setup>
-import { onLoad, onShow, onUnload } from '@dcloudio/uni-app'
-import { computed, nextTick, reactive, ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { computed, reactive, ref } from 'vue'
 import { api } from '../services/api'
 import { reportContent } from '../services/content-report'
 import { hasPermission, notifyError, requireSession, userRoles } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
-import { relaunch } from '../services/router'
+import { navigate, relaunch } from '../services/router'
 import SelectField from '../components/SelectField.vue'
 
 const courseId = ref('')
@@ -38,33 +38,7 @@ const knowledgePointParentId = ref('')
 const editingKnowledgePointId = ref('')
 const questionTypeFilter = ref('')
 const questionKnowledgePointFilter = ref('')
-const aiOpen = ref(false)
-const aiLoading = ref(false)
-const aiResult = ref(null)
-const aiTask = ref(null)
-const aiTaskConnectionLost = ref(false)
-const aiForm = reactive({ topic: '', type: 'SINGLE', count: 3, difficulty: '中等' })
 const form = reactive({ type: 'SINGLE', stem: '', optionsText: '', answerText: 'A', analysis: '' })
-let aiTaskPollTimer = null
-const generatedQuestions = computed(() => {
-  if (!aiResult.value?.answer) return []
-  try {
-    const parsed = parseAiQuestions(aiResult.value.answer)
-    return Array.isArray(parsed) ? parsed : [parsed]
-  } catch {
-    return []
-  }
-})
-const aiTaskMessage = computed(() => {
-  if (!aiTask.value) return ''
-  if (aiTask.value.status === 'PENDING') return '任务已提交，正在等待 AI 开始出题。'
-  if (aiTask.value.status === 'RUNNING') {
-    const connectionStatus = aiTaskConnectionLost.value ? '暂时无法获取最新进度，' : ''
-    return `${connectionStatus}AI 正在出题中，请稍等。已生成 ${aiTask.value.generatedCount} / ${aiTask.value.requestedCount} 道；即使离开页面，服务器也会继续完成任务。`
-  }
-  if (aiTask.value.status === 'FAILED') return `本次生成未能完成：${aiTask.value.errorMessage || '请稍后重试。'}`
-  return `已完成 ${aiTask.value.generatedCount} 道题目。`
-})
 const canManage = computed(() => {
   const roles = userRoles()
   return roles.includes('admin')
@@ -89,9 +63,7 @@ onLoad(options => {
 })
 onShow(() => {
   load()
-  resumeAiQuestionTask()
 })
-onUnload(stopAiQuestionTaskPolling)
 
 async function load(reset = true) {
   if (!requireSession() || !canManage.value) return
@@ -263,168 +235,6 @@ async function submitForReview(question) {
   } catch (error) { notifyError(error) }
 }
 
-async function generateWithAi() {
-  if (!courseId.value) return uni.showToast({ title: '请从具体课程进入题库后使用 AI', icon: 'none' })
-  if (!aiForm.topic.trim() || aiLoading.value) return
-  stopAiQuestionTaskPolling()
-  aiResult.value = null
-  aiTask.value = null
-  aiTaskConnectionLost.value = false
-  aiLoading.value = true
-  try {
-    const task = await api.post(`/ai/courses/${encodeURIComponent(courseId.value)}/questions/generate`, {
-      topic: aiForm.topic.trim(),
-      type: aiForm.type,
-      count: Number(aiForm.count) || 3,
-      difficulty: aiForm.difficulty,
-      includeMaterials: true
-    })
-    beginAiQuestionTask(task.id)
-  } catch (error) { notifyError(error) }
-  finally {
-    if (!aiTask.value) aiLoading.value = false
-  }
-}
-
-function beginAiQuestionTask(taskId) {
-  if (!taskId) {
-    aiLoading.value = false
-    return uni.showToast({ title: '服务未返回出题任务编号，请重试', icon: 'none' })
-  }
-  aiOpen.value = true
-  aiTask.value = { id: taskId, status: 'PENDING', requestedCount: Number(aiForm.count) || 3, generatedCount: 0 }
-  uni.setStorageSync('aiQuestionGenerationTask', { id: taskId, courseId: courseId.value })
-  pollAiQuestionTask(taskId)
-}
-
-function resumeAiQuestionTask() {
-  const saved = uni.getStorageSync('aiQuestionGenerationTask')
-  if (!saved?.id || saved.courseId !== courseId.value) return
-  beginAiQuestionTask(saved.id)
-}
-
-function stopAiQuestionTaskPolling() {
-  if (aiTaskPollTimer) clearTimeout(aiTaskPollTimer)
-  aiTaskPollTimer = null
-}
-
-function scheduleAiQuestionTaskPoll(taskId) {
-  stopAiQuestionTaskPolling()
-  aiTaskPollTimer = setTimeout(() => pollAiQuestionTask(taskId), 2500)
-}
-
-async function pollAiQuestionTask(taskId) {
-  if (aiTask.value?.id !== taskId) return
-  try {
-    const task = await api.get(`/ai/question-generation-tasks/${encodeURIComponent(taskId)}`)
-    if (aiTask.value?.id !== taskId) return
-    aiTask.value = task
-    aiTaskConnectionLost.value = false
-    if (task.answer) {
-      aiResult.value = {
-        answer: task.answer,
-        provider: task.provider,
-        materialSources: task.materialSources || []
-      }
-    }
-    if (task.status === 'COMPLETED') {
-      aiLoading.value = false
-      uni.removeStorageSync('aiQuestionGenerationTask')
-      uni.showToast({ title: `已生成 ${task.generatedCount} 道题目`, icon: 'success' })
-      return
-    }
-    if (task.status === 'FAILED') {
-      aiLoading.value = false
-      uni.removeStorageSync('aiQuestionGenerationTask')
-      return
-    }
-    aiLoading.value = true
-    scheduleAiQuestionTaskPoll(taskId)
-  } catch {
-    if (aiTask.value?.id !== taskId) return
-    aiTaskConnectionLost.value = true
-    aiLoading.value = true
-    scheduleAiQuestionTaskPoll(taskId)
-  }
-}
-
-function parseAiQuestions(answer) {
-  const text = String(answer || '')
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/<think>[\s\S]*$/gi, '')
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '')
-  try {
-    return JSON.parse(text)
-  } catch {
-    const start = text.indexOf('[')
-    const end = text.lastIndexOf(']')
-    if (start < 0 || end <= start) throw new Error('invalid')
-    return JSON.parse(text.slice(start, end + 1))
-  }
-}
-
-function optionContent(option) {
-  if (typeof option === 'string') {
-    return option.replace(/^\s*[A-H][\s.)、:：-]+/i, '').trim()
-  }
-  if (!option || typeof option !== 'object') return ''
-  return String(option.content ?? option.text ?? option.label ?? option.value ?? '').trim()
-}
-
-function aiQuestionOptions(question) {
-  const source = question.options ?? question.choices ?? question.optionList
-  if (Array.isArray(source)) return source.map(optionContent).filter(Boolean)
-  if (typeof source === 'string') return source.split(/\r?\n/).map(optionContent).filter(Boolean)
-  if (source && typeof source === 'object') {
-    return Object.values(source).map(optionContent).filter(Boolean)
-  }
-  return []
-}
-
-async function useAiQuestion(question) {
-  if (!question?.stem) {
-    uni.showToast({ title: 'AI 返回内容无法自动填入，请重新生成', icon: 'none' })
-    return
-  }
-  const type = question.type || aiForm.type
-  const options = aiQuestionOptions(question)
-  if (['SINGLE', 'MULTIPLE'].includes(type) && options.length !== 4) {
-    uni.showToast({ title: 'AI 未返回完整选项，请重新生成', icon: 'none' })
-    return
-  }
-  Object.assign(form, {
-    type,
-    stem: question.stem,
-    optionsText: options.join('\n'),
-    answerText: Array.isArray(question.answer) ? question.answer.join(',') : String(question.answer || ''),
-    analysis: question.analysis || ''
-  })
-  editingQuestionId.value = ''
-  creating.value = true
-  activeTab.value = 'questions'
-  await nextTick()
-  uni.pageScrollTo({ selector: '.create-card', duration: 250 })
-  uni.showToast({ title: '已填入新建题目表单', icon: 'success' })
-}
-
-function copyAiQuestion(question) {
-  const options = aiQuestionOptions(question)
-  const answer = Array.isArray(question.answer) ? question.answer.join(', ') : String(question.answer || '')
-  const text = [
-    question.stem,
-    ...options.map((option, index) => `${String.fromCharCode(65 + index)}. ${option}`),
-    `答案：${answer}`,
-    question.analysis ? `解析：${question.analysis}` : ''
-  ].filter(Boolean).join('\n')
-  uni.setClipboardData({
-    data: text,
-    success: () => uni.showToast({ title: '题目和选项已复制', icon: 'success' }),
-    fail: () => uni.showToast({ title: '复制失败，请检查剪贴板权限', icon: 'none' })
-  })
-}
-
 function toggleQuestion(question) {
   if (selectedQuestions.value.includes(question.id)) {
     selectedQuestions.value = selectedQuestions.value.filter(id => id !== question.id)
@@ -526,65 +336,44 @@ function questionType(type) {
     <view class="eyebrow">KNOWLEDGE LIBRARY</view>
     <text class="display-title">题目与试卷。</text>
     <view class="tabs">
-      <text :class="{ active: activeTab === 'questions' }" @tap="switchTab('questions')">题库</text>
-      <text :class="{ active: activeTab === 'papers' }" @tap="switchTab('papers')">试卷</text>
+      <text data-testid="question-bank-tab" :class="{ active: activeTab === 'questions' }" @tap="switchTab('questions')">题库</text>
+      <text data-testid="question-papers-tab" :class="{ active: activeTab === 'papers' }" @tap="switchTab('papers')">试卷</text>
     </view>
     <view v-if="canManage && courseId" class="surface knowledge-card">
       <text class="form-title">课程知识点</text>
       <view class="knowledge-form">
-        <input v-model="knowledgePointName" class="form-input" placeholder="知识点名称" maxlength="100" />
+        <input v-model="knowledgePointName" data-testid="knowledge-point-name" class="form-input" placeholder="知识点名称" maxlength="100" />
         <SelectField
           v-model="knowledgePointParentId"
           :options="knowledgePointParentOptions"
           placeholder="设为顶级知识点"
         />
-        <button class="secondary-button" @tap="saveKnowledgePoint">{{ editingKnowledgePointId ? '保存修改' : '添加知识点' }}</button>
+        <button data-testid="knowledge-point-save" class="secondary-button" @tap="saveKnowledgePoint">{{ editingKnowledgePointId ? '保存修改' : '添加知识点' }}</button>
         <button v-if="editingKnowledgePointId" class="secondary-button" @tap="cancelKnowledgePointEdit">取消</button>
       </view>
       <view v-if="knowledgePoints.length" class="knowledge-list">
-        <view v-for="point in knowledgePoints" :key="point.id" class="knowledge-row">
+        <view v-for="point in knowledgePoints" :key="point.id" data-testid="knowledge-point-row" class="knowledge-row">
           <text>{{ point.name }}<text v-if="point.parentId" class="muted"> · 子级</text></text>
           <view class="knowledge-actions">
-            <text @tap="editKnowledgePoint(point)">编辑</text>
-            <text @tap="deleteKnowledgePoint(point)">删除</text>
+            <text data-testid="knowledge-point-edit" @tap="editKnowledgePoint(point)">编辑</text>
+            <text data-testid="knowledge-point-delete" @tap="deleteKnowledgePoint(point)">删除</text>
           </view>
         </view>
       </view>
       <text v-else class="muted">尚未维护知识点。</text>
     </view>
-    <button v-if="canGenerateAi" class="secondary-button ai-toggle" @tap="aiOpen = !aiOpen">{{ aiOpen ? '收起 AI 出题' : 'AI 辅助出题' }}</button>
-    <view v-if="aiOpen && canGenerateAi" class="surface ai-card">
-      <text class="form-title">AI 辅助出题</text>
-      <input v-model="aiForm.topic" class="form-input" placeholder="主题或知识点" maxlength="500" />
-      <picker :range="['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE']" @change="aiForm.type = ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE'][Number($event.detail.value)]">
-        <view class="form-input picker-value">题型：{{ questionType(aiForm.type) }}</view>
-      </picker>
-      <view class="ai-grid">
-        <input v-model="aiForm.count" class="form-input" type="number" placeholder="数量（1-10）" />
-        <picker :range="['简单', '中等', '困难']" @change="aiForm.difficulty = ['简单', '中等', '困难'][Number($event.detail.value)]">
-          <view class="form-input picker-value">难度：{{ aiForm.difficulty }}</view>
-        </picker>
+    <button
+      v-if="canGenerateAi && courseId"
+      data-testid="question-ai-open"
+      class="ai-launch"
+      @tap="navigate('questionGenerator', { courseId })"
+    >
+      <view>
+        <text class="ai-launch-title">AI 出题工作台</text>
+        <text class="ai-launch-copy">结合课程资料生成题目，逐题检查后加入题库</text>
       </view>
-      <button class="primary-button" :loading="aiLoading" :disabled="aiLoading" @tap="generateWithAi">结合课程资料生成</button>
-      <text v-if="aiTaskMessage" class="ai-task-message" :class="{ 'ai-task-failed': aiTask?.status === 'FAILED' }">
-        {{ aiTaskMessage }}
-      </text>
-      <view v-if="aiResult && !aiLoading && !generatedQuestions.length" class="ai-output">
-        <text>AI 返回内容不完整或格式无法识别。请减少题目数量后重新生成。</text>
-      </view>
-      <view v-for="(question, index) in generatedQuestions" :key="`${index}-${question.stem}`" class="ai-question">
-        <text class="ai-question-title">{{ index + 1 }}. {{ question.stem }}</text>
-        <text v-for="(option, optionIndex) in aiQuestionOptions(question)" :key="optionIndex" class="ai-question-option">
-          {{ String.fromCharCode(65 + optionIndex) }}. {{ option }}
-        </text>
-        <text class="ai-question-meta">答案：{{ Array.isArray(question.answer) ? question.answer.join('、') : question.answer }}</text>
-        <text v-if="question.analysis" class="ai-question-analysis">解析：{{ question.analysis }}</text>
-        <view class="ai-question-actions">
-          <button class="secondary-button" @tap="copyAiQuestion(question)">复制题目和选项</button>
-          <button class="primary-button" @tap="useAiQuestion(question)">填入题目表单</button>
-        </view>
-      </view>
-    </view>
+      <text class="ai-launch-mark">↗</text>
+    </button>
 
     <template v-if="activeTab === 'questions'">
       <view class="filter-row">
@@ -611,6 +400,7 @@ function questionType(type) {
       <view
         v-for="question in questions"
         :key="question.id"
+        data-testid="question-row"
         :class="['surface', 'question-row', { selected: selectedQuestions.includes(question.id) }]"
         @tap="canManage && toggleQuestion(question)"
       >
@@ -639,15 +429,15 @@ function questionType(type) {
         <button v-if="questionHasMore" class="secondary-button" :loading="questionLoading" @tap="load(false)">加载更多题目</button>
         <text v-else>已显示 {{ questions.length }} / {{ questionTotal }} 道题目</text>
       </view>
-      <button v-if="canManage" class="primary-button action-button" @tap="toggleQuestionForm">＋ 新建题目</button>
+      <button v-if="canManage" data-testid="question-create-toggle" class="primary-button action-button" @tap="toggleQuestionForm">＋ 新建题目</button>
       <view v-if="creating" class="surface create-card">
         <text class="form-title">{{ editingQuestionId ? '编辑题目' : '编写一道题目' }}</text>
         <picker :range="['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE']" @change="form.type = ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SUBJECTIVE'][Number($event.detail.value)]">
-          <view class="form-input picker-value">题型：{{ questionType(form.type) }}</view>
+          <view data-testid="question-type-picker" class="form-input picker-value">题型：{{ questionType(form.type) }}</view>
         </picker>
-        <textarea v-model="form.stem" class="text-area" placeholder="题干内容" maxlength="10000" />
-        <textarea v-if="['SINGLE', 'MULTIPLE'].includes(form.type)" v-model="form.optionsText" class="text-area" placeholder="每行一个选项，例如：&#10;地球&#10;月球" />
-        <input v-if="['SINGLE', 'MULTIPLE'].includes(form.type)" v-model="form.answerText" class="form-input" placeholder="标准答案编号，如 A 或 A,C" />
+        <textarea v-model="form.stem" data-testid="question-stem" class="text-area" placeholder="题干内容" maxlength="10000" />
+        <textarea v-if="['SINGLE', 'MULTIPLE'].includes(form.type)" v-model="form.optionsText" data-testid="question-options" class="text-area" placeholder="每行一个选项，例如：&#10;地球&#10;月球" />
+        <input v-if="['SINGLE', 'MULTIPLE'].includes(form.type)" v-model="form.answerText" data-testid="question-answer" class="form-input" placeholder="标准答案编号，如 A 或 A,C" />
         <textarea v-if="form.type === 'SUBJECTIVE'" v-model="form.answerText" class="text-area compact" placeholder="参考答案（可选）" />
         <picker v-if="form.type === 'TRUE_FALSE'" :range="['true', 'false']" @change="form.answerText = ['true', 'false'][Number($event.detail.value)]">
           <view class="form-input picker-value">判断答案：{{ form.answerText }}</view>
@@ -658,6 +448,7 @@ function questionType(type) {
             <text
               v-for="point in knowledgePoints"
               :key="point.id"
+              data-testid="question-knowledge-point"
               :class="['knowledge-tag', { selected: selectedKnowledgePointIds.includes(point.id) }]"
               @tap="selectedKnowledgePointIds = selectedKnowledgePointIds.includes(point.id)
                 ? selectedKnowledgePointIds.filter(id => id !== point.id)
@@ -665,27 +456,27 @@ function questionType(type) {
             >{{ point.name }}</text>
           </view>
         </view>
-        <textarea v-model="form.analysis" class="text-area compact" placeholder="解析（可选）" />
-        <button class="primary-button" :loading="saving" @tap="createQuestion">{{ editingQuestionId ? '保存修改' : '保存题目' }}</button>
+        <textarea v-model="form.analysis" data-testid="question-analysis" class="text-area compact" placeholder="解析（可选）" />
+        <button data-testid="question-save" class="primary-button" :loading="saving" @tap="createQuestion">{{ editingQuestionId ? '保存修改' : '保存题目' }}</button>
         <button class="secondary-button" @tap="resetQuestionForm">取消</button>
       </view>
       <view v-if="canManage && selectedQuestions.length" class="surface paper-builder">
         <text class="form-title">{{ editingPaperId ? '编辑试卷' : `将已选题目组成试卷（${selectedQuestions.length}）` }}</text>
-        <input v-model="paperName" class="form-input" placeholder="试卷名称" maxlength="200" />
+        <input v-model="paperName" data-testid="paper-name" class="form-input" placeholder="试卷名称" maxlength="200" />
         <view v-for="questionId in selectedQuestions" :key="questionId" class="paper-score-row">
           <text>{{ questionName(questionId) }}</text>
-          <input v-model="scores[questionId]" class="form-input score-input" type="digit" placeholder="分值" />
+          <input v-model="scores[questionId]" data-testid="paper-question-score" class="form-input score-input" type="digit" placeholder="分值" />
         </view>
-        <button class="secondary-button" @tap="createPaper">{{ editingPaperId ? '保存试卷修改' : '创建试卷草稿' }}</button>
+        <button data-testid="paper-save" class="secondary-button" @tap="createPaper">{{ editingPaperId ? '保存试卷修改' : '创建试卷草稿' }}</button>
         <button v-if="editingPaperId" class="secondary-button" @tap="editingPaperId = ''; paperName = ''; selectedQuestions = []; scores = {}">取消编辑</button>
       </view>
     </template>
     <template v-else>
-      <view v-for="paper in papers" :key="paper.id" class="surface paper-card">
+      <view v-for="paper in papers" :key="paper.id" data-testid="paper-card" class="surface paper-card">
         <text class="paper-name">{{ paper.name }}</text><text class="muted">{{ paper.questions?.length || 0 }} 道题 · {{ paper.totalScore }} 分</text>
         <view class="paper-actions">
-          <text @tap="editPaper(paper)">编辑试卷</text>
-          <text @tap="deletePaper(paper)">删除试卷</text>
+          <text data-testid="paper-edit" @tap="editPaper(paper)">编辑试卷</text>
+          <text data-testid="paper-delete" @tap="deletePaper(paper)">删除试卷</text>
         </view>
       </view>
       <view v-if="!papers.length" class="surface empty">还没有试卷。先从题库中选择题目创建试卷。</view>
@@ -704,17 +495,11 @@ function questionType(type) {
 .tabs { display: flex; gap: 30rpx; margin: 20rpx 0; border-bottom: 1rpx solid #dce2e8; }
 .tabs text { padding: 12rpx 2rpx; color: #93979b; font-size: 21rpx; }
 .tabs .active { border-bottom: 4rpx solid var(--secondary); color: var(--brand); font-weight: 600; }
-.ai-toggle { margin-bottom: 14rpx; }
-.ai-card { margin-bottom: 18rpx; padding: 20rpx; }
-.ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10rpx; }
-.ai-task-message { display: block; margin-top: 12rpx; color: var(--muted); font-size: 18rpx; line-height: 1.55; }
-.ai-task-failed { color: #a34040; }
-.ai-question { margin-top: 14rpx; padding: 18rpx; border: 1rpx solid var(--line); border-radius: 14rpx; background: var(--card); }
-.ai-question-title, .ai-question-option, .ai-question-meta, .ai-question-analysis { display: block; white-space: pre-wrap; user-select: text; }
-.ai-question-title { color: var(--ink); font-size: 20rpx; font-weight: 650; line-height: 1.55; }
-.ai-question-option, .ai-question-meta, .ai-question-analysis { margin-top: 8rpx; color: var(--muted); font-size: 18rpx; line-height: 1.5; }
-.ai-question-actions { display: flex; gap: 10rpx; margin-top: 14rpx; }
-.ai-question-actions button { min-width: 0; min-height: 64rpx; flex: 1; margin: 0; padding: 0 10rpx; font-size: 17rpx; }
+.ai-launch { display: flex; width: 100%; align-items: center; justify-content: space-between; margin: 20rpx 0; padding: 20rpx 0; border: 0; border-top: 1rpx solid #dce2e8; border-bottom: 1rpx solid #dce2e8; border-radius: 0; background: transparent; text-align: left; }
+.ai-launch-title, .ai-launch-copy { display: block; }
+.ai-launch-title { color: #354553; font-size: 22rpx; font-weight: 650; }
+.ai-launch-copy { margin-top: 6rpx; color: #718496; font-size: 17rpx; }
+.ai-launch-mark { margin-left: 14rpx; color: #6a86a0; font-size: 28rpx; }
 .knowledge-card { margin: 14rpx 0; padding: 18rpx; }
 .knowledge-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8rpx; align-items: center; }
 .knowledge-form .form-input, .knowledge-form :deep(.select-field) { margin: 0; }
@@ -731,7 +516,6 @@ function questionType(type) {
 .score-input { width: 100rpx; margin: 0; text-align: right; }
 .paper-score-row { justify-content: flex-start; }
 .paper-score-row text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-output { display: block; margin: 15rpx 0; padding: 14rpx; border-radius: 10rpx; background: #eff2f5; color: #464c51; font-size: 18rpx; line-height: 1.6; }
 .question-row, .paper-card { margin-bottom: 12rpx; padding: 18rpx; }
 .question-row { border: 1rpx solid transparent; transition: border-color .16s ease, background-color .16s ease; }
 .question-row.selected { border-color: rgba(67, 81, 94, .38); background: #eff2f5; }

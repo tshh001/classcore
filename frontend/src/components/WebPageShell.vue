@@ -93,6 +93,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
           v-for="item in navigationItems.filter(isVisible)"
           :key="item.route"
           :class="['web-nav-item', { active: activeSection() === item.section }]"
+          :data-testid="`nav-${item.route}`"
           tabindex="0"
           role="button"
           @tap="open(item.route)"
@@ -118,6 +119,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
           <button
             v-if="canShowBack"
             class="page-action"
+            data-testid="navigation-back"
             role="button"
             tabindex="0"
             @tap="goBack"
@@ -127,7 +129,7 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
             <text class="page-action-chevron" aria-hidden="true">‹</text>
             <text>返回上一级</text>
           </button>
-          <button class="page-action home-action" role="button" tabindex="0" @tap="goHome">
+          <button class="page-action home-action" data-testid="navigation-home" role="button" tabindex="0" @tap="goHome">
             <text class="home-action-mark" aria-hidden="true">⌂</text>
             <text>回到主界面</text>
           </button>
@@ -139,11 +141,11 @@ onBeforeUnmount(() => uni.$off('current-user-updated', refresh))
   <!-- #endif -->
   <!-- #ifndef H5 -->
   <view v-if="canShowNavigation" class="page-actions">
-    <button v-if="canShowBack" class="page-action" @tap="goBack">
+    <button v-if="canShowBack" class="page-action" data-testid="navigation-back" @tap="goBack">
       <text class="page-action-chevron" aria-hidden="true">‹</text>
       <text>返回上一级</text>
     </button>
-    <button class="page-action home-action" @tap="goHome">
+    <button class="page-action home-action" data-testid="navigation-home" @tap="goHome">
       <text class="home-action-mark" aria-hidden="true">⌂</text>
       <text>回到主界面</text>
     </button>

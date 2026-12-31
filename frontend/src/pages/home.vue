@@ -68,7 +68,7 @@ function openAdmin() {
         <text class="hero-kicker">今天也向前一点</text>
         <text class="hero-title">把好奇心，变成能力。</text>
         <text class="hero-copy">课程、练习与成长，都在一个清晰的空间。</text>
-        <button v-if="hasPermission('menu.courses') && hasPermission('course.read')" class="hero-action" @tap="go('courses')">
+        <button v-if="hasPermission('menu.courses') && hasPermission('course.read')" data-testid="home-course-action" class="hero-action" @tap="go('courses')">
           <text>继续探索课程</text><text class="hero-arrow">↗</text>
         </button>
       </view>
@@ -97,8 +97,8 @@ function openAdmin() {
       <view v-if="hasPermission('menu.assessment') && hasPermission('assessment.read')" class="quick quick-practice" @tap="go('quizList')"><view class="quick-orbit nav-icon nav-icon-courses" aria-hidden="true"><view /></view><text class="quick-index">练习空间</text><text class="quick-title">练习，让理解更扎实</text><text class="quick-link">去练习 <text>↗</text></text></view>
       <view v-if="hasPermission('menu.notifications') && hasPermission('notification.read')" class="quick quick-notices" @tap="go('notifications')"><view class="quick-orbit nav-icon nav-icon-notifications" aria-hidden="true"><view /></view><text class="quick-index">消息中心</text><text class="quick-title">重要消息，不会错过</text><text class="quick-link">看消息 <text>↗</text></text></view>
     </view>
-    <view v-if="user.roles?.includes('admin')" class="admin-link surface" @tap="openAdmin"><text>进入管理工作台</text><text class="arrow">↗</text></view>
-    <view v-if="canAccessTeacherTools" class="teacher-link surface" @tap="go('courses')"><text>教师工作台 · 创建和管理课程</text><text class="arrow">↗</text></view>
+    <view v-if="user.roles?.includes('admin')" data-testid="admin-workspace" class="admin-link surface" @tap="openAdmin"><text>进入管理工作台</text><text class="arrow">↗</text></view>
+    <view v-if="canAccessTeacherTools" data-testid="teacher-workspace" class="teacher-link surface" @tap="go('courses')"><text>教师工作台 · 创建和管理课程</text><text class="arrow">↗</text></view>
     <view class="footnote"><text>一堂课，一点进步。</text><text>知序 · CLASSCORE</text></view>
   </view>
   </WebPageShell>

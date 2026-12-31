@@ -32,6 +32,10 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class LearningAiService {
+    private static final String IMAGE_QUESTION_PROMPT = """
+            请识别图片中的题目，先整理识别到的题目，再给出答案和清晰的分步解题过程。
+            如果图片模糊、题目不完整或无法识别，请说明无法确定之处，不要猜测答案。
+            """;
     private static final String SYSTEM_PROMPT = """
             你是 ClassCore 教学辅助 AI。只回答学习、课程和题目相关内容。
             优先依据提供的课程资料，资料不足时明确说明，再使用通用知识。
@@ -51,16 +55,16 @@ public class LearningAiService {
 
     public SaResult answer(AnswerRequest request) {
         try {
-            validateAnswer(request);
+            String imageBase64 = validateAnswer(request);
             var course = accessService.requireAccess(request.courseId());
+            String question = request.question() == null ? "" : request.question().trim();
+            if (question.isEmpty()) question = IMAGE_QUESTION_PROMPT;
             boolean teacher = StpUtil.hasRole("teacher");
             CourseMaterialContextService.MaterialContext context = Boolean.FALSE.equals(request.includeMaterials())
                     ? new CourseMaterialContextService.MaterialContext("", List.of())
-                    : materialContextService.load(course.getId(), request.question(), teacher);
+                    : materialContextService.load(course.getId(), question, teacher);
             AiResult result = gateway.complete(new AiPrompt(
-                    SYSTEM_PROMPT,
-                    questionPrompt(request.question(), context.text()),
-                    normalizeImage(request.imageBase64()),
+                    SYSTEM_PROMPT, questionPrompt(question, context.text()), imageBase64,
                     imageMimeType(request.imageMimeType())));
             return SaResult.data(new Answer(result.content(), result.provider(), context.sources()));
         } catch (IllegalArgumentException | SecurityException exception) {
@@ -201,15 +205,18 @@ public class LearningAiService {
         }
     }
 
-    private void validateAnswer(AnswerRequest request) {
-        if (request == null || request.courseId() == null || request.courseId().isBlank()
-                || request.question() == null || request.question().isBlank()) {
-            throw new IllegalArgumentException("课程和问题不能为空");
+    private String validateAnswer(AnswerRequest request) {
+        if (request == null || request.courseId() == null || request.courseId().isBlank()) {
+            throw new IllegalArgumentException("课程不能为空");
         }
-        if (request.question().length() > 6000) {
+        if (request.question() != null && request.question().length() > 6000) {
             throw new IllegalArgumentException("问题内容过长");
         }
-        normalizeImage(request.imageBase64());
+        String imageBase64 = normalizeImage(request.imageBase64());
+        if ((request.question() == null || request.question().isBlank()) && imageBase64 == null) {
+            throw new IllegalArgumentException("请输入问题或上传题目图片");
+        }
+        return imageBase64;
     }
 
     private String normalizeImage(String base64) {

@@ -164,8 +164,9 @@ async function saveCourse() {
       <view v-if="loading" class="loading">正在加载课程信息…</view>
       <view v-else-if="course" class="edit-card surface">
         <text class="card-title">编辑课程信息</text>
-        <input v-model="form.name" class="form-input" placeholder="课程名称" maxlength="200" />
+        <input v-model="form.name" data-testid="course-name" class="form-input" placeholder="课程名称" maxlength="200" />
         <SelectField
+          test-id="course-major"
           :model-value="selectedMajor?.id || ''"
           :options="majorOptions"
           label-key="displayLabel"
@@ -173,6 +174,7 @@ async function saveCourse() {
           @change="selectMajor"
         />
         <SelectField
+          test-id="course-class"
           :model-value="form.classId"
           :options="classOptions"
           label-key="displayLabel"
@@ -183,14 +185,16 @@ async function saveCourse() {
         <view v-if="semesterOptions.length" class="semester-options">
           <text v-for="item in semesterOptions" :key="item.id" :class="['semester-chip', { selected: form.semester === item.name }]" @tap="form.semester = item.name">{{ item.name }}</text>
         </view>
-        <input v-model="form.semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="50" />
+        <input v-model="form.semester" data-testid="course-semester" class="form-input" placeholder="学期，例如 2026 秋季" maxlength="50" />
         <SelectField
+          test-id="course-category"
           :model-value="form.categoryId"
           :options="courseCategories"
           placeholder="选择课程分类"
           @change="form.categoryId = $event"
         />
         <SelectField
+          test-id="course-assessment"
           :model-value="form.assessmentMethod"
           :options="assessmentMethods"
           value-key="name"
@@ -198,8 +202,8 @@ async function saveCourse() {
           @change="form.assessmentMethod = $event"
         />
         <view class="edit-actions">
-          <button class="secondary-button" @tap="relaunch('courseDetail', { courseId })">取消</button>
-          <button class="primary-button" :loading="saving" @tap="saveCourse">保存草稿</button>
+          <button data-testid="course-edit-cancel" class="secondary-button" @tap="relaunch('courseDetail', { courseId })">取消</button>
+          <button data-testid="course-save-draft" class="primary-button" :loading="saving" @tap="saveCourse">保存草稿</button>
         </view>
       </view>
     </view>

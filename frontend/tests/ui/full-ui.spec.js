@@ -67,6 +67,7 @@ const pageCases = [
   { path: 'pages/quiz-list', title: '测验', role: 'student', query: 'courseId=ui-course' },
   { path: 'pages/quiz-attempt', title: '开始测验', role: 'student', query: 'quizId=ui-quiz&attemptId=ui-attempt' },
   { path: 'pages/question-bank', title: '题库', role: 'teacher', query: 'courseId=ui-course' },
+  { path: 'pages/question-generator', title: 'AI 出题', role: 'teacher', query: 'courseId=ui-course' },
   { path: 'pages/discussion-list', title: '课程讨论', role: 'student', query: 'courseId=ui-course' },
   { path: 'pages/discussion-detail', title: '研讨空间', role: 'student', query: 'discussionId=ui-discussion' },
   { path: 'pages/vote-list', title: '课程投票', role: 'teacher', query: 'courseId=ui-course' },
@@ -343,7 +344,14 @@ test.describe('Full registered-page UI smoke', () => {
     await expect(page.locator('.hero-brand-image')).toBeVisible()
   })
 
-  test('AI task polling previews questions, supports copying, and fills a selected question', async ({ page }) => {
+  test('AI workbench previews, copies, and adds a selected question to the course bank', async ({ page }) => {
+    let submittedQuestion
+    page.on('request', request => {
+      if (request.method() === 'POST'
+          && new URL(request.url()).pathname.endsWith('/core/questions')) {
+        submittedQuestion = request.postDataJSON()
+      }
+    })
     const question = {
       type: 'SINGLE',
       stem: '分数 1/2 与 2/4 的关系是什么？',
@@ -380,15 +388,12 @@ test.describe('Full registered-page UI smoke', () => {
         }
       })
     }))
-    await openPage(page, 'pages/question-bank', 'teacher', 'courseId=ui-course')
+    await openPage(page, 'pages/question-generator', 'teacher', 'courseId=ui-course')
 
-    await page.locator('.ai-toggle').click()
-    await page.locator('.ai-card input[type="text"]').fill('分数')
-    await page.locator('.ai-card input[type="number"]').fill('2')
-    await page.locator('.ai-card > .primary-button').click()
-    await expect(page.locator('.ai-question')).toHaveCount(2)
-    await expect(page.locator('.ai-card')).not.toContainText('内部推理内容')
-    await expect(page.locator('.ai-question').first()).toContainText('D. 无法比较')
+    await page.getByTestId('ai-question-topic').locator('textarea').fill('分数')
+    await page.getByTestId('ai-question-generate').click()
+    await expect(page.getByTestId('ai-generated-question')).toHaveCount(2)
+    await expect(page.locator('.generated-question').first()).toContainText('D　无法比较')
     await page.evaluate(() => {
       window.__copiedText = ''
       uni.setClipboardData = ({ data, success }) => {
@@ -396,19 +401,25 @@ test.describe('Full registered-page UI smoke', () => {
         success?.()
       }
     })
-    await page.locator('.ai-question').first().locator('.secondary-button').click()
+    await page.locator('.generated-question').first().locator('.copy-action').click()
     await expect.poll(() => page.evaluate(() => window.__copiedText)).toContain('D. 无法比较')
-
-    await page.locator('.ai-question').nth(1).locator('.primary-button').click()
-
-    const form = page.locator('.create-card')
-    await expect(form.locator('textarea').nth(0)).toHaveValue('第二题：约分后的分数如何判断？')
-    await expect(form.locator('textarea').nth(1)).toHaveValue('只看分子\n同除公因数\n只看分母\n不能约分')
-    await expect(form.locator('uni-input input').last()).toHaveValue('B')
-    await expect(form.locator('textarea').last()).toHaveValue('将分子和分母同时乘以 2，得到 2/4，因此两个分数相等。')
+    await page.locator('.generated-question').nth(1).locator('.add-question-button').click()
+    await expect.poll(() => submittedQuestion).toMatchObject({
+      courseId: 'ui-course',
+      type: 'SINGLE',
+      stem: '第二题：约分后的分数如何判断？',
+      answer: ['B'],
+      analysis: '将分子和分母同时乘以 2，得到 2/4，因此两个分数相等。'
+    })
+    expect(submittedQuestion.options).toEqual([
+      { id: 'A', content: '只看分子' },
+      { id: 'B', content: '同除公因数' },
+      { id: 'C', content: '只看分母' },
+      { id: 'D', content: '不能约分' }
+    ])
   })
 
-  test('running AI generation survives leaving and reopening the question bank', async ({ page }) => {
+  test('running AI generation survives leaving and reopening the workbench', async ({ page }) => {
     let statusReads = 0
     await installApiMocks(page, 'teacher')
     await page.route('**/core/ai/courses/ui-course/questions/generate', route => route.fulfill({
@@ -438,12 +449,10 @@ test.describe('Full registered-page UI smoke', () => {
       })
     })
 
-    await openPage(page, 'pages/question-bank', 'teacher', 'courseId=ui-course')
-    await page.locator('.ai-toggle').click()
-    await page.locator('.ai-card input[type="text"]').fill('分数')
-    await page.locator('.ai-card > .primary-button').click()
-    await expect(page.locator('.ai-task-message')).toContainText('AI 正在出题中，请稍等')
-    await expect(page.locator('.ai-task-message')).toContainText('即使离开页面，服务器也会继续完成任务')
+    await openPage(page, 'pages/question-generator', 'teacher', 'courseId=ui-course')
+    await page.getByTestId('ai-question-topic').locator('textarea').fill('分数')
+    await page.getByTestId('ai-question-generate').click()
+    await expect(page.getByTestId('ai-question-task-status')).toContainText('已生成 1 / 4 道')
 
     await page.evaluate(() => new Promise((resolve, reject) => uni.reLaunch({
       url: '/pages/courses',
@@ -451,12 +460,12 @@ test.describe('Full registered-page UI smoke', () => {
       fail: reject
     })))
     await page.evaluate(() => new Promise((resolve, reject) => uni.reLaunch({
-      url: '/pages/question-bank?courseId=ui-course',
+      url: '/pages/question-generator?courseId=ui-course',
       success: resolve,
       fail: reject
     })))
-    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/question-bank')
-    await expect(page.locator('.ai-task-message')).toContainText('已生成 1 / 4 道')
+    await page.waitForFunction(() => getCurrentPages().at(-1)?.route === 'pages/question-generator')
+    await expect(page.getByTestId('ai-question-task-status')).toContainText('已生成 1 / 4 道')
     expect(statusReads).toBeGreaterThanOrEqual(2)
     await page.evaluate(() => new Promise((resolve, reject) => uni.reLaunch({
       url: '/pages/courses',
@@ -467,6 +476,46 @@ test.describe('Full registered-page UI smoke', () => {
 })
 
 test.describe('Core user journeys', () => {
+  test('course AI solves a question from an image without extra text', async ({ page }) => {
+    let submittedQuestion
+    await installApiMocks(page, 'student')
+    await page.route('**/core/ai/answer', async route => {
+      submittedQuestion = route.request().postDataJSON()
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        body: JSON.stringify({
+          code: 200,
+          msg: 'ok',
+          data: { answer: '已识别题目并生成解题步骤', provider: 'test', materialSources: [] }
+        })
+      })
+    })
+    await openPage(page, 'pages/quiz-list', 'student', 'courseId=ui-course')
+
+    await page.getByTestId('course-ai-toggle').click()
+    const solveButton = page.getByTestId('course-ai-submit')
+    const fileChooserPromise = page.waitForEvent('filechooser')
+    await page.getByTestId('course-ai-image').click()
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles({
+      name: 'question.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('question image')
+    })
+    await expect(solveButton).toContainText('拍题求解')
+    await solveButton.click()
+
+    await expect.poll(() => submittedQuestion).toMatchObject({
+      courseId: 'ui-course',
+      question: '',
+      imageMimeType: 'image/png'
+    })
+    expect(submittedQuestion.imageBase64).toBeTruthy()
+    await expect(page.getByTestId('course-ai-answer')).toContainText('已识别题目并生成解题步骤')
+  })
+
   test('quiz submission waits for an in-flight autosave', async ({ page }) => {
     const events = []
     await installApiMocks(page, 'student')
@@ -648,12 +697,12 @@ test.describe('Core user journeys', () => {
     })
     await installApiMocks(page, 'admin')
     await openPage(page, 'pages/admin-tools', 'admin')
-    await page.getByText('目录', { exact: true }).click()
-    await page.getByText('班级', { exact: true }).click()
-    await page.locator('.tool-card .el-select').click()
+    await page.getByTestId('admin-tool-catalog').click()
+    await page.getByTestId('admin-catalog-CLASS').click()
+    await page.getByTestId('catalog-major').click()
     await page.locator('.classcore-select-popper').getByText(major.name, { exact: true }).click()
-    await page.locator('.tool-card input[type="number"]').nth(0).fill('03')
-    await page.locator('.tool-card .primary-button').click()
+    await page.getByTestId('catalog-class-number').locator('input').fill('03')
+    await page.getByTestId('catalog-save').click()
     await expect.poll(() => submitted).toBeTruthy()
     expect(submitted).toMatchObject({ majorId: major.id, classNumber: '03', status: 1 })
   })

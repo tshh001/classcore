@@ -7,6 +7,7 @@ const props = defineProps({
   labelKey: { type: String, default: 'name' },
   valueKey: { type: String, default: 'id' },
   placeholder: { type: String, default: '请选择' },
+  testId: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
   filterable: { type: Boolean, default: false },
   clearable: { type: Boolean, default: true }
@@ -38,6 +39,7 @@ function selectNativeOption(event) {
   <!-- #ifdef H5 -->
   <el-select
     class="select-field"
+    :data-testid="testId"
     :model-value="modelValue"
     :placeholder="placeholder"
     :disabled="disabled"
@@ -57,6 +59,7 @@ function selectNativeOption(event) {
   <!-- #ifndef H5 -->
   <picker
     class="select-field"
+    :data-testid="testId"
     :range="options"
     :range-key="labelKey"
     :value="Math.max(0, selectedIndex)"
