@@ -42,13 +42,13 @@ async function review(application, decision) {
   <view class="app-shell applications-page">
     <view class="eyebrow">MEMBERSHIP REQUESTS</view>
     <text class="display-title">等待你的审核。</text>
-    <view v-for="application in applications" :key="application.id" class="surface application-card">
+    <view v-for="application in applications" :key="application.id" data-testid="course-application-card" class="surface application-card">
       <view class="row-between"><text class="applicant">{{ application.applicantName || application.userId }}</text><text class="pending">待审核</text></view>
       <text class="reason">{{ application.reason || '申请加入课程' }}</text>
       <text class="muted">{{ application.createdAt }}</text>
       <view class="actions">
-        <button class="secondary-button" @tap="review(application, 'REJECT')">拒绝</button>
-        <button class="primary-button" @tap="review(application, 'APPROVE')">批准加入</button>
+        <button data-testid="course-application-reject" class="secondary-button" @tap="review(application, 'REJECT')">拒绝</button>
+        <button data-testid="course-application-approve" class="primary-button" @tap="review(application, 'APPROVE')">批准加入</button>
       </view>
     </view>
     <view v-if="!applications.length" class="surface empty">目前没有待审核的申请。</view>

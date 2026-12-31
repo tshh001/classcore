@@ -115,7 +115,7 @@ function openApplications() {
       <text class="banner-title">批量导入成员</text>
       <text class="muted">UTF-8 CSV，每行一个已有账号；首行可写 account，最多 500 行 / 10 MB。</text>
       <text class="csv-example">account&#10;student01&#10;student02</text>
-      <button class="secondary-button" :loading="busy" @tap="chooseCsv">选择 CSV 文件</button>
+      <button data-testid="course-member-import" class="secondary-button" :loading="busy" @tap="chooseCsv">选择 CSV 文件</button>
     </view>
     <view v-if="importResult" class="surface import-result">
       <text class="banner-title">导入完成：成功 {{ importResult.successCount }} 条，未导入 {{ importResult.failed?.length || 0 }} 条</text>
@@ -124,15 +124,15 @@ function openApplications() {
       </text>
     </view>
     <view class="search-row">
-      <input v-model="keyword" class="form-input" placeholder="按姓名搜索成员" confirm-type="search" @confirm="searchMembers" />
-      <button class="secondary-button" @tap="searchMembers">搜索</button>
+      <input v-model="keyword" data-testid="course-member-search" class="form-input" placeholder="按姓名搜索成员" confirm-type="search" @confirm="searchMembers" />
+      <button data-testid="course-member-search-submit" class="secondary-button" @tap="searchMembers">搜索</button>
     </view>
     <view class="member-list">
-      <view v-for="(member, index) in members" :key="member.userId" class="surface member-card">
+      <view v-for="(member, index) in members" :key="member.userId" data-testid="course-member-card" class="surface member-card">
         <view class="member-avatar">{{ (member.name || '学').charAt(0) }}</view>
         <view class="member-copy"><text class="member-name">{{ member.name }}</text><text class="muted">加入于 {{ member.joinedAt || '—' }}</text></view>
         <text class="member-status">{{ member.status }}</text>
-        <text v-if="canManage" class="remove" @tap="removeMember(member)">移除</text>
+        <text v-if="canManage" data-testid="course-member-remove" class="remove" @tap="removeMember(member)">移除</text>
       </view>
     </view>
     <view v-if="!members.length" class="surface empty"><text>暂时没有成员记录</text></view>

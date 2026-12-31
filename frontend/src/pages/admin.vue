@@ -185,33 +185,36 @@ async function restoreBackup(backup) {
     <text class="display-title">让秩序，支持成长。</text>
     <view class="admin-nav">
       <text :class="{ active: activeTab === 'overview' }" @tap="selectTab('overview')">概览</text>
-      <text :class="{ active: activeTab === 'review' }" @tap="selectTab('review')">课程审核</text>
-      <text :class="{ active: activeTab === 'announcements' }" @tap="selectTab('announcements')">公告</text>
-      <text :class="{ active: activeTab === 'backups' }" @tap="selectTab('backups')">备份</text>
+      <text data-testid="admin-tab-review" :class="{ active: activeTab === 'review' }" @tap="selectTab('review')">课程审核</text>
+      <text data-testid="admin-tab-announcements" :class="{ active: activeTab === 'announcements' }" @tap="selectTab('announcements')">公告</text>
+      <text data-testid="admin-tab-backups" :class="{ active: activeTab === 'backups' }" @tap="selectTab('backups')">备份</text>
     </view>
 
     <template v-if="activeTab === 'overview'">
-      <view class="surface admin-link course-management-link" @tap="openCourseManagement">
+      <view data-testid="admin-course-management" class="surface admin-link course-management-link" @tap="openCourseManagement">
         <view><text class="link-title">课程教学管理</text><text class="muted">创建课程、维护教学班课程与加入码</text></view><text class="arrow">↗</text>
       </view>
-      <view class="surface admin-link" @tap="navigate('adminUsers')">
+      <view data-testid="admin-user-management" class="surface admin-link" @tap="navigate('adminUsers')">
         <view><text class="link-title">用户与角色</text><text class="muted">账号、状态与访问角色</text></view><text class="arrow">↗</text>
       </view>
-      <view class="surface admin-link" @tap="navigate('adminTools')">
+      <view data-testid="admin-catalog-management" class="surface admin-link" @tap="navigate('adminTools', { tab: 'catalog' })">
+        <view><text class="link-title">学院、专业与班级</text><text class="muted">维护学院、所属专业和教学班级</text></view><text class="arrow">↗</text>
+      </view>
+      <view data-testid="admin-tools" class="surface admin-link" @tap="navigate('adminTools')">
         <view><text class="link-title">审核与系统管理</text><text class="muted">题目、反馈、举报、目录、策略与审计</text></view><text class="arrow">↗</text>
       </view>
-      <view v-for="item in [{ tab: 'review', title: '课程审核', copy: '查看新提交的课程' }, { tab: 'announcements', title: '公告管理', copy: '发布重要平台消息' }, { tab: 'backups', title: '本地备份', copy: '配置保留策略与恢复任务' }]" :key="item.tab" class="surface admin-link" @tap="selectTab(item.tab)">
+      <view v-for="item in [{ tab: 'review', title: '课程审核', copy: '查看新提交的课程' }, { tab: 'announcements', title: '公告管理', copy: '发布重要平台消息' }, { tab: 'backups', title: '本地备份', copy: '配置保留策略与恢复任务' }]" :key="item.tab" :data-testid="`admin-overview-${item.tab}`" class="surface admin-link" @tap="selectTab(item.tab)">
         <view><text class="link-title">{{ item.title }}</text><text class="muted">{{ item.copy }}</text></view><text class="arrow">↗</text>
       </view>
     </template>
 
     <template v-else-if="activeTab === 'review'">
-      <view v-for="course in courseReviews" :key="course.id" class="surface review-card">
+      <view v-for="course in courseReviews" :key="course.id" data-testid="course-review-card" class="surface review-card">
         <text class="review-title">{{ course.name }}</text><text class="muted">{{ course.semester }} · 教师 {{ course.teacherId }}</text>
-        <input v-model="rejectReason" class="form-input" placeholder="如需驳回，请填写原因" maxlength="500" />
+        <input v-model="rejectReason" data-testid="course-review-reason" class="form-input" placeholder="如需驳回，请填写原因" maxlength="500" />
         <view class="review-actions">
-          <button class="secondary-button" @tap="reviewCourse(course, 'REJECTED')">驳回</button>
-          <button class="primary-button" @tap="reviewCourse(course, 'PUBLISHED')">通过并发布</button>
+          <button data-testid="course-review-reject" class="secondary-button" @tap="reviewCourse(course, 'REJECTED')">驳回</button>
+          <button data-testid="course-review-approve" class="primary-button" @tap="reviewCourse(course, 'PUBLISHED')">通过并发布</button>
         </view>
       </view>
       <view v-if="!courseReviews.length" class="surface empty">目前没有待审核课程。</view>
@@ -224,9 +227,10 @@ async function restoreBackup(backup) {
     <template v-else-if="activeTab === 'announcements'">
       <view class="surface create-card">
         <text class="section-title">发布公告</text>
-        <input v-model="announcementForm.title" class="form-input" placeholder="公告标题" maxlength="200" />
-        <textarea v-model="announcementForm.content" class="text-area" placeholder="公告正文" />
+        <input v-model="announcementForm.title" data-testid="announcement-title" class="form-input" placeholder="公告标题" maxlength="200" />
+        <textarea v-model="announcementForm.content" data-testid="announcement-content" class="text-area" placeholder="公告正文" />
         <SelectField
+          test-id="announcement-type"
           :model-value="announcementForm.type"
           :options="announcementTypes"
           value-key="name"
@@ -235,12 +239,12 @@ async function restoreBackup(backup) {
         />
         <input v-model="announcementForm.startsAt" class="form-input" placeholder="生效时间（可选，YYYY-MM-DDTHH:mm:ss）" />
         <input v-model="announcementForm.endsAt" class="form-input" placeholder="失效时间（可选，YYYY-MM-DDTHH:mm:ss）" />
-        <label class="pin-toggle"><switch :checked="announcementForm.pinned" color="#576470" @change="announcementForm.pinned = $event.detail.value" />置顶公告</label>
-        <button class="primary-button" @tap="createAnnouncement">发布公告</button>
+        <label class="pin-toggle"><switch data-testid="announcement-pin" :checked="announcementForm.pinned" color="#576470" @change="announcementForm.pinned = $event.detail.value" />置顶公告</label>
+        <button data-testid="announcement-publish" class="primary-button" @tap="createAnnouncement">发布公告</button>
       </view>
-      <view v-for="item in announcements" :key="item.id" class="surface announcement-item">
+      <view v-for="item in announcements" :key="item.id" data-testid="announcement-item" class="surface announcement-item">
         <view><text class="review-title">{{ item.title }}</text><text class="muted">{{ item.type }}</text></view>
-        <text class="delete-link" @tap="deleteAnnouncement(item)">删除</text>
+        <text data-testid="announcement-delete" class="delete-link" @tap="deleteAnnouncement(item)">删除</text>
       </view>
       <view class="pagination-control">
         <button v-if="announcementHasMore" class="secondary-button" :loading="announcementLoading" @tap="load(false)">加载更多公告</button>
@@ -252,23 +256,23 @@ async function restoreBackup(backup) {
       <view class="surface backup-policy">
         <text class="section-title">自动备份策略</text>
         <label class="pin-toggle"><switch :checked="backupPolicy.enabled" color="#576470" @change="backupPolicy.enabled = $event.detail.value" />启用定时备份</label>
-        <input v-model="backupPolicy.cron" class="form-input" placeholder="Spring Cron，例如 0 0 2 * * *" />
-        <input v-model.number="backupPolicy.retentionCount" class="form-input" type="number" placeholder="保留份数" />
-        <button class="secondary-button" @tap="saveBackupPolicy">保存策略</button>
-        <button class="primary-button" :loading="busy" @tap="createBackup">立即创建备份</button>
+        <input v-model="backupPolicy.cron" data-testid="backup-cron" class="form-input" placeholder="Spring Cron，例如 0 0 2 * * *" />
+        <input v-model.number="backupPolicy.retentionCount" data-testid="backup-retention" class="form-input" type="number" placeholder="保留份数" />
+        <button data-testid="backup-policy-save" class="secondary-button" @tap="saveBackupPolicy">保存策略</button>
+        <button data-testid="backup-create" class="primary-button" :loading="busy" @tap="createBackup">立即创建备份</button>
       </view>
       <view v-if="operation" class="surface operation-card">
         <view><text class="review-title">任务 {{ operation.id }}</text><text class="muted">{{ operation.status }} · {{ operation.message }}</text></view>
         <text class="text-action" @tap="refreshOperation">刷新</text>
       </view>
-      <view v-for="backup in backups" :key="backup.id" class="surface backup-item">
+      <view v-for="backup in backups" :key="backup.id" data-testid="backup-item" class="surface backup-item">
         <view class="backup-copy"><text class="review-title">本地备份</text><text class="muted">{{ backup.createdAt }} · {{ backup.status }}</text></view>
-        <text v-if="backup.status === 'SUCCEEDED'" class="text-action" @tap="restoreBackup(backup)">恢复</text>
+        <text v-if="backup.status === 'SUCCEEDED'" data-testid="backup-restore-open" class="text-action" @tap="restoreBackup(backup)">恢复</text>
         <view v-if="restoringId === backup.id" class="restore-form">
           <text class="muted">请确认这是你要恢复的备份，并输入：</text>
-          <text class="confirmation-code">RESTORE {{ backup.id }}</text>
-          <input v-model="confirmation" class="form-input" placeholder="输入确认文本" />
-          <button class="secondary-button" @tap="restoreBackup(backup)">提交恢复任务</button>
+          <text data-testid="backup-confirmation-code" class="confirmation-code">RESTORE {{ backup.id }}</text>
+          <input v-model="confirmation" data-testid="backup-confirmation" class="form-input" placeholder="输入确认文本" />
+          <button data-testid="backup-restore-submit" class="secondary-button" @tap="restoreBackup(backup)">提交恢复任务</button>
         </view>
       </view>
       <view v-if="!backups.length" class="surface empty">还没有备份记录。</view>

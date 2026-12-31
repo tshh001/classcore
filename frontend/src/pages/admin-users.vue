@@ -209,39 +209,39 @@ function toggleCreateRole(role) {
     <view class="eyebrow">ACCOUNT & ACCESS</view>
     <text class="display-title">每个账号，都有位置。</text>
     <view class="row-between action-row">
-      <input v-model="keyword" class="form-input search-input" placeholder="搜索账号" confirm-type="search" @confirm="load" />
-      <button class="secondary-button search-button" @tap="load">搜索</button>
+      <input v-model="keyword" data-testid="admin-user-search" class="form-input search-input" placeholder="搜索账号" confirm-type="search" @confirm="load" />
+      <button data-testid="admin-user-search-submit" class="secondary-button search-button" @tap="load">搜索</button>
     </view>
     <view class="tabs">
-      <text :class="{ active: activeTab === 'users' }" @tap="switchTab('users')">用户管理</text>
-      <text :class="{ active: activeTab === 'permissions' }" @tap="switchTab('permissions')">角色权限</text>
+      <text data-testid="admin-users-tab" :class="{ active: activeTab === 'users' }" @tap="switchTab('users')">用户管理</text>
+      <text data-testid="admin-permissions-tab" :class="{ active: activeTab === 'permissions' }" @tap="switchTab('permissions')">角色权限</text>
     </view>
     <template v-if="activeTab === 'users'">
-    <button class="primary-button create-toggle" @tap="toggleCreateForm">＋ 创建用户</button>
+    <button data-testid="admin-user-create-toggle" class="primary-button create-toggle" @tap="toggleCreateForm">＋ 创建用户</button>
     <view v-if="creating" class="surface create-card">
       <text class="form-title">新增账号</text>
-      <input v-model="form.account" class="form-input" placeholder="登录账号" maxlength="100" />
-      <input v-model="form.name" class="form-input" placeholder="用户姓名" maxlength="100" />
-      <input v-model="form.initialPassword" class="form-input" password placeholder="初始密码（至少 8 位）" maxlength="72" />
-      <view class="role-options"><text v-for="role in roles" :key="role.id" :class="['role-chip', { selected: form.roles.includes(role.id) }]" @tap="toggleCreateRole(role)">{{ role.name }}</text></view>
-      <button class="primary-button" :loading="busy" @tap="createUser">创建账号</button>
+      <input v-model="form.account" data-testid="admin-user-new-account" class="form-input" placeholder="登录账号" maxlength="100" />
+      <input v-model="form.name" data-testid="admin-user-new-name" class="form-input" placeholder="用户姓名" maxlength="100" />
+      <input v-model="form.initialPassword" data-testid="admin-user-new-password" class="form-input" password placeholder="初始密码（至少 8 位）" maxlength="72" />
+      <view class="role-options"><text v-for="role in roles" :key="role.id" :data-testid="`admin-user-create-role-${role.code}`" :class="['role-chip', { selected: form.roles.includes(role.id) }]" @tap="toggleCreateRole(role)">{{ role.name }}</text></view>
+      <button data-testid="admin-user-create-submit" class="primary-button" :loading="busy" @tap="createUser">创建账号</button>
     </view>
     <view class="row-between list-summary"><text>用户</text><text>{{ users.length }} / {{ userTotal }}</text></view>
-    <view v-for="user in users" :key="user.id" class="surface user-card">
+    <view v-for="user in users" :key="user.id" data-testid="admin-user-card" class="surface user-card">
       <view class="row-between"><view><text class="user-name">{{ user.name }}</text><text class="account">{{ user.account }}</text></view>
         <text :class="['status', { disabled: user.status !== 1 }]">{{ user.status === 1 ? '正常' : '已停用' }}</text>
       </view>
       <view class="role-options">
-        <text v-for="role in roles" :key="role.id" :class="['role-chip', { selected: user.roles?.includes(role.code) }]" @tap="toggleRole(user, role)">{{ role.name }}</text>
+        <text v-for="role in roles" :key="role.id" :data-testid="`admin-user-role-${role.code}`" :class="['role-chip', { selected: user.roles?.includes(role.code) }]" @tap="toggleRole(user, role)">{{ role.name }}</text>
       </view>
-      <view class="row-between user-bottom"><text class="muted">{{ [user.department, user.title, user.className, user.contact].filter(Boolean).join(' · ') || '未填写组织信息' }}</text><view class="user-actions"><text class="text-action" @tap="startEditUser(user)">编辑资料</text><text class="text-action" @tap="resetUserPassword(user)">重置密码</text><text class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view></view>
+      <view class="row-between user-bottom"><text class="muted">{{ [user.department, user.title, user.className, user.contact].filter(Boolean).join(' · ') || '未填写组织信息' }}</text><view class="user-actions"><text data-testid="admin-user-edit-open" class="text-action" @tap="startEditUser(user)">编辑资料</text><text data-testid="admin-user-password-reset" class="text-action" @tap="resetUserPassword(user)">重置密码</text><text data-testid="admin-user-status-toggle" class="text-action" @tap="toggleStatus(user)">{{ user.status === 1 ? '停用账号' : '启用账号' }}</text></view></view>
       <view v-if="editingUserId === user.id" class="edit-user-card">
-        <input v-model="editForm.name" class="form-input" placeholder="姓名" maxlength="100" />
-        <input v-model="editForm.title" class="form-input" placeholder="职称（可选）" maxlength="100" />
-        <input v-model="editForm.contact" class="form-input" placeholder="联系方式（可选）" maxlength="255" />
+        <input v-model="editForm.name" data-testid="admin-user-edit-name" class="form-input" placeholder="姓名" maxlength="100" />
+        <input v-model="editForm.title" data-testid="admin-user-edit-title" class="form-input" placeholder="职称（可选）" maxlength="100" />
+        <input v-model="editForm.contact" data-testid="admin-user-edit-contact" class="form-input" placeholder="联系方式（可选）" maxlength="255" />
         <view class="row-between edit-actions">
           <button class="secondary-button" @tap="cancelEditUser">取消</button>
-          <button class="primary-button" :loading="busy" @tap="saveUserEdit(user)">保存资料</button>
+          <button data-testid="admin-user-edit-save" class="primary-button" :loading="busy" @tap="saveUserEdit(user)">保存资料</button>
         </view>
       </view>
     </view>
@@ -253,15 +253,15 @@ function toggleCreateRole(role) {
     </template>
     <template v-else>
       <picker :range="roles" range-key="name" :value="Math.max(0, roles.findIndex(role => role.id === selectedRoleId))" @change="changeRole(roles[Number($event.detail.value)]?.id)">
-        <view class="surface role-picker">为角色配置权限：{{ roles.find(role => role.id === selectedRoleId)?.name || '选择角色' }}⌄</view>
+        <view data-testid="admin-role-picker" class="surface role-picker">为角色配置权限：{{ roles.find(role => role.id === selectedRoleId)?.name || '选择角色' }}⌄</view>
       </picker>
       <view class="permission-list">
-        <view v-for="permission in permissions" :key="permission.id" :class="['surface', 'permission-row', { selected: selectedPermissions.includes(permission.id) }]" @tap="togglePermission(permission.id)">
+        <view v-for="permission in permissions" :key="permission.id" :data-testid="`admin-permission-${permission.code}`" :class="['surface', 'permission-row', { selected: selectedPermissions.includes(permission.id) }]" @tap="togglePermission(permission.id)">
           <view><text class="permission-name">{{ permission.name }}</text><text class="permission-code">{{ permission.code }}</text></view>
           <text class="permission-check">{{ selectedPermissions.includes(permission.id) ? '✓' : '+' }}</text>
         </view>
       </view>
-      <button class="primary-button save-permissions" @tap="savePermissions">保存角色权限</button>
+      <button data-testid="admin-permissions-save" class="primary-button save-permissions" @tap="savePermissions">保存角色权限</button>
     </template>
   </view>
   </WebPageShell>

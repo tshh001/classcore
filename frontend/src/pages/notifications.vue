@@ -76,11 +76,11 @@ function follow(item) {
     <text class="display-title">重要的，不会错过。</text>
     <view class="tabs">
       <text :class="{ active: selectedTab === 'notifications' }" @tap="selectedTab = 'notifications'">我的消息</text>
-      <text :class="{ active: selectedTab === 'announcements' }" @tap="selectedTab = 'announcements'">课程公告</text>
+      <text data-testid="notifications-tab-announcements" :class="{ active: selectedTab === 'announcements' }" @tap="selectedTab = 'announcements'">课程公告</text>
     </view>
     <template v-if="selectedTab === 'notifications'">
-      <view class="row-between"><text>{{ unreadCount }} 条未读</text><button v-if="unreadCount" class="secondary-button" @tap="markAllRead">全部标为已读</button></view>
-      <view v-for="item in notifications" :key="item.id" :class="['surface', 'notice-card', { unread: !item.read }]" @tap="markRead(item); follow(item)">
+      <view class="row-between"><text>{{ unreadCount }} 条未读</text><button v-if="unreadCount" data-testid="notifications-mark-all-read" class="secondary-button" @tap="markAllRead">全部标为已读</button></view>
+      <view v-for="item in notifications" :key="item.id" data-testid="notice-card" :class="['surface', 'notice-card', { unread: !item.read }]" @tap="markRead(item); follow(item)">
         <view class="notice-dot" />
         <view class="notice-copy"><text class="notice-title">{{ item.title }}</text><text class="notice-content">{{ item.content }}</text><text class="notice-date">{{ item.createdAt }}</text></view>
       </view>

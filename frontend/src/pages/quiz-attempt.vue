@@ -2,6 +2,7 @@
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { AI_REQUEST_TIMEOUT, api } from '../services/api'
+import { chooseAiImage as chooseImageForAi } from '../services/ai-image'
 import { notifyError, requireSession } from '../services/format'
 
 const attemptId = ref('')
@@ -104,37 +105,17 @@ async function askQuestionAi(question) {
 
 async function chooseAiImage(question) {
   try {
-    const selected = await new Promise((resolve, reject) => uni.chooseImage({
-      count: 1,
-      sizeType: ['compressed'],
-      sourceType: ['album', 'camera'],
-      success: resolve,
-      fail: reject
-    }))
-    const file = selected.tempFiles?.[0]
-    const path = selected.tempFilePaths?.[0]
-    let dataUrl = ''
-    if (file?.file && typeof FileReader !== 'undefined') {
-      dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = reject
-        reader.readAsDataURL(file.file)
-      })
-    } else {
-      dataUrl = await new Promise((resolve, reject) => {
-        const fileSystem = uni.getFileSystemManager?.()
-        if (!fileSystem) return reject(new Error('当前平台不支持读取图片'))
-        fileSystem.readFile({ filePath: path, encoding: 'base64', success: result => resolve(`data:image/jpeg;base64,${result.data}`), fail: reject })
-      })
-    }
-    const match = String(dataUrl).match(/^data:(image\/[^;]+);base64,(.+)$/)
-    if (!match) throw new Error('图片格式不受支持')
-    aiImages.value[question.questionId] = { mimeType: match[1], base64: match[2] }
+    const image = await chooseImageForAi()
+    aiImages.value[question.questionId] = image
   } catch (error) {
     if (error?.errMsg?.includes('cancel')) return
     notifyError(error)
   }
+}
+
+function removeAiImage(question) {
+  delete aiImages.value[question.questionId]
+  delete aiAnswers.value[question.questionId]
 }
 
 function selectAnswer(question, optionId, checked) {
@@ -270,12 +251,12 @@ async function saveGrades() {
         <template v-if="['SUBJECTIVE', 'ESSAY'].includes(question.type)">
           <text class="answer-label">参考答案</text><text class="answer-copy">{{ (question.standardAnswer || []).join('、') || '无参考答案' }}</text>
           <text v-if="correctionRequestId" class="muted">当前分数 {{ question.score ?? '—' }} / {{ question.maxScore }}</text>
-          <input v-model="gradeScores[question.questionId]" class="form-input" type="digit" :placeholder="`得分（最高 ${question.maxScore}）`" />
-          <textarea v-model="gradeComments[question.questionId]" class="essay-input" placeholder="批改意见（可选）" maxlength="4000" />
+          <input v-model="gradeScores[question.questionId]" data-testid="grade-score" class="form-input" type="digit" :placeholder="`得分（最高 ${question.maxScore}）`" />
+          <textarea v-model="gradeComments[question.questionId]" data-testid="grade-comment" class="essay-input" placeholder="批改意见（可选）" maxlength="4000" />
         </template>
         <text v-else class="auto-grade">客观题已由系统自动判分：{{ question.score ?? '—' }} / {{ question.maxScore }}</text>
       </view>
-      <button class="primary-button submit-button" @tap="saveGrades">{{ correctionRequestId ? '提交成绩更正' : '保存主观题批改' }}</button>
+      <button data-testid="grade-save" class="primary-button submit-button" @tap="saveGrades">{{ correctionRequestId ? '提交成绩更正' : '保存主观题批改' }}</button>
     </view>
     <view v-else-if="results">
       <view class="eyebrow">YOUR RESULT</view>
@@ -302,7 +283,7 @@ async function saveGrades() {
         <text v-else-if="!submitted" class="muted">不限时作答</text>
       </view>
       <text v-if="!submitted" class="completion-count">已完成 {{ answeredCount }} / {{ questions.length }} 题</text>
-      <view v-for="(question, index) in questions" :key="question.questionId" class="surface question-card">
+      <view v-for="(question, index) in questions" :key="question.questionId" data-testid="quiz-question" class="surface question-card">
         <text class="question-index">QUESTION 0{{ index + 1 }} · {{ question.score }} 分</text>
         <text class="question-text">{{ question.stem }}</text>
         <view v-if="question.type === 'TRUE_FALSE'" class="option-row" @tap="!submitted && !submitting && selectAnswer(question, 'true', !(answers[question.questionId] || []).includes('true'))">
@@ -313,24 +294,29 @@ async function saveGrades() {
           <text :class="['option-check', { selected: (answers[question.questionId] || []).includes('false') }]">{{ (answers[question.questionId] || []).includes('false') ? '✓' : '' }}</text>
           <text class="option-copy">错误</text>
         </view>
-        <view v-for="option in question.options || []" :key="option.id" class="option-row" @tap="!submitted && !submitting && selectAnswer(question, option.id, !(answers[question.questionId] || []).includes(option.id))">
+        <view v-for="option in question.options || []" :key="option.id" data-testid="quiz-answer-option" class="option-row" @tap="!submitted && !submitting && selectAnswer(question, option.id, !(answers[question.questionId] || []).includes(option.id))">
           <text :class="['option-check', { selected: (answers[question.questionId] || []).includes(option.id) }]">{{ (answers[question.questionId] || []).includes(option.id) ? '✓' : '' }}</text>
           <text class="option-copy">{{ option.content }}</text>
         </view>
-        <textarea v-if="['SUBJECTIVE', 'ESSAY'].includes(question.type)" :value="(answers[question.questionId] || [])[0] || ''" class="essay-input" placeholder="写下你的思路" :disabled="submitted || submitting" @input="answers[question.questionId] = [$event.detail.value]; scheduleSave()" />
+        <textarea v-if="['SUBJECTIVE', 'ESSAY'].includes(question.type)" :value="(answers[question.questionId] || [])[0] || ''" data-testid="quiz-essay-answer" class="essay-input" placeholder="写下你的思路" :disabled="submitted || submitting" @input="answers[question.questionId] = [$event.detail.value]; scheduleSave()" />
         <view v-if="aiEnabled && !submitted" class="ai-helper">
           <text class="answer-label">AI 学习辅助（教师已允许）</text>
           <textarea v-model="aiPrompts[question.questionId]" class="ai-input" placeholder="例如：请提示解题思路，不要直接给答案" maxlength="2000" />
+          <view v-if="aiImages[question.questionId]" class="ai-image-preview">
+            <image :src="aiImages[question.questionId].previewUrl" mode="aspectFit" />
+            <text>{{ aiImages[question.questionId].mimeType }}</text>
+            <text class="remove-image" @tap="removeAiImage(question)">移除图片</text>
+          </view>
           <view class="ai-actions">
-            <button class="secondary-button" @tap="chooseAiImage(question)">{{ aiImages[question.questionId] ? '已选择图片' : '添加题目图片' }}</button>
-            <button class="secondary-button" :loading="aiLoadingQuestion === question.questionId" @tap="askQuestionAi(question)">询问 AI</button>
+            <button class="secondary-button" :disabled="aiLoadingQuestion === question.questionId" @tap="chooseAiImage(question)">{{ aiImages[question.questionId] ? '更换图片' : '拍照 / 选图' }}</button>
+            <button class="secondary-button" :loading="aiLoadingQuestion === question.questionId" :disabled="aiLoadingQuestion === question.questionId" @tap="askQuestionAi(question)">询问 AI</button>
           </view>
           <text v-if="aiAnswers[question.questionId]?.answer" class="ai-answer">{{ aiAnswers[question.questionId].answer }}</text>
           <text v-if="aiAnswers[question.questionId]?.materialSources?.length" class="ai-sources">参考资料：{{ aiAnswers[question.questionId].materialSources.join('、') }}</text>
         </view>
       </view>
       <view v-if="!questions.length" class="surface empty">当前测验没有可显示的题目。</view>
-      <button v-if="!submitted" class="primary-button submit-button" :loading="saving || submitting" :disabled="submitting" @tap="submit(false)">提交测验</button>
+      <button v-if="!submitted" data-testid="quiz-submit" class="primary-button submit-button" :loading="saving || submitting" :disabled="submitting" @tap="submit(false)">提交测验</button>
       <text v-else class="submitted-note">已提交，等待成绩公布。</text>
     </view>
     <view v-else class="loading">正在载入测验…</view>
@@ -358,6 +344,9 @@ async function saveGrades() {
 .student-summary { display: flex; align-items: center; justify-content: space-between; margin: 18rpx 0; padding: 17rpx; }
 .student-name { color: #3d4247; font-size: 22rpx; font-weight: 600; }
 .answer-label { display: block; margin-top: 10rpx; color: #5d7992; font-size: 16rpx; }
+.ai-image-preview { display: flex; align-items: center; gap: 12rpx; margin: 12rpx 0; color: #718496; font-size: 16rpx; }
+.ai-image-preview image { width: 140rpx; height: 110rpx; background: #e5eaef; }
+.remove-image { margin-left: auto; padding: 10rpx 0; color: #8f5350; }
 .answer-copy { display: block; margin-top: 5rpx; color: #5a5d60; font-size: 19rpx; line-height: 1.5; }
 .auto-grade { display: block; margin-top: 10rpx; color: #6f7880; font-size: 18rpx; }
 .score { color: var(--brand); font: 50rpx Georgia, serif; }

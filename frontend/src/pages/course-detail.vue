@@ -214,28 +214,28 @@ async function toggleLearningRecords() {
       <view class="eyebrow">COURSE OVERVIEW</view>
       <view class="course-hero">
         <text class="term">{{ course.semester || 'LEARNING SPACE' }}</text>
-        <text class="course-title">{{ course.name }}</text>
+        <text data-testid="course-detail-title" class="course-title">{{ course.name }}</text>
         <text class="course-status">{{ statusNames[course.status] || course.status }}</text>
         <text class="course-monogram">C</text>
       </view>
 
       <view v-if="canManage" class="management-row">
-        <button v-if="['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="navigate('courseEdit', { courseId: courseId })">编辑课程</button>
-        <button v-if="canSubmitReview && ['DRAFT', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="submitReview">提交审核</button>
-        <button v-if="canArchive && ['DRAFT', 'PUBLISHED', 'REJECTED'].includes(course.status)" class="secondary-button" @tap="archiveCourse">归档课程</button>
-        <button v-if="canRestore && course.status === 'ARCHIVED'" class="secondary-button" @tap="restoreCourse">恢复为草稿</button>
-        <button v-if="canManageMembers" class="secondary-button" @tap="managePeople">成员管理</button>
-        <button v-if="canViewApplications" class="secondary-button" @tap="viewApplications">加入申请</button>
+        <button v-if="['DRAFT', 'REJECTED'].includes(course.status)" data-testid="course-edit" class="secondary-button" @tap="navigate('courseEdit', { courseId: courseId })">编辑课程</button>
+        <button v-if="canSubmitReview && ['DRAFT', 'REJECTED'].includes(course.status)" data-testid="course-submit-review" class="secondary-button" @tap="submitReview">提交审核</button>
+        <button v-if="canArchive && ['DRAFT', 'PUBLISHED', 'REJECTED'].includes(course.status)" data-testid="course-archive" class="secondary-button" @tap="archiveCourse">归档课程</button>
+        <button v-if="canRestore && course.status === 'ARCHIVED'" data-testid="course-restore" class="secondary-button" @tap="restoreCourse">恢复为草稿</button>
+        <button v-if="canManageMembers" data-testid="course-members" class="secondary-button" @tap="managePeople">成员管理</button>
+        <button v-if="canViewApplications" data-testid="course-applications" class="secondary-button" @tap="viewApplications">加入申请</button>
       </view>
       <view v-if="canManageNotifications" class="surface notice-composer">
-        <button v-if="!noticeOpen" class="secondary-button" @tap="noticeOpen = true">给课程成员发通知</button>
+        <button v-if="!noticeOpen" data-testid="course-notice-open" class="secondary-button" @tap="noticeOpen = true">给课程成员发通知</button>
         <template v-else>
           <text class="join-title">发送课程通知</text>
-          <input v-model="noticeTitle" class="form-input" placeholder="通知标题" maxlength="200" />
-          <textarea v-model="noticeContent" class="notice-input" placeholder="通知正文" maxlength="10000" />
+          <input v-model="noticeTitle" data-testid="course-notice-title" class="form-input" placeholder="通知标题" maxlength="200" />
+          <textarea v-model="noticeContent" data-testid="course-notice-content" class="notice-input" placeholder="通知正文" maxlength="10000" />
           <view class="notice-actions">
-            <button class="secondary-button" @tap="noticeOpen = false">取消</button>
-            <button class="primary-button" :loading="sendingNotice" @tap="sendCourseNotice">发送给课程成员</button>
+            <button data-testid="course-notice-cancel" class="secondary-button" @tap="noticeOpen = false">取消</button>
+            <button data-testid="course-notice-send" class="primary-button" :loading="sendingNotice" @tap="sendCourseNotice">发送给课程成员</button>
           </view>
         </template>
       </view>
@@ -246,8 +246,8 @@ async function toggleLearningRecords() {
           <text class="muted">系统生成的 8 位唯一代码；学生提交后仍需教师审核</text>
         </view>
         <view class="join-code-actions">
-          <button v-if="course.joinCode" class="secondary-button" @tap="copyJoinCode">复制</button>
-          <button class="primary-button" :loading="refreshingJoinCode" @tap="refreshJoinCode">{{ course.joinCode ? '重新生成' : '生成加入码' }}</button>
+          <button v-if="course.joinCode" data-testid="course-join-code-copy" class="secondary-button" @tap="copyJoinCode">复制</button>
+          <button data-testid="course-join-code-refresh" class="primary-button" :loading="refreshingJoinCode" @tap="refreshJoinCode">{{ course.joinCode ? '重新生成' : '生成加入码' }}</button>
         </view>
       </view>
 
@@ -255,7 +255,7 @@ async function toggleLearningRecords() {
       <template v-if="!courseCode || canManage">
       <view class="section-head"><text class="eyebrow">EXPLORE THIS COURSE</text><text class="section-title">课程空间</text></view>
       <view class="activity-grid">
-        <view v-for="(item, index) in activities" :key="item.route" class="activity-card surface" @tap="open(item.route)">
+        <view v-for="(item, index) in activities" :key="item.route" :data-testid="`course-activity-${item.route}`" class="activity-card surface" @tap="open(item.route)">
           <text class="activity-index">0{{ index + 1 }}</text>
           <text class="activity-title">{{ item.title }}</text>
           <text class="activity-subtitle">{{ item.subtitle }}</text>

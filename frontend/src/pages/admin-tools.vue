@@ -1,5 +1,5 @@
 <script setup>
-import { onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { reactive, ref } from 'vue'
 import SelectField from '../components/SelectField.vue'
 import { api } from '../services/api'
@@ -9,7 +9,7 @@ import { pagedUrl, usePagedList } from '../services/pagination'
 const activeTab = ref('statistics')
 const tabs = [
   { id: 'statistics', label: '统计' },
-  { id: 'catalog', label: '目录' },
+  { id: 'catalog', label: '学院、专业与班级' },
   { id: 'questions', label: '题目审核' },
   { id: 'feedback', label: '反馈' },
   { id: 'reports', label: '举报' },
@@ -86,6 +86,10 @@ const backupHasMore = backupPage.hasMore
 const backupLoading = backupPage.loading
 const backupTotal = backupPage.total
 const operationStates = ref([])
+
+onLoad(options => {
+  if (options.tab === 'catalog') activeTab.value = 'catalog'
+})
 
 onShow(() => {
   if (!requireSession()) return
@@ -433,7 +437,7 @@ function loadMore() {
     <view class="eyebrow">CLASSCORE · CONTROL ROOM</view>
     <text class="display-title">让每项管理，都有依据。</text>
     <scroll-view class="tool-tabs" scroll-x>
-      <text v-for="tab in tabs" :key="tab.id" :class="{ active: activeTab === tab.id }" @tap="selectTab(tab.id)">{{ tab.label }}</text>
+      <text v-for="tab in tabs" :key="tab.id" :data-testid="`admin-tool-${tab.id}`" :class="{ active: activeTab === tab.id }" @tap="selectTab(tab.id)">{{ tab.label }}</text>
     </scroll-view>
 
     <template v-if="activeTab === 'statistics'">
@@ -464,47 +468,53 @@ function loadMore() {
     </template>
 
     <template v-else-if="activeTab === 'catalog'">
+      <view class="surface tool-card">
+        <text class="section-title">学院、专业与班级目录</text>
+        <text class="muted">先创建学院，再为学院添加专业；创建班级时选择所属专业。</text>
+      </view>
       <view class="kind-tabs">
-        <text :class="{ active: catalogKind === 'DEPARTMENT' }" @tap="changeCatalogKind('DEPARTMENT')">学院</text>
-        <text :class="{ active: catalogKind === 'TITLE' }" @tap="changeCatalogKind('TITLE')">职称</text>
-        <text :class="{ active: catalogKind === 'SEMESTER' }" @tap="changeCatalogKind('SEMESTER')">学期</text>
-        <text :class="{ active: catalogKind === 'CATEGORY' }" @tap="changeCatalogKind('CATEGORY')">课程分类</text>
-        <text :class="{ active: catalogKind === 'ASSESSMENT_METHOD' }" @tap="changeCatalogKind('ASSESSMENT_METHOD')">考核方式</text>
-        <text :class="{ active: catalogKind === 'ANNOUNCEMENT_TYPE' }" @tap="changeCatalogKind('ANNOUNCEMENT_TYPE')">公告类型</text>
-        <text :class="{ active: catalogKind === 'MAJOR' }" @tap="changeCatalogKind('MAJOR')">专业</text>
-        <text :class="{ active: catalogKind === 'CLASS' }" @tap="changeCatalogKind('CLASS')">班级</text>
+        <text data-testid="admin-catalog-DEPARTMENT" :class="{ active: catalogKind === 'DEPARTMENT' }" @tap="changeCatalogKind('DEPARTMENT')">学院</text>
+        <text data-testid="admin-catalog-TITLE" :class="{ active: catalogKind === 'TITLE' }" @tap="changeCatalogKind('TITLE')">职称</text>
+        <text data-testid="admin-catalog-SEMESTER" :class="{ active: catalogKind === 'SEMESTER' }" @tap="changeCatalogKind('SEMESTER')">学期</text>
+        <text data-testid="admin-catalog-CATEGORY" :class="{ active: catalogKind === 'CATEGORY' }" @tap="changeCatalogKind('CATEGORY')">课程分类</text>
+        <text data-testid="admin-catalog-ASSESSMENT_METHOD" :class="{ active: catalogKind === 'ASSESSMENT_METHOD' }" @tap="changeCatalogKind('ASSESSMENT_METHOD')">考核方式</text>
+        <text data-testid="admin-catalog-ANNOUNCEMENT_TYPE" :class="{ active: catalogKind === 'ANNOUNCEMENT_TYPE' }" @tap="changeCatalogKind('ANNOUNCEMENT_TYPE')">公告类型</text>
+        <text data-testid="admin-catalog-MAJOR" :class="{ active: catalogKind === 'MAJOR' }" @tap="changeCatalogKind('MAJOR')">专业</text>
+        <text data-testid="admin-catalog-CLASS" :class="{ active: catalogKind === 'CLASS' }" @tap="changeCatalogKind('CLASS')">班级</text>
       </view>
       <view class="surface tool-card">
         <text class="section-title">{{ catalogForm.id ? (catalogKind === 'CLASS' ? '编辑班级' : '编辑目录项') : (catalogKind === 'CLASS' ? '新增班级' : '新增目录项') }}</text>
-        <input v-if="catalogKind !== 'CLASS'" v-model="catalogForm.name" class="form-input" placeholder="名称" maxlength="100" />
+        <input v-if="catalogKind !== 'CLASS'" v-model="catalogForm.name" data-testid="catalog-name" class="form-input" placeholder="名称" maxlength="100" />
         <template v-if="catalogKind === 'MAJOR'">
           <SelectField
+            test-id="catalog-department"
             :model-value="catalogForm.departmentId"
             :options="departments.filter(item => item.status === 1)"
             placeholder="选择所属学院"
             @change="catalogForm.departmentId = $event"
           />
-          <input v-model="catalogForm.code" class="form-input" placeholder="研究生专业代码（4 位或 6 位）" maxlength="6" />
-          <input v-model="catalogForm.courseNo" class="form-input" placeholder="六位课程号（4 位专业代码后补 00）" maxlength="6" />
+          <input v-model="catalogForm.code" data-testid="catalog-major-code" class="form-input" placeholder="研究生专业代码（4 位或 6 位）" maxlength="6" />
+          <input v-model="catalogForm.courseNo" data-testid="catalog-course-number" class="form-input" placeholder="六位课程号（4 位专业代码后补 00）" maxlength="6" />
         </template>
         <template v-if="catalogKind === 'CLASS'">
           <SelectField
+            test-id="catalog-major"
             :model-value="catalogForm.majorId"
             :options="majors.filter(item => item.status === 1)"
             placeholder="选择所属专业"
             @change="catalogForm.majorId = $event"
           />
-          <input v-model="catalogForm.classNumber" class="form-input" type="number" placeholder="班级序号，例如 03" maxlength="20" />
+          <input v-model="catalogForm.classNumber" data-testid="catalog-class-number" class="form-input" type="number" placeholder="班级序号，例如 03" maxlength="20" />
         </template>
         <view class="filter-row">
           <picker :range="['启用', '停用']" @change="catalogForm.status = Number($event.detail.value) === 0 ? 1 : 0">
             <view class="form-input picker-value">状态：{{ catalogForm.status === 1 ? '启用' : '停用' }}⌄</view>
           </picker>
-          <input v-model.number="catalogForm.sort" class="form-input" type="number" placeholder="排序（数值越小越靠前）" />
+          <input v-model.number="catalogForm.sort" data-testid="catalog-sort" class="form-input" type="number" placeholder="排序（数值越小越靠前）" />
         </view>
         <view class="form-actions">
           <button v-if="catalogForm.id" class="secondary-button" @tap="resetCatalogForm">取消</button>
-          <button class="primary-button" :loading="busy" @tap="saveCatalog">保存</button>
+          <button data-testid="catalog-save" class="primary-button" :loading="busy" @tap="saveCatalog">保存</button>
         </view>
       </view>
       <view v-for="item in catalogItems" :key="item.id" class="surface tool-row">
@@ -525,15 +535,15 @@ function loadMore() {
       <picker :range="['PENDING', 'APPROVED', 'REJECTED']" @change="questionFilter.status = ['PENDING', 'APPROVED', 'REJECTED'][Number($event.detail.value)]; loadTab(true)">
         <view class="surface filter-chip">题目状态：{{ questionFilter.status }}⌄</view>
       </picker>
-      <view v-for="item in questions" :key="item.id" class="surface tool-card">
+      <view v-for="item in questions" :key="item.id" data-testid="shared-question-card" class="surface tool-card">
         <view class="row-between"><text class="row-title">{{ item.type }} · {{ item.reviewStatus }}</text><text class="muted">提交者 {{ item.ownerId }}</text></view>
         <text class="body-copy">{{ item.stem }}</text>
         <text v-for="option in item.options || []" :key="option.id" class="muted">{{ option.id }}. {{ option.content }}</text>
         <text class="muted">参考答案：{{ (item.answer || []).join(', ') }}</text>
-        <textarea v-if="item.reviewStatus === 'PENDING'" v-model="questionReasons[item.id]" class="text-area" placeholder="驳回原因（驳回时必填）" maxlength="500" />
+        <textarea v-if="item.reviewStatus === 'PENDING'" v-model="questionReasons[item.id]" data-testid="shared-question-reason" class="text-area" placeholder="驳回原因（驳回时必填）" maxlength="500" />
         <view v-if="item.reviewStatus === 'PENDING'" class="form-actions">
-          <button class="secondary-button" @tap="reviewQuestion(item, 'REJECTED')">驳回</button>
-          <button class="primary-button" @tap="reviewQuestion(item, 'APPROVED')">通过</button>
+          <button data-testid="shared-question-reject" class="secondary-button" @tap="reviewQuestion(item, 'REJECTED')">驳回</button>
+          <button data-testid="shared-question-approve" class="primary-button" @tap="reviewQuestion(item, 'APPROVED')">通过</button>
         </view>
       </view>
       <view v-if="!questions.length" class="surface empty">没有符合条件的共享题目。</view>
@@ -550,14 +560,14 @@ function loadMore() {
         </picker>
         <input v-model="feedbackFilter.category" class="form-input" placeholder="类别筛选（可选）" confirm-type="search" @confirm="loadTab(true)" />
       </view>
-      <view v-for="item in feedback" :key="item.id" class="surface tool-card">
+      <view v-for="item in feedback" :key="item.id" data-testid="admin-feedback-card" class="surface tool-card">
         <view class="row-between"><text class="row-title">{{ item.category }} · {{ item.status }}</text><text class="muted">{{ item.createdAt }}</text></view>
         <text class="body-copy">{{ item.content }}</text>
-        <textarea v-model="feedbackReplies[item.id]" class="text-area" :placeholder="item.reply || '填写处理回复'" maxlength="10000" />
+        <textarea v-model="feedbackReplies[item.id]" data-testid="admin-feedback-reply" class="text-area" :placeholder="item.reply || '填写处理回复'" maxlength="10000" />
         <view class="form-actions">
-          <button class="secondary-button" @tap="updateFeedback(item, 'IN_PROGRESS')">处理中</button>
-          <button class="primary-button" @tap="updateFeedback(item, 'REPLIED')">回复并完成</button>
-          <button class="secondary-button" @tap="updateFeedback(item, 'CLOSED')">关闭</button>
+          <button data-testid="admin-feedback-progress" class="secondary-button" @tap="updateFeedback(item, 'IN_PROGRESS')">处理中</button>
+          <button data-testid="admin-feedback-complete" class="primary-button" @tap="updateFeedback(item, 'REPLIED')">回复并完成</button>
+          <button data-testid="admin-feedback-close" class="secondary-button" @tap="updateFeedback(item, 'CLOSED')">关闭</button>
         </view>
       </view>
       <view v-if="!feedback.length" class="surface empty">没有符合条件的反馈。</view>
@@ -568,14 +578,14 @@ function loadMore() {
     </template>
 
     <template v-else-if="activeTab === 'reports'">
-      <view v-for="item in reports" :key="item.id" class="surface tool-card">
+      <view v-for="item in reports" :key="item.id" data-testid="admin-report-card" class="surface tool-card">
         <view class="row-between"><text class="row-title">{{ item.targetType }} · {{ item.status }}</text><text class="muted">{{ item.createdAt }}</text></view>
         <text class="body-copy">举报原因：{{ item.reason }}</text>
         <text class="muted">目标：{{ item.targetId }}</text>
         <text v-if="item.context" class="report-context">{{ item.context }}</text>
         <view v-if="item.status === 'PENDING'" class="form-actions">
-          <button class="secondary-button" @tap="resolveReport(item, 'DISMISS')">驳回举报</button>
-          <button class="primary-button" @tap="resolveReport(item, 'REMOVE_CONTENT')">移除内容</button>
+          <button data-testid="admin-report-dismiss" class="secondary-button" @tap="resolveReport(item, 'DISMISS')">驳回举报</button>
+          <button data-testid="admin-report-remove" class="primary-button" @tap="resolveReport(item, 'REMOVE_CONTENT')">移除内容</button>
         </view>
       </view>
       <view v-if="!reports.length" class="surface empty">目前没有内容举报。</view>
@@ -594,14 +604,14 @@ function loadMore() {
           <view class="surface filter-chip">状态：{{ activityFilter.status || '全部' }}⌄</view>
         </picker>
       </view>
-      <view v-for="item in activities" :key="`${item.type}-${item.id}`" class="surface tool-row">
+      <view v-for="item in activities" :key="`${item.type}-${item.id}`" data-testid="admin-activity-row" class="surface tool-row">
         <view class="activity-copy"><text class="row-title">{{ item.title }}</text><text class="muted">{{ item.type }} · {{ item.status }} · {{ item.courseId }}</text></view>
         <text v-if="item.closeReason" class="muted">{{ item.closeReason }}</text>
-        <text v-if="['PUBLISHED', 'OPEN', 'IN_PROGRESS'].includes(item.status) && closingActivityId !== item.id" class="action-link" @tap="closeActivity(item)">结束</text>
+        <text v-if="['PUBLISHED', 'OPEN', 'IN_PROGRESS'].includes(item.status) && closingActivityId !== item.id" data-testid="admin-activity-close-open" class="action-link" @tap="closeActivity(item)">结束</text>
         <view v-if="closingActivityId === item.id" class="activity-close-form">
-          <input v-model="activityCloseReason" class="form-input" placeholder="填写提前结束原因" />
+          <input v-model="activityCloseReason" data-testid="admin-activity-close-reason" class="form-input" placeholder="填写提前结束原因" />
           <button class="secondary-button" @tap="closingActivityId = ''; activityCloseReason = ''">取消</button>
-          <button class="primary-button" @tap="confirmCloseActivity(item)">确认结束</button>
+          <button data-testid="admin-activity-close-confirm" class="primary-button" @tap="confirmCloseActivity(item)">确认结束</button>
         </view>
       </view>
       <view v-if="!activities.length" class="surface empty">没有符合条件的活动。</view>
@@ -615,12 +625,12 @@ function loadMore() {
       <view class="surface tool-card">
         <text class="section-title">资料存储策略</text>
         <text class="muted">文件大小上限（字节，最大 1 GiB）</text>
-        <input v-model.number="storagePolicy.maxFileBytes" class="form-input" type="number" />
+        <input v-model.number="storagePolicy.maxFileBytes" data-testid="storage-max-file-bytes" class="form-input" type="number" />
         <text class="muted">允许的扩展名，逗号分隔；留空表示不按扩展名限制</text>
-        <input v-model="storagePolicy.allowedExtensionsText" class="form-input" placeholder="例如 pdf, docx, png" />
+        <input v-model="storagePolicy.allowedExtensionsText" data-testid="storage-extensions" class="form-input" placeholder="例如 pdf, docx, png" />
         <text class="muted">保留天数，留空表示不按天清理</text>
-        <input v-model="storagePolicy.retentionDays" class="form-input" type="number" placeholder="可选" />
-        <button class="primary-button" @tap="saveStoragePolicy">保存存储策略</button>
+        <input v-model="storagePolicy.retentionDays" data-testid="storage-retention-days" class="form-input" type="number" placeholder="可选" />
+        <button data-testid="storage-policy-save" class="primary-button" @tap="saveStoragePolicy">保存存储策略</button>
       </view>
     </template>
 
@@ -632,21 +642,21 @@ function loadMore() {
           <text>启用自动备份</text>
         </label>
         <text class="muted">Spring 六字段 Cron，按服务器时区执行</text>
-        <input v-model="backupPolicy.cron" class="form-input" placeholder="例如 0 0 2 * * *" maxlength="100" />
+        <input v-model="backupPolicy.cron" data-testid="backup-cron" class="form-input" placeholder="例如 0 0 2 * * *" maxlength="100" />
         <text class="muted">保留最近备份数量（1–100）</text>
-        <input v-model.number="backupPolicy.retentionCount" class="form-input" type="number" />
-        <button class="secondary-button" @tap="saveBackupPolicy">保存自动备份策略</button>
+        <input v-model.number="backupPolicy.retentionCount" data-testid="backup-retention" class="form-input" type="number" />
+        <button data-testid="backup-policy-save" class="secondary-button" @tap="saveBackupPolicy">保存自动备份策略</button>
       </view>
       <view class="surface tool-card maintenance-notice">
         <text class="section-title">恢复维护提醒</text>
         <text class="body-copy">恢复会覆盖当前数据库和课程资料。请先安排低峰期维护并通知用户；恢复完成前不要操作系统数据。系统会在此处显示任务状态。</text>
       </view>
-      <button class="primary-button backup-create" @tap="createBackup">立即创建完整备份</button>
-      <view v-for="item in backups" :key="item.id" class="surface tool-card backup-row">
+      <button data-testid="backup-create" class="primary-button backup-create" @tap="createBackup">立即创建完整备份</button>
+      <view v-for="item in backups" :key="item.id" data-testid="admin-backup-row" class="surface tool-card backup-row">
         <view class="row-between"><text class="row-title">备份 {{ item.id }}</text><text class="muted">{{ item.status }}</text></view>
         <text class="muted">创建：{{ item.createdAt || '—' }} · 完成：{{ item.completedAt || '—' }}</text>
-        <button class="secondary-button" @tap="refreshOperation({ id: item.id, type: 'BACKUP' })">刷新状态</button>
-        <button v-if="item.status === 'SUCCEEDED'" class="danger-button" @tap="restoreBackup(item)">恢复此备份</button>
+        <button data-testid="backup-refresh" class="secondary-button" @tap="refreshOperation({ id: item.id, type: 'BACKUP' })">刷新状态</button>
+        <button v-if="item.status === 'SUCCEEDED'" data-testid="backup-restore" class="danger-button" @tap="restoreBackup(item)">恢复此备份</button>
       </view>
       <view v-if="!backups.length" class="surface empty">尚无备份记录。</view>
       <view class="pagination-control">
@@ -666,6 +676,7 @@ function loadMore() {
         <view
           v-for="item in correctionCandidates"
           :key="item.attemptId"
+          data-testid="grade-correction-candidate"
           :class="['correction-candidate', { selected: selectedCorrectionCandidate?.attemptId === item.attemptId }]"
           @tap="selectedCorrectionCandidate = item"
         >
@@ -674,8 +685,8 @@ function loadMore() {
         </view>
         <view v-if="selectedCorrectionCandidate" class="correction-form">
           <text class="muted">更正原因（至少 5 个字符）</text>
-          <textarea v-model="correctionReason" class="text-area" maxlength="1000" placeholder="说明成绩更正的依据与原因" />
-          <button class="primary-button" @tap="createGradeCorrectionRequest">通知任课教师</button>
+          <textarea v-model="correctionReason" data-testid="grade-correction-reason" class="text-area" maxlength="1000" placeholder="说明成绩更正的依据与原因" />
+          <button data-testid="grade-correction-submit" class="primary-button" @tap="createGradeCorrectionRequest">通知任课教师</button>
         </view>
         <view v-if="!correctionCandidates.length" class="empty">没有可申请更正的已公布成绩。</view>
         <button v-if="correctionCandidateHasMore" class="secondary-button" :loading="correctionCandidateLoading" @tap="loadPage(correctionCandidatePage, '/admin/grade-corrections/eligible-attempts', {}, false)">加载更多成绩</button>
@@ -698,23 +709,23 @@ function loadMore() {
       <view class="surface tool-card">
         <text class="section-title">平台默认设置</text>
         <text class="muted">活动默认时长（分钟，1–10080）</text>
-        <input v-model="settings.defaultActivityMinutes" class="form-input" type="number" />
+        <input v-model="settings.defaultActivityMinutes" data-testid="settings-default-activity-minutes" class="form-input" type="number" />
         <text class="muted">开始前提醒（分钟，0–10080）</text>
-        <input v-model="settings.reminderMinutesBefore" class="form-input" type="number" />
-        <button class="primary-button" @tap="saveSettings">保存设置</button>
+        <input v-model="settings.reminderMinutesBefore" data-testid="settings-reminder-minutes" class="form-input" type="number" />
+        <button data-testid="settings-save" class="primary-button" @tap="saveSettings">保存设置</button>
       </view>
     </template>
 
     <template v-else>
       <view class="surface tool-card">
         <text class="section-title">审计筛选</text>
-        <input v-model="auditFilter.userId" class="form-input" placeholder="用户 ID（可选）" />
-        <input v-model="auditFilter.type" class="form-input" placeholder="操作类型（可选）" />
-        <input v-model="auditFilter.from" class="form-input" placeholder="起始时间 ISO，例如 2026-01-01T00:00:00" />
-        <input v-model="auditFilter.to" class="form-input" placeholder="结束时间 ISO（可选）" />
-        <button class="secondary-button" @tap="loadTab(true)">筛选日志</button>
+        <input v-model="auditFilter.userId" data-testid="audit-user-id" class="form-input" placeholder="用户 ID（可选）" />
+        <input v-model="auditFilter.type" data-testid="audit-operation-type" class="form-input" placeholder="操作类型（可选）" />
+        <input v-model="auditFilter.from" data-testid="audit-start-time" class="form-input" placeholder="起始时间 ISO，例如 2026-01-01T00:00:00" />
+        <input v-model="auditFilter.to" data-testid="audit-end-time" class="form-input" placeholder="结束时间 ISO（可选）" />
+        <button data-testid="audit-filter-submit" class="secondary-button" @tap="loadTab(true)">筛选日志</button>
       </view>
-      <view v-for="item in auditLogs" :key="item.id" class="surface tool-card audit-card">
+      <view v-for="item in auditLogs" :key="item.id" data-testid="audit-log-row" class="surface tool-card audit-card">
         <view class="row-between"><text class="row-title">{{ item.type }}</text><text class="muted">{{ item.createdAt }}</text></view>
         <text class="muted">用户 {{ item.userId }} · {{ item.result }}</text>
         <text class="muted">{{ item.targetType }} / {{ item.targetId }}</text>

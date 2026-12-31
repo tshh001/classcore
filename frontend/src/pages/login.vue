@@ -151,8 +151,8 @@ function enter(result, wechatBound) {
         <!-- #ifdef MP-WEIXIN -->
         <text :class="{ active: mode === 'wechat' }" @tap="mode = 'wechat'">微信登录</text>
         <!-- #endif -->
-        <text :class="{ active: mode === 'account' }" @tap="changeMode('account')">账号登录</text>
-        <text :class="{ active: mode === 'register' }" @tap="changeMode('register')">创建账号</text>
+        <text data-testid="auth-mode-account" :class="{ active: mode === 'account' }" @tap="changeMode('account')">账号登录</text>
+        <text data-testid="auth-mode-register" :class="{ active: mode === 'register' }" @tap="changeMode('register')">创建账号</text>
       </view>
 
       <text class="card-title">{{ mode === 'wechat' ? '微信继续' : mode === 'register' ? '创建你的账号' : '欢迎回来' }}</text>
@@ -161,14 +161,15 @@ function enter(result, wechatBound) {
 
       <template v-if="mode !== 'wechat'">
         <text class="field-label">账号</text>
-        <input v-model="form.account" class="form-input" placeholder="请输入账号" maxlength="100" />
+        <input v-model="form.account" data-testid="auth-account" class="form-input" placeholder="请输入账号" maxlength="100" />
         <text class="field-label">密码</text>
-        <input v-model="form.password" class="form-input" password placeholder="至少 8 位" maxlength="72" />
+        <input v-model="form.password" data-testid="auth-password" class="form-input" password placeholder="至少 8 位" maxlength="72" />
         <view v-if="mode === 'register'" class="registration-role-picker">
           <view class="registration-role-options">
             <view
               v-for="role in registrationRoles"
               :key="role.code"
+              :data-testid="`registration-role-${role.code}`"
               class="registration-role-option"
               :class="{ selected: form.roleCode === role.code }"
               @tap="selectRegistrationRole(role.code)"
@@ -182,14 +183,14 @@ function enter(result, wechatBound) {
 
       <text v-else class="wechat-hint">使用已绑定的微信账号进入学习空间</text>
       <view class="captcha-row">
-        <input v-model="form.captchaCode" class="form-input captcha-field" placeholder="输入图形验证码" maxlength="8" confirm-type="done" @confirm="submitCurrentMode" />
+        <input v-model="form.captchaCode" data-testid="auth-captcha" class="form-input captcha-field" placeholder="输入图形验证码" maxlength="8" confirm-type="done" @confirm="submitCurrentMode" />
         <image class="captcha-image" :src="captcha.captchaImg" mode="aspectFill" @tap="refreshCaptcha" />
       </view>
 
-      <button v-if="mode === 'wechat'" class="primary-button wechat-button" :loading="busy" :disabled="busy" @tap="submitWechat">
+      <button v-if="mode === 'wechat'" data-testid="auth-submit" class="primary-button wechat-button" :loading="busy" :disabled="busy" @tap="submitWechat">
         <text class="wechat-glyph">W</text> 使用微信登录
       </button>
-      <button v-else class="primary-button" :loading="busy" :disabled="busy" @tap="submitAccount(mode === 'register')">
+      <button v-else data-testid="auth-submit" class="primary-button" :loading="busy" :disabled="busy" @tap="submitAccount(mode === 'register')">
         {{ mode === 'register' ? '创建账号' : '登录' }}
       </button>
       <text class="hint" @tap="refreshCaptcha">验证码看不清？轻触图片刷新</text>

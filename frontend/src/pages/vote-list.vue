@@ -82,29 +82,29 @@ async function publish(vote) {
     <view class="eyebrow">A VOICE IN THE ROOM</view>
     <text class="display-title">一起做出选择。</text>
     <text class="subtitle">看见彼此的想法，也听见自己的声音。</text>
-    <view v-for="vote in votes" :key="vote.id" class="surface vote-card" @tap="open(vote)">
+    <view v-for="vote in votes" :key="vote.id" data-testid="vote-card" class="surface vote-card" @tap="open(vote)">
       <view class="row-between"><text class="status">{{ vote.status === 'OPEN' ? '正在进行' : vote.status }}</text><text class="mode">{{ vote.selectionMode === 'MULTIPLE' ? '多选' : '单选' }}</text></view>
       <text class="vote-title">{{ vote.title }}</text>
       <view class="row-between"><text class="muted">{{ vote.endsAt ? `截止 ${vote.endsAt}` : '参与课程投票' }}</text><text class="arrow">↗</text></view>
-      <button v-if="canManage && vote.status === 'DRAFT'" class="secondary-button publish-button" @tap.stop="publish(vote)">发布投票</button>
-      <button v-if="canManage && vote.status === 'OPEN'" class="secondary-button publish-button" @tap.stop="close(vote)">结束投票</button>
+      <button v-if="canManage && vote.status === 'DRAFT'" data-testid="vote-publish" class="secondary-button publish-button" @tap.stop="publish(vote)">发布投票</button>
+      <button v-if="canManage && vote.status === 'OPEN'" data-testid="vote-close" class="secondary-button publish-button" @tap.stop="close(vote)">结束投票</button>
     </view>
     <view v-if="!votes.length" class="surface empty">目前没有课程投票。</view>
     <view class="pagination-control">
       <button v-if="hasMore" class="secondary-button" :loading="loading" @tap="load(false)">加载更多投票</button>
       <text v-else>已显示 {{ votes.length }} / {{ total }} 条</text>
     </view>
-    <button v-if="canManage" class="primary-button create-button" @tap="creating = !creating">＋ 创建投票</button>
+    <button v-if="canManage" data-testid="vote-create-toggle" class="primary-button create-button" @tap="creating = !creating">＋ 创建投票</button>
     <view v-if="creating" class="surface create-card">
       <text class="form-title">新建投票草稿</text>
-      <input v-model="form.title" class="form-input" placeholder="投票主题" maxlength="200" />
+      <input v-model="form.title" data-testid="vote-title" class="form-input" placeholder="投票主题" maxlength="200" />
       <picker :range="['SINGLE', 'MULTIPLE']" @change="form.selectionMode = ['SINGLE', 'MULTIPLE'][Number($event.detail.value)]">
         <view class="form-input picker-value">选择方式：{{ form.selectionMode === 'SINGLE' ? '单选' : '多选' }}</view>
       </picker>
       <input v-model="form.startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <input v-model="form.endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
-      <textarea v-model="optionsText" class="text-area" placeholder="每行一个选项，至少两项" />
-      <button class="primary-button" @tap="createVote">保存并发布草稿</button>
+      <textarea v-model="optionsText" data-testid="vote-options" class="text-area" placeholder="每行一个选项，至少两项" />
+      <button data-testid="vote-create-submit" class="primary-button" @tap="createVote">保存并发布草稿</button>
     </view>
   </view>
   </WebPageShell>

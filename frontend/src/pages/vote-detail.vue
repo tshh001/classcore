@@ -60,13 +60,13 @@ async function loadResults() {
       <view class="eyebrow">VOTE · {{ vote.selectionMode === 'MULTIPLE' ? 'MULTIPLE CHOICE' : 'SINGLE CHOICE' }}</view>
       <text class="display-title">{{ vote.title }}</text>
       <view class="option-list">
-        <view v-for="option in vote.options || []" :key="option.id" :class="['surface', 'option', { selected: selected.includes(option.id) }]" @tap="select(option.id)">
+        <view v-for="option in vote.options || []" :key="option.id" data-testid="vote-option" :class="['surface', 'option', { selected: selected.includes(option.id) }]" @tap="select(option.id)">
           <text class="selector">{{ selected.includes(option.id) ? '✓' : '' }}</text><text class="option-name">{{ option.content }}</text>
             <text v-if="result?.options?.length" class="percentage">{{ result.options?.find(item => item.optionId === option.id)?.percentage || 0 }}%</text>
         </view>
       </view>
-        <button v-if="vote.status === 'OPEN' && !voted && !isVotingEnded()" class="primary-button" @tap="castVote">确认投票</button>
-        <button v-if="vote.status === 'CLOSED' || voted || isVotingEnded()" class="secondary-button results-button" @tap="loadResults">查看结果</button>
+        <button v-if="vote.status === 'OPEN' && !voted && !isVotingEnded()" data-testid="vote-submit" class="primary-button" @tap="castVote">确认投票</button>
+        <button v-if="vote.status === 'CLOSED' || voted || isVotingEnded()" data-testid="vote-results" class="secondary-button results-button" @tap="loadResults">查看结果</button>
         <view v-if="result?.options?.length" class="surface total-card">共有 {{ result.totalVoters }} 人参与</view>
     </view>
     <view v-else class="loading">正在载入投票…</view>

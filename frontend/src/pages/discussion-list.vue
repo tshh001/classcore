@@ -94,15 +94,15 @@ async function deleteDiscussion(item) {
     <text class="display-title">让想法，彼此照亮。</text>
     <text class="subtitle">围绕课程主题，展开有质量的交流。</text>
     <view class="discussion-list">
-      <view v-for="item in discussions" :key="item.id" class="surface discussion-card" @tap="open(item)">
+      <view v-for="item in discussions" :key="item.id" data-testid="discussion-card" class="surface discussion-card" @tap="open(item)">
         <view class="row-between"><text class="status">{{ item.status === 'PUBLISHED' ? '开放讨论' : item.status === 'CLOSED' ? '已关闭' : item.status === 'DRAFT' ? '草稿' : item.status || '研讨' }}</text><text v-if="item.pinned" class="pin">置顶</text></view>
         <text class="discussion-title">{{ item.title }}</text>
         <text class="requirement">{{ item.requirement || '期待你的观点与思考。' }}</text>
         <view class="row-between meta"><text>{{ item.startsAt || '随时参与' }}{{ item.endsAt ? ` · 截止 ${item.endsAt}` : '' }}</text><text class="arrow">↗</text></view>
         <view v-if="canManage" class="discussion-management">
-          <button v-if="item.status !== 'CLOSED'" class="secondary-button close-button" @tap.stop="closeDiscussion(item)">结束讨论</button>
-          <button class="secondary-button close-button" @tap.stop="toggleDiscussionPin(item)">{{ item.pinned ? '取消置顶' : '置顶' }}</button>
-          <button class="secondary-button close-button danger-button" @tap.stop="deleteDiscussion(item)">删除</button>
+          <button v-if="item.status !== 'CLOSED'" data-testid="discussion-close" class="secondary-button close-button" @tap.stop="closeDiscussion(item)">结束讨论</button>
+          <button data-testid="discussion-pin" class="secondary-button close-button" @tap.stop="toggleDiscussionPin(item)">{{ item.pinned ? '取消置顶' : '置顶' }}</button>
+          <button data-testid="discussion-delete" class="secondary-button close-button danger-button" @tap.stop="deleteDiscussion(item)">删除</button>
         </view>
       </view>
     </view>
@@ -111,15 +111,15 @@ async function deleteDiscussion(item) {
       <button v-if="hasMore" class="secondary-button" :loading="loading" @tap="load(false)">加载更多研讨</button>
       <text v-else>已显示 {{ discussions.length }} / {{ total }} 条</text>
     </view>
-    <button v-if="canManage" class="primary-button create-button" @tap="creating = !creating">＋ 发起研讨</button>
+    <button v-if="canManage" data-testid="discussion-create-toggle" class="primary-button create-button" @tap="creating = !creating">＋ 发起研讨</button>
     <view v-if="creating" class="surface create-card">
       <text class="form-title">新的研讨主题</text>
-      <input v-model="form.title" class="form-input" placeholder="主题名称" maxlength="200" />
-      <textarea v-model="form.requirement" class="text-area" placeholder="写下讨论说明和发言要求" maxlength="5000" />
+      <input v-model="form.title" data-testid="discussion-title" class="form-input" placeholder="主题名称" maxlength="200" />
+      <textarea v-model="form.requirement" data-testid="discussion-requirement" class="text-area" placeholder="写下讨论说明和发言要求" maxlength="5000" />
       <input v-model="form.startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <input v-model="form.endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <label class="toggle-row"><switch :checked="form.anonymousEnabled" color="#576470" @change="form.anonymousEnabled = $event.detail.value" />允许匿名展示</label>
-      <button class="primary-button" @tap="createDiscussion">发布研讨</button>
+      <button data-testid="discussion-create-submit" class="primary-button" @tap="createDiscussion">发布研讨</button>
     </view>
   </view>
   </WebPageShell>

@@ -2,6 +2,7 @@
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { AI_REQUEST_TIMEOUT, api } from '../services/api'
+import { chooseAiImage } from '../services/ai-image'
 import { canManageCourse, hasPermission, notifyError, requireSession } from '../services/format'
 import { pagedUrl, usePagedList } from '../services/pagination'
 import { navigate } from '../services/router'
@@ -247,7 +248,7 @@ function resetQuizForm() {
 }
 
 async function askCourseAi() {
-  if (!aiQuestion.value.trim() || aiLoading.value) return
+  if ((!aiQuestion.value.trim() && !aiImage.value) || aiLoading.value) return
   aiLoading.value = true
   try {
     aiAnswer.value = await api.post('/ai/answer', {
@@ -261,35 +262,15 @@ async function askCourseAi() {
   finally { aiLoading.value = false }
 }
 
+function removeCourseAiImage() {
+  aiImage.value = null
+  aiAnswer.value = null
+}
+
 async function chooseCourseAiImage() {
   try {
-    const selected = await new Promise((resolve, reject) => uni.chooseImage({
-      count: 1,
-      sizeType: ['compressed'],
-      sourceType: ['album', 'camera'],
-      success: resolve,
-      fail: reject
-    }))
-    const file = selected.tempFiles?.[0]
-    const path = selected.tempFilePaths?.[0]
-    let dataUrl = ''
-    if (file?.file && typeof FileReader !== 'undefined') {
-      dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result)
-        reader.onerror = reject
-        reader.readAsDataURL(file.file)
-      })
-    } else {
-      dataUrl = await new Promise((resolve, reject) => {
-        const fileSystem = uni.getFileSystemManager?.()
-        if (!fileSystem) return reject(new Error('当前平台不支持读取图片'))
-        fileSystem.readFile({ filePath: path, encoding: 'base64', success: result => resolve(`data:image/jpeg;base64,${result.data}`), fail: reject })
-      })
-    }
-    const match = String(dataUrl).match(/^data:(image\/[^;]+);base64,(.+)$/)
-    if (!match) throw new Error('图片格式不受支持')
-    aiImage.value = { mimeType: match[1], base64: match[2] }
+    aiImage.value = await chooseAiImage()
+    aiAnswer.value = null
   } catch (error) {
     if (error?.errMsg?.includes('cancel')) return
     notifyError(error)
@@ -419,7 +400,7 @@ function label(status) {
     </view>
     <template v-if="!courseId">
       <text class="section-title">选择一门课程</text>
-      <view v-for="course in availableCourses" :key="course.id" class="surface course-choice" @tap="selectCourse(course)">
+      <view v-for="course in availableCourses" :key="course.id" data-testid="quiz-course-choice" class="surface course-choice" @tap="selectCourse(course)">
         <view><text class="bank-title">{{ course.name }}</text><text class="muted">{{ course.semester }}</text></view><text class="arrow">↗</text>
       </view>
       <view v-if="!availableCourses.length" class="surface empty">还没有可用课程。</view>
@@ -441,22 +422,22 @@ function label(status) {
       </view>
     </view>
     <view class="quiz-list">
-      <view v-for="(quiz, index) in quizzes" :key="quiz.id" class="surface quiz-card">
+      <view v-for="(quiz, index) in quizzes" :key="quiz.id" data-testid="quiz-card" class="surface quiz-card">
         <view class="quiz-card-top"><text class="quiz-index">SESSION / {{ String(index + 1).padStart(2, '0') }}</text><text class="quiz-status">{{ label(quiz.status) }}</text></view>
         <text class="quiz-title">{{ quiz.title }}</text>
         <text v-if="quiz.aiEnabled && canUseAi" class="ai-badge">AI 辅助已开放</text>
         <view class="quiz-meta"><text class="quiz-duration">{{ quiz.durationMinutes ? `${quiz.durationMinutes} 分钟` : '不限时' }}</text><text class="quiz-time">{{ quiz.startsAt || '开放时间未设置' }}</text></view>
         <view class="quiz-actions">
           <button v-if="isManager && quiz.status === 'DRAFT'" class="secondary-button" @tap="beginEdit(quiz)">编辑草稿</button>
-          <button v-if="isManager && quiz.status === 'DRAFT'" class="primary-button" @tap="publish(quiz)">发布测验</button>
-          <button v-else-if="!isManager && (quiz.status === 'PUBLISHED' || quiz.status === 'IN_PROGRESS')" class="primary-button" @tap="start(quiz)">进入测验</button>
+          <button v-if="isManager && quiz.status === 'DRAFT'" data-testid="quiz-publish" class="primary-button" @tap="publish(quiz)">发布测验</button>
+          <button v-else-if="!isManager && (quiz.status === 'PUBLISHED' || quiz.status === 'IN_PROGRESS')" data-testid="quiz-enter" class="primary-button" @tap="start(quiz)">进入测验</button>
           <button v-if="!isManager && quiz.status === 'ENDED' && quiz.allowLateSubmission && !quiz.resultsPublished" class="primary-button" @tap="start(quiz)">补交作答</button>
           <button v-if="isManager && ['PUBLISHED', 'IN_PROGRESS', 'ENDED'].includes(quiz.status) && !quiz.resultsPublished" class="secondary-button" @tap="toggleLateSubmission(quiz)">{{ quiz.allowLateSubmission ? '关闭补交' : '允许补交' }}</button>
-          <button v-if="isManager && quiz.status === 'IN_PROGRESS'" class="secondary-button" @tap="endQuiz(quiz)">结束测验</button>
-          <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="endQuiz(quiz)">收口未完成作答</button>
-          <button v-if="isManager && quiz.status !== 'DRAFT'" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptPages[quiz.id] ? '收起作答' : '查看作答进度' }}</button>
+          <button v-if="isManager && quiz.status === 'IN_PROGRESS'" data-testid="quiz-end" class="secondary-button" @tap="endQuiz(quiz)">结束测验</button>
+          <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" data-testid="quiz-end" class="secondary-button" @tap="endQuiz(quiz)">收口未完成作答</button>
+          <button v-if="isManager && quiz.status !== 'DRAFT'" data-testid="quiz-attempts-toggle" class="secondary-button" @tap="toggleAttempts(quiz)">{{ attemptPages[quiz.id] ? '收起作答' : '查看作答进度' }}</button>
           <button v-if="isManager && quiz.status !== 'DRAFT'" class="secondary-button" @tap="toggleQuizStatistics(quiz)">{{ quizStatistics[quiz.id] ? '收起统计' : '测验统计' }}</button>
-          <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" class="secondary-button" @tap="publishResults(quiz)">公布成绩</button>
+          <button v-if="isManager && quiz.status === 'ENDED' && !quiz.resultsPublished" data-testid="quiz-results-publish" class="secondary-button" @tap="publishResults(quiz)">公布成绩</button>
           <button v-if="!isManager && quiz.status === 'ENDED' && quiz.resultsPublished" class="secondary-button" @tap="openResults(quiz)">查看成绩</button>
         </view>
         <view v-if="quizStatistics[quiz.id]" class="quiz-statistics">
@@ -474,9 +455,9 @@ function label(status) {
           </view>
         </view>
         <view v-if="attemptPages[quiz.id]" class="attempt-list">
-          <view v-for="attempt in attemptPages[quiz.id].items" :key="attempt.id" class="attempt-row">
+          <view v-for="attempt in attemptPages[quiz.id].items" :key="attempt.id" data-testid="quiz-attempt-row" class="attempt-row">
             <view><text class="attempt-name">{{ attempt.studentName || '学生' }}</text><text class="attempt-meta">第 {{ attempt.attemptNo }} 次 · {{ attempt.status }}</text></view>
-            <text v-if="['SUBMITTED', 'PENDING_GRADING', 'GRADED'].includes(attempt.status)" class="grade-action" @tap="openGrading(quiz, attempt)">查看 / 批改</text>
+            <text v-if="['SUBMITTED', 'PENDING_GRADING', 'GRADED'].includes(attempt.status)" data-testid="quiz-grade-open" class="grade-action" @tap="openGrading(quiz, attempt)">查看 / 批改</text>
           </view>
           <text v-if="!attemptPages[quiz.id].items.length && !attemptPages[quiz.id].loading" class="muted">目前没有作答记录。</text>
           <view class="pagination-control">
@@ -492,15 +473,23 @@ function label(status) {
       <text v-else>已显示 {{ quizzes.length }} / {{ quizTotal }} 场测验</text>
     </view>
     <button v-if="!isManager" class="secondary-button wrong-toggle" @tap="toggleWrongQuestions">{{ showWrongQuestions ? '收起错题' : '错题回顾' }}</button>
-    <button v-if="canUseAi" class="secondary-button wrong-toggle" @tap="aiPanelOpen = !aiPanelOpen">{{ aiPanelOpen ? '收起课程 AI' : '课程 AI 助教' }}</button>
-    <view v-if="aiPanelOpen && canUseAi" class="surface ai-panel">
-      <text class="form-title">课程资料问答</text>
-      <textarea v-model="aiQuestion" class="ai-input" placeholder="输入课程问题，AI 会优先检索本课程可见资料" maxlength="6000" />
-      <view class="ai-actions">
-        <button class="secondary-button" @tap="chooseCourseAiImage">{{ aiImage ? '已选择图片' : '添加题目图片' }}</button>
-        <button class="primary-button" :loading="aiLoading" @tap="askCourseAi">询问 AI</button>
+    <button v-if="canUseAi" data-testid="course-ai-toggle" class="secondary-button wrong-toggle" @tap="aiPanelOpen = !aiPanelOpen">{{ aiPanelOpen ? '收起课程 AI' : '课程 AI 助教' }}</button>
+    <view v-if="aiPanelOpen && canUseAi" class="ai-panel">
+      <view class="ai-heading">
+        <text class="form-title">把题目交给课程 AI</text>
+        <text class="ai-hint">可以描述问题，也可以直接拍下题目</text>
       </view>
-      <text v-if="aiAnswer?.answer" class="ai-answer">{{ aiAnswer.answer }}</text>
+      <textarea v-model="aiQuestion" data-testid="course-ai-question" class="ai-input" placeholder="输入课程问题，或只上传题目照片进行识别和解答" maxlength="6000" />
+      <view v-if="aiImage" class="ai-image-preview">
+        <image class="ai-question-image" :src="aiImage.previewUrl" mode="aspectFit" />
+        <text class="ai-image-type">{{ aiImage.mimeType }}</text>
+        <text class="ai-image-remove" @tap="removeCourseAiImage">移除图片</text>
+      </view>
+      <view class="ai-actions">
+        <button data-testid="course-ai-image" class="secondary-button" :disabled="aiLoading" @tap="chooseCourseAiImage">{{ aiImage ? '更换图片' : '拍照 / 选图' }}</button>
+        <button data-testid="course-ai-submit" class="primary-button" :loading="aiLoading" :disabled="aiLoading || (!aiQuestion.trim() && !aiImage)" @tap="askCourseAi">{{ aiImage && !aiQuestion.trim() ? '拍题求解' : '询问 AI' }}</button>
+      </view>
+      <text v-if="aiAnswer?.answer" data-testid="course-ai-answer" class="ai-answer">{{ aiAnswer.answer }}</text>
       <text v-if="aiAnswer?.materialSources?.length" class="ai-sources">参考资料：{{ aiAnswer.materialSources.join('、') }}</text>
       <template v-if="isStudent">
         <view class="ai-divider" />
@@ -534,19 +523,19 @@ function label(status) {
       </view>
     </view>
 
-    <button v-if="isManager" class="primary-button create-toggle" @tap="beginCreate">{{ creating ? '收起' : '＋ 创建测验' }}</button>
+    <button v-if="isManager" data-testid="quiz-create-toggle" class="primary-button create-toggle" @tap="beginCreate">{{ creating ? '收起' : '＋ 创建测验' }}</button>
     <view v-if="creating" class="surface create-card">
       <text class="form-title">{{ editingQuizId ? '编辑测验草稿' : '新建测验草稿' }}</text>
-      <input v-model="title" class="form-input" placeholder="测验名称" maxlength="200" />
+      <input v-model="title" data-testid="quiz-title" class="form-input" placeholder="测验名称" maxlength="200" />
       <picker :range="papers" range-key="name" @change="paperIndex = Number($event.detail.value)">
-        <view class="form-input picker-value">{{ paperIndex >= 0 ? papers[paperIndex]?.name : '选择一份试卷' }}</view>
+        <view data-testid="quiz-paper-picker" class="form-input picker-value">{{ paperIndex >= 0 ? papers[paperIndex]?.name : '选择一份试卷' }}</view>
       </picker>
       <view class="pagination-control">
         <button v-if="paperHasMore" class="secondary-button" :loading="paperLoading" @tap="loadMorePapers">加载更多试卷</button>
       </view>
-      <input v-model="duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
+      <input v-model="duration" data-testid="quiz-duration" class="form-input" type="number" placeholder="作答时长（分钟，可留空）" />
       <text class="muted">平台默认 {{ activityDefaults.defaultActivityMinutes || 60 }} 分钟；活动开始前 {{ activityDefaults.reminderMinutesBefore ?? 10 }} 分钟提醒学生。</text>
-      <input v-model="maxAttempts" class="form-input" type="number" placeholder="最多作答次数（留空不限）" />
+      <input v-model="maxAttempts" data-testid="quiz-attempt-limit" class="form-input" type="number" placeholder="最多作答次数（留空不限）" />
       <input v-model="startsAt" class="form-input" placeholder="开始时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <input v-model="endsAt" class="form-input" placeholder="截止时间（可选，YYYY-MM-DDTHH:mm:ss）" />
       <view v-if="canTeachAi" class="switch-row">
@@ -557,7 +546,7 @@ function label(status) {
         <view><text class="switch-title">允许截止后补交</text><text class="muted">补交阶段额外允许一次作答；公布成绩后关闭。</text></view>
         <switch :checked="allowLateSubmission" color="#576470" @change="allowLateSubmission = $event.detail.value" />
       </view>
-      <button class="primary-button" @tap="createQuiz">保存草稿</button>
+      <button data-testid="quiz-save-draft" class="primary-button" @tap="createQuiz">保存草稿</button>
       <text v-if="!papers.length" class="muted">没有可用试卷，请先在题库中创建试卷。</text>
     </view>
     </template>
@@ -598,9 +587,15 @@ function label(status) {
 .quiz-title { display: block; margin: 19rpx 0 15rpx; color: var(--ink); font: 500 29rpx/1.4 Georgia, serif; }
 .quiz-actions { display: flex; gap: 10rpx; margin-top: 18rpx; }
 .quiz-actions button { min-height: 66rpx; flex: 1; font-size: 20rpx; }
-.ai-panel { margin: 14rpx 0; padding: 20rpx; }
-.ai-input { width: auto; min-height: 130rpx; margin: 12rpx 0; padding: 15rpx; border: 1rpx solid #dce0e4; border-radius: 12rpx; background: #f8f9fa; font-size: 20rpx; }
-.ai-answer { display: block; margin-top: 16rpx; color: #454b51; font-size: 20rpx; line-height: 1.7; white-space: pre-wrap; }
+.ai-panel { margin: 18rpx 0; padding: 20rpx 0; border-top: 1rpx solid #dce2e7; }
+.ai-heading { display: flex; flex-direction: column; gap: 5rpx; }
+.ai-hint { color: #718496; font-size: 17rpx; }
+.ai-input { box-sizing: border-box; width: 100%; min-height: 150rpx; margin: 14rpx 0 8rpx; padding: 14rpx 0; border: 0; border-bottom: 1rpx solid #cbd4dc; border-radius: 0; background: transparent; color: #354553; font-size: 20rpx; line-height: 1.6; }
+.ai-image-preview { display: flex; align-items: center; gap: 12rpx; margin: 12rpx 0; }
+.ai-question-image { width: 150rpx; height: 120rpx; background: #e5eaef; }
+.ai-image-type, .ai-image-remove { color: #718496; font-size: 16rpx; }
+.ai-image-remove { margin-left: auto; padding: 10rpx; color: #8f5350; }
+.ai-answer { display: block; margin-top: 18rpx; padding: 4rpx 0 4rpx 16rpx; border-left: 3rpx solid #6a86a0; color: #354553; font-size: 20rpx; line-height: 1.7; white-space: pre-wrap; }
 .ai-sources { display: block; margin-top: 10rpx; color: #878b8f; font-size: 16rpx; }
 .ai-divider { height: 1rpx; margin: 22rpx 0; background: #e0e4e7; }
 .ai-actions { display: flex; gap: 10rpx; }

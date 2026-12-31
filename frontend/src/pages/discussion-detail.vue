@@ -110,18 +110,18 @@ async function deleteDiscussion() {
       <view v-if="discussion.endsAt" class="surface deadline-note">研讨截止：{{ discussion.endsAt }}</view>
       <view class="surface prompt"><text class="prompt-label">研讨说明</text><text class="prompt-copy">{{ discussion.requirement || '分享你的观察、问题与思考。' }}</text></view>
       <view v-if="canManage" class="management-row">
-        <button class="secondary-button" @tap="deleteDiscussion">删除研讨</button>
+        <button data-testid="discussion-delete" class="secondary-button" @tap="deleteDiscussion">删除研讨</button>
       </view>
       <view class="row-between post-heading"><text class="section-title">同学们的想法</text><text class="muted">{{ postTotal }} 条发言</text></view>
-      <view v-for="post in posts" :key="post.id" class="surface post-card">
+      <view v-for="post in posts" :key="post.id" data-testid="discussion-post" class="surface post-card">
         <view class="row-between"><text class="display-name">{{ post.displayName || '课程成员' }}</text><text class="post-date">{{ post.createdAt }}</text></view>
         <text v-if="post.authorTitle || post.authorDepartment || post.authorContact" class="author-meta">{{ [post.authorDepartment, post.authorTitle, post.authorContact].filter(Boolean).join(' · ') }}</text>
         <text class="post-copy">{{ post.content }}</text>
         <view class="post-actions">
-          <text class="like-action" @tap="toggleLike(post)">{{ post.liked ? '♥' : '♡' }} {{ post.likeCount || 0 }} 赞同</text>
-          <text class="reply-action" @tap="startReply(post)">回复</text>
-          <text v-if="canManage" class="report-action" @tap="togglePostPin(post)">{{ post.pinned ? '取消置顶' : '置顶' }}</text>
-          <text class="report-action" @tap="reportContent('DISCUSSION_POST', post.id)">举报</text>
+          <text data-testid="discussion-like" class="like-action" @tap="toggleLike(post)">{{ post.liked ? '♥' : '♡' }} {{ post.likeCount || 0 }} 赞同</text>
+          <text data-testid="discussion-reply" class="reply-action" @tap="startReply(post)">回复</text>
+          <text v-if="canManage" data-testid="discussion-post-pin" class="report-action" @tap="togglePostPin(post)">{{ post.pinned ? '取消置顶' : '置顶' }}</text>
+          <text data-testid="discussion-post-report" class="report-action" @tap="reportContent('DISCUSSION_POST', post.id)">举报</text>
         </view>
       </view>
       <view v-if="!posts.length" class="surface empty">做第一个分享想法的人。</view>
@@ -131,10 +131,10 @@ async function deleteDiscussion() {
       </view>
       <view v-if="discussion.status === 'PUBLISHED'" class="surface composer">
         <view v-if="replyTo" class="reply-note"><text>回复 {{ replyTo.displayName || '该发言' }}</text><text class="cancel-reply" @tap="replyTo = null">取消</text></view>
-        <textarea v-model="content" class="text-area" :placeholder="replyTo ? '写下你的回复…' : '写下你的想法…'" maxlength="5000" />
+        <textarea v-model="content" data-testid="discussion-compose" class="text-area" :placeholder="replyTo ? '写下你的回复…' : '写下你的想法…'" maxlength="5000" />
         <view class="row-between composer-actions">
           <label><switch :checked="anonymous" color="#576470" @change="anonymous = $event.detail.value" />匿名发言</label>
-          <button class="primary-button" :loading="sending" @tap="publishPost">发布</button>
+          <button data-testid="discussion-publish" class="primary-button" :loading="sending" @tap="publishPost">发布</button>
         </view>
       </view>
     </view>

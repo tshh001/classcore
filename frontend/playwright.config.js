@@ -9,7 +9,7 @@ export default defineConfig({
   timeout: 30000,
   expect: { timeout: 5000 },
   use: {
-    baseURL: 'http://localhost:5174',
+    baseURL: 'http://localhost:5175',
     browserName: 'chromium',
     channel: process.platform === 'win32' ? 'msedge' : undefined,
     headless: true,
@@ -17,9 +17,9 @@ export default defineConfig({
     trace: 'retain-on-failure'
   },
   webServer: {
-    command: 'npm run dev:h5 -- --host ::1 --port 5174',
-    url: 'http://localhost:5174',
-    reuseExistingServer: true,
+    command: 'npm run dev:h5 -- --host ::1 --port 5175',
+    url: 'http://localhost:5175',
+    reuseExistingServer: false,
     timeout: 120000
   }
 })

@@ -192,6 +192,7 @@ async function logout() {
       </text>
       <input
         v-model="profile.name"
+        data-testid="profile-name"
         class="form-input"
         type="text"
         name="classcore-profile-display-name"
@@ -200,6 +201,7 @@ async function logout() {
         maxlength="100"
       />
       <SelectField
+        test-id="profile-department"
         :model-value="profile.departmentId"
         :options="departments"
         placeholder="选择学院（选填）"
@@ -208,6 +210,7 @@ async function logout() {
       <template v-if="isStudent">
         <text class="field-label">专业名</text>
         <SelectField
+          test-id="profile-major"
           :model-value="profile.majorId"
           :options="availableMajors"
           :disabled="!profile.departmentId"
@@ -216,6 +219,7 @@ async function logout() {
         />
         <text class="field-label">班级</text>
         <SelectField
+          test-id="profile-class"
           :model-value="profile.classId"
           :options="availableClasses"
           label-key="displayLabel"
@@ -225,6 +229,7 @@ async function logout() {
         />
       </template>
       <SelectField
+        test-id="profile-title"
         v-if="canHaveTitle"
         :model-value="profile.title"
         :options="titles"
@@ -234,6 +239,7 @@ async function logout() {
       />
       <input
         v-model="profile.contact"
+        data-testid="profile-contact"
         class="form-input"
         type="text"
         name="classcore-profile-contact"
@@ -241,13 +247,14 @@ async function logout() {
         placeholder="联系方式"
         maxlength="255"
       />
-      <button class="primary-button" :loading="saving" :disabled="saving || !user.profileEditAllowed" @tap="saveProfile">保存资料</button>
+      <button data-testid="profile-save" class="primary-button" :loading="saving" :disabled="saving || !user.profileEditAllowed" @tap="saveProfile">保存资料</button>
     </view>
 
     <view class="surface form-card password-form-card">
       <text class="section-title">更新密码</text>
       <input
         v-model="password.oldPassword"
+        data-testid="profile-current-password"
         class="form-input"
         name="classcore-current-password"
         autocomplete="off"
@@ -257,6 +264,7 @@ async function logout() {
       />
       <input
         v-model="password.newPassword"
+        data-testid="profile-new-password"
         class="form-input"
         name="new-password"
         autocomplete="off"
@@ -264,7 +272,7 @@ async function logout() {
         placeholder="新密码，至少 8 位"
         maxlength="72"
       />
-      <button class="secondary-button" @tap="updatePassword">更新密码并重新登录</button>
+      <button data-testid="profile-password-save" class="secondary-button" @tap="updatePassword">更新密码并重新登录</button>
     </view>
 
     <!-- #ifdef MP-WEIXIN -->
@@ -272,13 +280,13 @@ async function logout() {
     <!-- #endif -->
 
     <view class="surface form-card">
-      <view class="row-between"><text class="section-title">意见反馈</text><text class="text-action" @tap="feedbackOpen = !feedbackOpen">写反馈</text></view>
+      <view class="row-between"><text class="section-title">意见反馈</text><text data-testid="feedback-open" class="text-action" @tap="feedbackOpen = !feedbackOpen">写反馈</text></view>
       <template v-if="feedbackOpen">
         <picker :range="['SUGGESTION', 'BUG', 'OTHER']" @change="feedbackForm.category = ['SUGGESTION', 'BUG', 'OTHER'][Number($event.detail.value)]">
           <view class="form-input picker-value">反馈类型：{{ feedbackForm.category }}</view>
         </picker>
-        <textarea v-model="feedbackForm.content" class="text-area" placeholder="告诉我们你的想法" maxlength="5000" />
-        <button class="primary-button" @tap="sendFeedback">提交反馈</button>
+        <textarea v-model="feedbackForm.content" data-testid="feedback-content" class="text-area" placeholder="告诉我们你的想法" maxlength="5000" />
+        <button data-testid="feedback-submit" class="primary-button" @tap="sendFeedback">提交反馈</button>
       </template>
       <view v-for="item in feedback" :key="item.id" class="feedback-item">
         <text class="feedback-status">{{ item.status || '已收到' }}</text><text class="feedback-copy">{{ item.content }}</text>
@@ -289,7 +297,7 @@ async function logout() {
         <text v-else>已显示 {{ feedback.length }} / {{ feedbackTotal }} 条</text>
       </view>
     </view>
-    <button class="logout-button" @tap="logout">退出当前账号</button>
+    <button data-testid="profile-logout" class="logout-button" @tap="logout">退出当前账号</button>
   </view>
   </WebPageShell>
 </template>

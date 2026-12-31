@@ -121,19 +121,19 @@ function sizeLabel(size) {
         </picker>
         <label class="setting-chip"><switch :checked="downloadable" color="#576470" @change="downloadable = $event.detail.value" />允许下载</label>
       </view>
-      <button class="primary-button" :loading="busy" @tap="chooseFile">选择文件并上传</button>
+      <button data-testid="material-upload" class="primary-button" :loading="busy" @tap="chooseFile">选择文件并上传</button>
     </view>
     <view class="material-list">
-      <view v-for="material in materials" :key="material.id" class="surface material-card">
+      <view v-for="material in materials" :key="material.id" data-testid="material-card" class="surface material-card">
         <view class="file-mark">▤</view>
         <view class="file-copy">
           <text class="file-name">{{ material.name }}</text>
           <text class="file-meta">{{ sizeLabel(material.size) }} · {{ material.createdAt || '课程资料' }}</text>
         </view>
-        <text v-if="material.downloadable" class="open-action" @tap="openMaterial(material)">下载</text>
-        <text v-else-if="isPreviewable(material)" class="open-action" @tap="previewMaterial(material)">预览</text>
+        <text v-if="material.downloadable" data-testid="material-download" class="open-action" @tap="openMaterial(material)">下载</text>
+        <text v-else-if="isPreviewable(material)" data-testid="material-preview" class="open-action" @tap="previewMaterial(material)">预览</text>
         <text v-else class="file-meta">暂不支持预览</text>
-        <text v-if="canManage" class="remove-action" @tap="removeMaterial(material)">删除</text>
+        <text v-if="canManage" data-testid="material-delete" class="remove-action" @tap="removeMaterial(material)">删除</text>
       </view>
     </view>
     <view v-if="!materials.length" class="surface empty">还没有分享给课程的资料。</view>
